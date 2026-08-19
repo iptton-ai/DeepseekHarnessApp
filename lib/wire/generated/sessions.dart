@@ -67,11 +67,12 @@ final class ImageAttachmentRef {
 
 /// Wire model ImageLimitsProjection.
 final class ImageLimitsProjection {
-  const ImageLimitsProjection({required this.maxImageBytes, required this.maxImagesPerMessage, required this.maxMessageImageBytes, required this.maxImagePixels, required this.mediaTypes});
+  const ImageLimitsProjection({required this.maxImageBytes, required this.maxImagesPerMessage, required this.maxMessageImageBytes, required this.maxImagePixels, required this.maxImageDimension, required this.mediaTypes});
   final int maxImageBytes;
   final int maxImagesPerMessage;
   final int maxMessageImageBytes;
   final int maxImagePixels;
+  final int maxImageDimension;
   final List<RpcId> mediaTypes;
   factory ImageLimitsProjection.fromJson(Map<String, dynamic> json) {
     return ImageLimitsProjection(
@@ -79,6 +80,7 @@ final class ImageLimitsProjection {
       maxImagesPerMessage: (json['maxImagesPerMessage'] as num).toInt(),
       maxMessageImageBytes: (json['maxMessageImageBytes'] as num).toInt(),
       maxImagePixels: (json['maxImagePixels'] as num).toInt(),
+      maxImageDimension: (json['maxImageDimension'] as num).toInt(),
       mediaTypes: [for (final e in (json['mediaTypes'] as List)) (e as String)],
     );
   }
@@ -87,6 +89,7 @@ final class ImageLimitsProjection {
       'maxImagesPerMessage': maxImagesPerMessage,
       'maxMessageImageBytes': maxMessageImageBytes,
       'maxImagePixels': maxImagePixels,
+      'maxImageDimension': maxImageDimension,
       'mediaTypes': [for (final e in mediaTypes) e],
   };
 }

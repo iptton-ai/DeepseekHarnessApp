@@ -1,6 +1,6 @@
 {
   "module": "sessions.schema.js",
-  "dshVersion": "0.1.0-rc.6",
+  "dshVersion": "0.1.0-rc.8",
   "schemas": {
     "attachmentIdSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -201,6 +201,11 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
         },
+        "maxImageDimension": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
         "mediaTypes": {
           "type": "array",
           "items": {
@@ -213,6 +218,7 @@
         "maxImagesPerMessage",
         "maxMessageImageBytes",
         "maxImagePixels",
+        "maxImageDimension",
         "mediaTypes"
       ],
       "additionalProperties": false

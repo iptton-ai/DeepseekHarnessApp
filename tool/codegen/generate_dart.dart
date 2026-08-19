@@ -10,7 +10,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-const dshVersion = '0.1.0-rc.6';
+const dshVersion = '0.1.0-rc.8';
 
 _Gen? globalGen;
 

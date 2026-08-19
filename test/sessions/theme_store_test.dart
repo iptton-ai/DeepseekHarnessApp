@@ -124,6 +124,7 @@ class _FakeThemeHost {
         'provider': 'fake',
         'model': 'fake-model',
         'attachedSessions': 0,
+        'home': '/tmp/fake',
         'canOpenPath': false,
       });
       return;

@@ -106,8 +106,6 @@ sealed class RpcError {
         return RpcErrorUnknownCommand.fromJson(json);
       case 'settings-rejected':
         return RpcErrorSettingsRejected.fromJson(json);
-      case 'settings-not-exposed':
-        return RpcErrorSettingsNotExposed.fromJson(json);
       case 'settings-conflict':
         return RpcErrorSettingsConflict.fromJson(json);
       case 'credential-rejected':
@@ -646,25 +644,6 @@ final class RpcErrorSettingsRejected extends RpcError {
   @override
   Map<String, dynamic> toJson() => {
     'code': 'settings-rejected',
-      'message': message,
-      'details': details,
-  };
-}
-
-/// "settings-not-exposed" variant of RpcError.
-final class RpcErrorSettingsNotExposed extends RpcError {
-  const RpcErrorSettingsNotExposed({required this.message, required this.details});
-  final RpcId message;
-  final Map<String, dynamic> details;
-  factory RpcErrorSettingsNotExposed.fromJson(Map<String, dynamic> json) {
-    return RpcErrorSettingsNotExposed(
-      message: (json['message'] as String),
-      details: (json['details'] as Map<String, dynamic>),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson() => {
-    'code': 'settings-not-exposed',
       'message': message,
       'details': details,
   };

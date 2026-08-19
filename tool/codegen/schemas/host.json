@@ -1,6 +1,6 @@
 {
   "module": "host.schema.js",
-  "dshVersion": "0.1.0-rc.6",
+  "dshVersion": "0.1.0-rc.8",
   "schemas": {
     "directoryEntrySchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -80,6 +80,9 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "home": {
+          "type": "string"
+        },
         "canOpenPath": {
           "type": "boolean"
         }
@@ -88,6 +91,7 @@
         "version",
         "cwd",
         "attachedSessions",
+        "home",
         "canOpenPath"
       ],
       "additionalProperties": false

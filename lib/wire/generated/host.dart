@@ -66,12 +66,13 @@ final class HostDescribeRequest {
 
 /// Wire model HostDescribeValue.
 final class HostDescribeValue {
-  const HostDescribeValue({required this.version, required this.cwd, this.provider, this.model, required this.attachedSessions, required this.canOpenPath});
+  const HostDescribeValue({required this.version, required this.cwd, this.provider, this.model, required this.attachedSessions, required this.home, required this.canOpenPath});
   final RpcId version;
   final RpcId cwd;
   final RpcId? provider;
   final RpcId? model;
   final int attachedSessions;
+  final RpcId home;
   final bool canOpenPath;
   factory HostDescribeValue.fromJson(Map<String, dynamic> json) {
     return HostDescribeValue(
@@ -80,6 +81,7 @@ final class HostDescribeValue {
       provider: json.containsKey('provider') ? (json['provider'] as String) : null,
       model: json.containsKey('model') ? (json['model'] as String) : null,
       attachedSessions: (json['attachedSessions'] as num).toInt(),
+      home: (json['home'] as String),
       canOpenPath: (json['canOpenPath'] as bool),
     );
   }
@@ -89,6 +91,7 @@ final class HostDescribeValue {
       if (provider != null) 'provider': provider!,
       if (model != null) 'model': model!,
       'attachedSessions': attachedSessions,
+      'home': home,
       'canOpenPath': canOpenPath,
   };
 }

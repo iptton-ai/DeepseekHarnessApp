@@ -1,5 +1,5 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
-// Wire contract library (dsh 0.1.0-rc.6) via export-schemas.mjs + generate_dart.dart.
+// Wire contract library (dsh 0.1.0-rc.8) via export-schemas.mjs + generate_dart.dart.
 
 part 'agent_presets.dart';
 part 'approvals.dart';
@@ -18,7 +18,7 @@ part 'skills.dart';
 part 'subagents.dart';
 part 'workspace.dart';
 
-/// All client-request method names, frozen from RpcMethodMap (dsh 0.1.0-rc.6).
+/// All client-request method names, frozen from RpcMethodMap (dsh 0.1.0-rc.8).
 abstract final class RpcMethods {
   RpcMethods._();
   static const String sessionList = 'session.list';

@@ -47,6 +47,7 @@ void main() {
           'provider': 'p',
           'model': 'm',
           'attachedSessions': 0,
+          'home': '/tmp/fake',
           'canOpenPath': false,
         })));
       } else if (req.uri.path == '/api/session.list') {

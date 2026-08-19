@@ -116,6 +116,7 @@ class FakeDshHost {
                 'provider': 'fake',
                 'model': 'fake-model',
                 'attachedSessions': 0,
+                'home': '/home/fake',
                 'canOpenPath': false,
               }
             };
@@ -167,6 +168,7 @@ class FakeDshHost {
               'maxImagesPerMessage': 4,
               'maxMessageImageBytes': 40 * 1024 * 1024,
               'maxImagePixels': 8000 * 8000,
+              'maxImageDimension': 8000,
               'mediaTypes': ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
             },
           },

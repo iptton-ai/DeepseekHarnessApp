@@ -30,17 +30,19 @@ Future<Map<String, dynamic>> post(String method, Map<String, dynamic> payload) a
   }
 }
 
-void main() {
+Future<void> main() async {
   // NOTE: no TestWidgetsFlutterBinding here — it stubs HttpClient with a fake
   // that returns 400 for every request. These are pure-IO contract tests.
+  // Probe BEFORE registering tests: package:test evaluates `skip:` at
+  // registration time, so a setUpAll flip would race (and fail) when the
+  // live host is down.
   var hostUp = true;
-  setUpAll(() async {
-    try {
-      await post(RpcMethods.hostDescribe, {});
-    } catch (_) {
-      hostUp = false;
-    }
-  });
+  try {
+    await post(RpcMethods.hostDescribe, {});
+  } catch (_) {
+    hostUp = false;
+  }
+  final skip = hostUp ? false : 'no live dsh host on 3080';
 
   test('host.describe envelope + value parse against live dsh', () async {
     final raw = await post(RpcMethods.hostDescribe, {});
@@ -55,7 +57,7 @@ void main() {
     expect(value.cwd, isNotEmpty);
     expect(value.canOpenPath, isA<bool>());
     expect(value.attachedSessions, greaterThanOrEqualTo(0));
-  }, skip: hostUp ? false : 'no live dsh host on 3080');
+  }, skip: skip);
 
   test('session.list envelope + typed items against live dsh', () async {
     final raw = await post(RpcMethods.sessionList, {});
@@ -68,7 +70,7 @@ void main() {
       expect(item.sessionId, isNotEmpty);
       expect(item.running, isA<bool>());
     }
-  }, skip: hostUp ? false : 'no live dsh host on 3080');
+  }, skip: skip);
 
   test('unknown method fails loud at the HTTP carrier (404, no envelope)', () async {
     // Unknown methods never reach envelope parsing: the gateway 404s the route
@@ -90,5 +92,5 @@ void main() {
     } finally {
       client.close();
     }
-  }, skip: hostUp ? false : 'no live dsh host on 3080');
+  }, skip: skip);
 }

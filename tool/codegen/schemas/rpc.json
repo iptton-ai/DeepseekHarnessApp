@@ -1,6 +1,6 @@
 {
   "module": "rpc.schema.js",
-  "dshVersion": "0.1.0-rc.6",
+  "dshVersion": "0.1.0-rc.8",
   "schemas": {
     "clientRequestSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -876,36 +876,6 @@
                         "code": {
                           "type": "string",
                           "const": "settings-rejected"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "object",
-                          "properties": {
-                            "ns": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "ns"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message",
-                        "details"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "const": "settings-not-exposed"
                         },
                         "message": {
                           "type": "string"
@@ -2155,36 +2125,6 @@
             "code": {
               "type": "string",
               "const": "settings-rejected"
-            },
-            "message": {
-              "type": "string"
-            },
-            "details": {
-              "type": "object",
-              "properties": {
-                "ns": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "ns"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "code",
-            "message",
-            "details"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "code": {
-              "type": "string",
-              "const": "settings-not-exposed"
             },
             "message": {
               "type": "string"
@@ -3508,36 +3448,6 @@
                           "properties": {
                             "code": {
                               "type": "string",
-                              "const": "settings-not-exposed"
-                            },
-                            "message": {
-                              "type": "string"
-                            },
-                            "details": {
-                              "type": "object",
-                              "properties": {
-                                "ns": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "ns"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "message",
-                            "details"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "code": {
-                              "type": "string",
                               "const": "settings-conflict"
                             },
                             "message": {
@@ -4813,36 +4723,6 @@
                             "code": {
                               "type": "string",
                               "const": "settings-rejected"
-                            },
-                            "message": {
-                              "type": "string"
-                            },
-                            "details": {
-                              "type": "object",
-                              "properties": {
-                                "ns": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "ns"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "message",
-                            "details"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "code": {
-                              "type": "string",
-                              "const": "settings-not-exposed"
                             },
                             "message": {
                               "type": "string"
@@ -6195,36 +6075,6 @@
                         "code": {
                           "type": "string",
                           "const": "settings-rejected"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "object",
-                          "properties": {
-                            "ns": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "ns"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message",
-                        "details"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "const": "settings-not-exposed"
                         },
                         "message": {
                           "type": "string"
