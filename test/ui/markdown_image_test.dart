@@ -7,6 +7,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/ui/markdown_image.dart';
 
 void main() {
+  test('P2P 隧道形态:base 是回环代理时,宿主 loopback URL 按网关身份重放', () {
+    const proxyBase = 'http://127.0.0.1:53210';
+    const gateway = 'https://gw.example.com';
+    // 宿主自发的 127.0.0.1:3080 图片:经 ApiClient(隧道)重放,不许直取。
+    expect(
+      hostImageRoute(Uri.parse('http://127.0.0.1:3080/comfyui-media/a.png'),
+          Uri.parse(proxyBase),
+          remoteBase: Uri.parse(gateway)),
+      HostImageRoute.viaApiClient,
+    );
+    // 真外网 CDN 仍直连。
+    expect(
+      hostImageRoute(Uri.parse('https://cdn.example.com/b.png'),
+          Uri.parse(proxyBase),
+          remoteBase: Uri.parse(gateway)),
+      HostImageRoute.direct,
+    );
+    // 不传 remoteBase(桌面 loopback 直连):旧语义不变 —— 本机任意
+    // loopback 服务直取。
+    expect(
+      hostImageRoute(Uri.parse('http://127.0.0.1:8000/v1/i.png'),
+          Uri.parse('http://127.0.0.1:3080')),
+      HostImageRoute.direct,
+    );
+  });
+
   final loopbackBase = Uri.parse('http://127.0.0.1:3080');
   final gatewayBase = Uri.parse('https://dsh.example.com');
 

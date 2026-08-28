@@ -310,7 +310,8 @@ void boot({
   final attachments = AttachmentFetcher(api: api);
   // markdown 内嵌图片取回门面(代际挂载:同源/宿主 loopback URL 经网关
   // 重放,真外网直连;见 ui/markdown_image.dart 头注)。
-  markdownImages.attach(api);
+  // P2P 隧道形态:图片路由身份用真实网关(base 已是 127.0.0.1 代理)。
+  markdownImages.attach(api, remoteBase: plan.needsTunnel ? plan.remoteBase : null);
   // W4 动态 Cordis 插件域(web ui-cordis 面板对齐:侧栏底部入口 +
   // 弹层面板 + 会话内联审批卡;清单空/老主机(rc.6 无端点)零渲染)。
   final cordis = CordisStore(api: api, connection: connection);

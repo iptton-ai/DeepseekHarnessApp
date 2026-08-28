@@ -44,18 +44,21 @@ enum HostImageRoute {
 }
 
 /// 三层判定(纯函数,测试锚点):
-/// [url] markdown 里的图片地址;[base] 当前 ApiClient 的 baseUri。
-HostImageRoute hostImageRoute(Uri url, Uri base) {
+/// [url] markdown 里的图片地址;[base] 当前 ApiClient 的 baseUri;
+/// [remoteBase] 真实连接身份(P2P 隧道形态传入网关地址 —— 此时 base 是
+/// 127.0.0.1 代理,loopback 判定必须看身份,否则宿主图片会被手机直取自己)。
+HostImageRoute hostImageRoute(Uri url, Uri base, {Uri? remoteBase}) {
   if (url.scheme != 'http' && url.scheme != 'https') {
     return HostImageRoute.rejected;
   }
   if (_sameAuthority(url, base)) return HostImageRoute.viaApiClient;
-  final baseLoopback = _isLoopbackHost(base.host);
+  final identity = remoteBase ?? base;
+  final identityLoopback = _isLoopbackHost(identity.host);
   final urlLoopback = _isLoopbackHost(url.host);
-  // 远程网关形态:宿主自发的 loopback URL 重放到网关;
-  // 本机 loopback 客户端:任意 loopback URL 直取即可(不经 3080 重放,
-  // 保住「宿主消息引用了本机其他端口服务」的桌面语义)。
-  if (!baseLoopback && urlLoopback) return HostImageRoute.viaApiClient;
+  // 远程身份(网关/隧道后的宿主):宿主自发的 loopback URL 经 ApiClient
+  // 重放(即穿隧道);本机 loopback 客户端:任意 loopback URL 直取即可
+  // (不经 3080 重放,保住「宿主消息引用了本机其他端口服务」的桌面语义)。
+  if (!identityLoopback && urlLoopback) return HostImageRoute.viaApiClient;
   return HostImageRoute.direct;
 }
 
@@ -73,6 +76,7 @@ bool _isLoopbackHost(String? host) {
 /// 全局缓存 + 取回器(顶层单例;boot 每代 attach)。
 class MarkdownImageCache {
   ApiClient? _api;
+  Uri? _remoteBase;
   final Map<String, Uint8List> _cache = <String, Uint8List>{};
   final Map<String, Future<Uint8List>> _inflight = <String, Future<Uint8List>>{};
   int _bytes = 0;
@@ -81,9 +85,12 @@ class MarkdownImageCache {
   static const int maxBytes = 24 << 20;
 
   /// 代际挂载:客户端实例变化时清空缓存(鉴权/地址都可能换了)。
-  void attach(ApiClient? api) {
-    if (identical(_api, api)) return;
+  /// [remoteBase]:P2P 隧道形态的真实网关地址(路由判定身份用;桌面
+  /// loopback 直连不传)。见 [hostImageRoute]。
+  void attach(ApiClient? api, {Uri? remoteBase}) {
+    if (identical(_api, api) && _remoteBase == remoteBase) return;
     _api = api;
+    _remoteBase = remoteBase;
     _reset();
   }
 
@@ -124,7 +131,7 @@ class MarkdownImageCache {
       throw const CarrierError('markdown image: no ApiClient attached');
     }
     final url = Uri.parse(rawUrl);
-    final route = hostImageRoute(url, api.baseUri);
+    final route = hostImageRoute(url, api.baseUri, remoteBase: _remoteBase);
     switch (route) {
       case HostImageRoute.viaApiClient:
         final bytes = <int>[];

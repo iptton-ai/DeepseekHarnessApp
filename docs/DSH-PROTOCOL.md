@@ -81,7 +81,7 @@ HostFrame:会话创建/销毁(`host/session-added`)、运行状态(`host/session
 - **LAN**:需 `dsh web --host <本机IP>` + `--trusted-host <authority>`;`--host 0.0.0.0` 被故意拒绝(直接报错退出)。全接口绑定时,web-app 会自动把本机 IPv4 LAN 字面地址加入信任表
 - **特权方法钉死 loopback**(LAN 客户端调了→403):`host.pickDirectory` `host.openPath`、整个 `settings.*`(含 describe 读)、整个 `credentials.*`、`agentPreset.read/copy/openDocument/remove`。核心聊天/审批/会话面**不受限**
 - 围栏是**可达性策略,不是认证**——没有身份验证层。DSH 带 bash 工具 = 任何可达者可 RCE。公网暴露 🔴 绝对禁止,直到上游加认证
-- **M6 补充:公网形态经 dsh-gateway 前置鉴权解锁**(ADR-0006):服务器网关校验设备令牌后经 SSH 反向隧道转发并把 Host 改写为 `127.0.0.1:3080` → dsh 视为桌面同机客户端(loopback 直接过 + 特权方法放行),鉴权边界收敛于网关。客户端 `PrivilegeScope.authenticatedRemote` 与此对齐
+- **M6 补充(已被 P2P 取代,2026-08-28)**:旧公网形态经网关中转(令牌校验后 SSH 反向隧道 + Host 改写为 `127.0.0.1:3080`)已退役;现行为 **P2P 直连**(见 §10)—— 业务字节经 DataChannel 落地宿主 `127.0.0.1:<dsh 端口>`,dsh 同样视为 loopback 同机客户端,特权方法放行;鉴权边界收敛于「配对令牌 ↔ 信令准入」(只有持有效设备令牌才能建立 DataChannel)
 - Host 头是 DNS-rebinding 防线:必须为 loopback authority 或匹配 trustedHosts(WHATWG 归一化比较);带 `Origin` 时必须等于 Host authority;显式 `sec-fetch-site: cross-site` 拒绝
 - **无协议版本字段**(客户端与主机同发同布,版本协商是上游 reserved 项;我们作为首个独立客户端应在握手层预留)
 
@@ -184,3 +184,14 @@ rc.7 安装已含,rc.6 及更早无这些端点 → 404 → 客户端降级隐�
 - 正在运行的 GUI:`http://127.0.0.1:3080`(可作为 conformance 测试的活体靶机;`host.describe` 无副作用可打)
 - DSH_HOME:`~/.dsh`(profiles:web 等)
 - 上游仓库:github.com/deepseek-ai/deepseek-harness(monorepo,契约在 `packages/host/apiproxy`)
+
+## 10. 远程链路:P2P-only(2026-08-28 冻结;规范源 dsh-mobile PROTOCOL.md v1)
+
+网关(dsh-gateway-worker @ CF Worker)只做**配对 + WebRTC 信令**,永不接触业务字节;业务流量手机 ↔ Mac WebRTC DataChannel 直连(SCTP/DTLS 自带加密)。
+
+- **信令**:`wss://<gateway>/signal/client?token=<设备令牌>`(手机,按需)/ `/signal/host?ticket=`(Mac,常驻),JSON 文本帧。手机 `{"t":"connect"}` → `{"t":"ack","sid":..,"ice":[..]}` / `{"t":"error","error":"host-offline"}`;Mac 是 offerer(非 trickle,gather 完整才发);SDP/ICE 统一 `{"t":"signal","sid":..,"data":{...}}` 信封;网关 20s `ping` → 必答 `pong`(60s 静默即断);`bye` = 对端断开。心跳由网关发起 → CF 边缘空闲 WS 掐断坑(~126s)不适用信令面
+- **vstream 帧**(DataChannel `dsh`,ordered+reliable):10 字节帧头 = magic u8 `0xD5` + sid u32 BE + cmd u8(1=OPEN 2=DATA 3=CLOSE 4=PING) + len u32 BE + payload;DATA ≤16KB 发送侧分片;sid 各自空间自增,帧方向已区分归属
+- **手机侧本地回环代理**:`ServerSocket(127.0.0.1:0)`,每条 accepted 连接 = 一条 vstream;App 的 baseUri = `http://127.0.0.1:<port>` → **HttpClient/双下行 WS 栈零改动**(§1/§2 的 wire 语义原样成立);Host 头天然 loopback 过 §6 围栏。代理端口在链路代内恒定:DataChannel 断开只杀桥接流 → ConnectionController 既有退避重建自愈,无需上层感知
+- **App 语义要点**:特权面/图片路由/「已连接」判定的连接身份一律用真实网关地址(`ConnectionPlan.remoteBase`),不能用 127.0.0.1 代理地址 —— `hostImageRoute` 的 remoteBase 参数、`PrivilegeScope`、`HostStatusController.authed` 三处已对齐
+- **配对面不变**:§9.1 之前的配对协议(/pair/start|poll|confirm、`#c&h&l` 邀请、host_ref=宿主键)、`/auth/revoke` 吊销,均照旧
+- 实现:`lib/connection/p2p/`(signal_client / vstream_codec / vstream_proxy / p2p_link / rtc_session_flutter);flutter_webrtc(OHOS 走 CPF-Flutter fork override)
