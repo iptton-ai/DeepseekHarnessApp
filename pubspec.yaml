@@ -50,6 +50,7 @@ dependencies:
   # (br_image_picker-v1.2.1_ohos,同名包只增 ohos default_package,
   # path_provider 同款策略);其余平台走 pub.dev 原版。
   image_picker: ^1.2.1
+  flutter_webrtc: ^1.6.0
 
 dev_dependencies:
   flutter_test:

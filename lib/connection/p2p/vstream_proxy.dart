@@ -77,7 +77,7 @@ class VstreamProxy {
     _detachChannel();
     _channel = channel;
     _channelSub = channel.messages.listen(_onChannelBytes);
-    _channelClosedSub = channel.closed.listen((_) => _onChannelGone());
+    _channelClosedSub = channel.closed.listen((_) => _onChannelGone(channel));
     if (channel.isOpen) _flushPending();
   }
 
@@ -193,7 +193,10 @@ class VstreamProxy {
     _demuxer.frames.clear();
   }
 
-  void _onChannelGone() {
+  void _onChannelGone(VstreamChannel channel) {
+    // 只处理「当前」通道的死亡:会话更替时旧通道的 close 事件迟到,
+    // 不得误杀新会话的桥接流。
+    if (!identical(channel, _channel)) return;
     // 通道死亡:全部桥接流立即杀死(应用侧 socket 断 → 控制器代际重建);
     // pending 队列保留到 accept 超时,等新通道 attach 后继续服务。
     for (final s in _bridged.values) {
