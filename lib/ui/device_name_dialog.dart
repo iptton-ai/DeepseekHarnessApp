@@ -2,6 +2,8 @@
 // 校验:清洗后非空且非泛称(localhost 等);拒绝时内联提示不关窗。
 import 'package:flutter/material.dart';
 
+import 'package:singleman/l10n/tr.dart';
+
 Future<void> showDeviceNameDialog(
   BuildContext context, {
   required String current,
@@ -49,14 +51,14 @@ class _DeviceNameDialogState extends State<_DeviceNameDialog> {
     }
     setState(() {
       _busy = false;
-      _error = '名称不能为空或「localhost」(1-32 字符)';
+      _error = tr.settings.deviceNameInvalid;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('本机名称'),
+      title: Text(tr.settings.deviceNameTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -65,9 +67,9 @@ class _DeviceNameDialogState extends State<_DeviceNameDialog> {
             autofocus: true,
             maxLength: 32,
             autocorrect: false,
-            decoration: const InputDecoration(
-              labelText: '设备名',
-              hintText: '如 iPhone-书房 或 Android-Pixel8',
+            decoration: InputDecoration(
+              labelText: tr.settings.deviceNameFieldLabel,
+              hintText: tr.settings.deviceNameHint,
               counterText: '',
             ),
             onSubmitted: (_) {
@@ -90,7 +92,7 @@ class _DeviceNameDialogState extends State<_DeviceNameDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(tr.settings.cancel),
         ),
         FilledButton(
           onPressed: _busy ? null : _save,
@@ -100,7 +102,7 @@ class _DeviceNameDialogState extends State<_DeviceNameDialog> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('保存'),
+              : Text(tr.settings.save),
         ),
       ],
     );

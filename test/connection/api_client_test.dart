@@ -1,5 +1,4 @@
 // ApiClient 故障注入测试(打假主机,不打活体 3080)。
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

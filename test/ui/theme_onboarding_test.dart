@@ -234,7 +234,7 @@ void main() {
       expect(ch.lastWritten, kWelcomeNoticeVersion);
     });
 
-    testWidgets('点背板关闭:同样写版本(任意退出即视为已看)', (tester) async {
+    testWidgets('点背板关闭属于稍后再看,不写已完成版本', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final ch = _FakeOnboardingChannel(); // 读不到 → 降级本地:显示。
@@ -250,10 +250,10 @@ void main() {
       await tester.tapAt(const Offset(180, 20));
       await tester.pumpAndSettle();
       expect(find.text('欢迎使用 DshAPP'), findsNothing);
-      expect(ch.writeCalls, 1);
-      expect(ch.lastWritten, kWelcomeNoticeVersion);
-      expect(controller.isDismissed, isTrue);
-      expect(await controller.shouldShow(), isFalse);
+      expect(ch.writeCalls, 0);
+      expect(ch.lastWritten, isNull);
+      expect(controller.isDismissed, isFalse);
+      expect(await controller.shouldShow(), isTrue);
     });
 
     testWidgets('「完成」不等网络写:写挂起时 sheet 也即刻关闭(回归)', (tester) async {

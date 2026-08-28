@@ -1,0 +1,17 @@
+{
+  "kind": "task",
+  "id": "research-r1",
+  "title": "调研:web历史分页机制",
+  "owner": "R1",
+  "status": "done",
+  "note": "web 聊天加载更早=手动按钮(非滚动自动触发):ChatView.tsx:375-381,hasMore 时列表顶部渲染『加载更早』按钮,点击记锚点行后调 Session.loadOlder(session.ts:377-410),session.history{beforeSeq=baseSeq,maxMessages=50} 返回页需尾条 seq+1==baseSeq 连续性校验,不连续 fail-soft 置 hasMore=false;assembler.prepend 按 seq 去重升序 merge。加载后 useLayoutEffect 检测 firstSeq 下降,按锚定行 flowTop 差补偿 scrollTop 不跳底(ChatView.tsx:237-248)。到底后按钮消失,无『没有更多』文案。切会话初始装 50 条跳底;新消息仅 atBottom(24px 阈值)才跟随滚底,否则浮出回底按钮,无新消息分割线。App 侧 loadOlder/去重(appendAll seq 去重升序插入)已齐,仅缺聊天主列表触发按钮与滚动锚定,P0 补顶部『加载更早』行+锚定补偿。",
+  "files": [
+    "packages/client/ui-conversation/src/client/chat/ChatView.tsx",
+    "packages/client/runtime/src/client/sessions/session.ts",
+    "packages/client/runtime/src/client/sessions/conversation-assembler.ts",
+    "lib/sessions/session_store.dart",
+    "lib/ui/chat_view_model.dart",
+    "lib/ui/chat_screen.dart",
+    "lib/ui/trajectory_page.dart"
+  ]
+}

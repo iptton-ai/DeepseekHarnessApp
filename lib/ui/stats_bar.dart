@@ -5,6 +5,7 @@
 // 缓存命中/token);无数据分组整组缺席;超长省略号(全量在 tooltip)。
 // 数据:ChatViewModel.stats(投影优先,本地折叠兜底,见 session_stats.dart)。
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/session_stats.dart';
 
 class SessionStatsBar extends StatelessWidget {
@@ -40,19 +41,25 @@ class SessionStatsBar extends StatelessWidget {
   List<String> _groups() {
     final out = <String>[];
     if (stats.steps > 0) {
-      out.add('${stats.turns} 轮 · ${stats.steps} 步');
+      out.add(tr.settings.statsTurnsSteps(stats.turns, stats.steps));
       final durations = <String>[];
       if (stats.llmMs > 0) {
-        durations.add('LLM ${formatStatsDuration(stats.llmMs)}');
+        durations.add(
+          tr.settings.statsLlmDuration(formatStatsDuration(stats.llmMs)),
+        );
       }
       if (stats.toolMs > 0) {
-        durations.add('工具 ${formatStatsDuration(stats.toolMs)}');
+        durations.add(
+          tr.settings.statsToolDuration(formatStatsDuration(stats.toolMs)),
+        );
       }
       if (durations.isNotEmpty) out.add(durations.join(' · '));
       final speeds = <String>[];
       if (stats.ttftSteps > 0) {
         speeds.add(
-          'TTFT 均值 ${formatStatsDuration(stats.ttftMs / stats.ttftSteps)}',
+          tr.settings.statsTtftMean(
+            formatStatsDuration(stats.ttftMs / stats.ttftSteps),
+          ),
         );
       }
       final tps = tokensPerSecond(stats.decodeTokens, stats.decodeMs);
@@ -64,10 +71,13 @@ class SessionStatsBar extends StatelessWidget {
       final billed = stats.inputTokens;
       if (billed > 0 && stats.cacheReadTokens > 0) {
         final pct = (stats.cacheReadTokens / billed * 100).round();
-        out.add('缓存命中 $pct%');
+        out.add(tr.settings.statsCacheHit(pct));
       }
       out.add(
-        '输入 ${formatTokens(stats.inputTokens)} · 输出 ${formatTokens(stats.outputTokens)}',
+        tr.settings.statsTokensIO(
+          formatTokens(stats.inputTokens),
+          formatTokens(stats.outputTokens),
+        ),
       );
     }
     return out;

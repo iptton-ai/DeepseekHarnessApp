@@ -11,6 +11,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/event_nodes.dart';
 import 'package:singleman/sessions/event_text.dart';
 import 'package:singleman/sessions/subagent_store.dart';
@@ -95,8 +96,8 @@ class _SubagentEntryButtonState extends State<SubagentEntryButton> {
     if (!visible) return const SizedBox.shrink();
     return IconButton(
       tooltip: desc.runningCount > 0
-          ? '$count 个子代理,${desc.runningCount} 个运行中'
-          : '$count 个子代理',
+          ? tr.cordis.subagentsRunning(count, desc.runningCount)
+          : tr.cordis.subagentsTotal(count),
       onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => SubagentCatalogPage(
           store: widget.store,
@@ -244,7 +245,7 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
   Widget build(BuildContext context) {
     final root = _catalogs[widget.parentSessionId];
     return Scaffold(
-      appBar: AppBar(title: const Text('子代理')),
+      appBar: AppBar(title: Text(tr.cordis.catalogTitle)),
       body: !_initialLoaded || root == null
           ? const Center(child: CircularProgressIndicator())
           : _buildTree(context, root),
@@ -261,7 +262,7 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
             color: Theme.of(context).colorScheme.errorContainer,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Text(
-              '父会话已结束,子代理仅可查看,无法续聊',
+              tr.cordis.parentUnavailableBanner,
               style: TextStyle(
                   color: Theme.of(context).colorScheme.onErrorContainer,
                   fontSize: 13),
@@ -270,7 +271,7 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
         if (root.phase == SubagentCatalogPhase.error && root.entries.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Text('目录刷新失败,以下为上次内容',
+            child: Text(tr.cordis.refreshFailedNote,
                 style: TextStyle(
                     color: Theme.of(context).colorScheme.error, fontSize: 12)),
           ),
@@ -292,7 +293,9 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
         padding:
             EdgeInsets.only(left: 12.0 + row.level * 16, top: 8, bottom: 8),
         child: Text(
-          entry.reason == 'loading' ? '正在加载子代理…' : '暂无子代理',
+          entry.reason == 'loading'
+              ? tr.cordis.loadingSubagentsRow
+              : tr.cordis.emptySubagentsRow,
           style: const TextStyle(color: Colors.grey, fontSize: 13),
         ),
       );
@@ -303,10 +306,11 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
         child: ListTile(
           enabled: false,
           leading: const Icon(Icons.error_outline, color: Colors.grey),
-          title: Text('诊断(${entry.reason})',
+          title: Text(tr.cordis.diagnosticLine(entry.reason),
               maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle:
-              const Text('该子代理不可用', style: TextStyle(fontSize: 12)),
+              Text(tr.cordis.diagnosticUnavailableSubtitle,
+                  style: const TextStyle(fontSize: 12)),
         ),
       );
     }
@@ -316,8 +320,10 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
     final parentSessionId = _parentOf(child.id);
     final subtitle = [
       if (summary != null) _summaryTitle(summary),
-      child.mode == 'continuable' ? '可续聊' : '一次性',
-      if (running) '运行中',
+      child.mode == 'continuable'
+          ? tr.cordis.modeContinuable
+          : tr.cordis.modeOneShot,
+      if (running) tr.cordis.statusRunning,
     ].where((s) => s.isNotEmpty).join(' · ');
     return Padding(
       padding: EdgeInsets.only(left: row.level * 16.0),
@@ -344,7 +350,9 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
               ),
             if (child.hasChildren)
               IconButton(
-                tooltip: row.expanded ? '收起' : '展开下级',
+                tooltip: row.expanded
+                    ? tr.cordis.collapseBranchTooltip
+                    : tr.cordis.expandBranchTooltip,
                 onPressed: () => _toggleBranch(child),
                 icon: Icon(
                     row.expanded ? Icons.expand_less : Icons.expand_more),
@@ -531,7 +539,7 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
       await widget.store.invalidateChildren(widget.parentSessionId);
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('已发送')));
+            .showSnackBar(SnackBar(content: Text(tr.cordis.sentToast)));
       }
     } on Object catch (e) {
       if (!mounted) return;
@@ -550,8 +558,8 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
           .interruptChild(widget.parentSessionId, widget.child.id);
       await widget.store.invalidateChildren(widget.parentSessionId);
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('已请求中断')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr.cordis.interruptRequestedToast)));
       }
     } on Object catch (e) {
       if (!mounted) return;
@@ -611,13 +619,13 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
                 minimumSize: const Size.fromHeight(44),
               ),
               onPressed: _loadOlder,
-              child: const Text('加载更早', style: TextStyle(fontSize: 13)),
+              child: Text(tr.cordis.loadOlderButton, style: const TextStyle(fontSize: 13)),
             ),
           ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text('部分事件未加载: ${_error!}',
+            child: Text(tr.cordis.partialEventsError(_error!),
                 style: const TextStyle(color: Colors.red, fontSize: 12)),
           ),
         Expanded(
@@ -627,11 +635,11 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
                   nodes: nodes,
                 )
               : (events.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.all(24),
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
                       child: Center(
-                          child: Text('该子代理暂无事件',
-                              style: TextStyle(color: Colors.grey))),
+                          child: Text(tr.cordis.noEventsYet,
+                              style: const TextStyle(color: Colors.grey))),
                     )
                   // 有事件但无可渲染节点(管道事件):提示可看原始事件。
                   : Padding(
@@ -641,7 +649,8 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
                         child: TextButton.icon(
                           onPressed: () => _showRawEvents(context, events),
                           icon: const Icon(Icons.list_alt, size: 16),
-                          label: const Text('查看原始事件', style: TextStyle(fontSize: 13)),
+                          label: Text(tr.cordis.viewRawEventsButton,
+                              style: const TextStyle(fontSize: 13)),
                         ),
                       ),
                     )),
@@ -657,10 +666,10 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
       builder: (context) => Dialog.fullscreen(
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('原始事件'),
+            title: Text(tr.cordis.rawEventsTitle),
             actions: [
               IconButton(
-                tooltip: '关闭',
+                tooltip: tr.cordis.closeTooltip,
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
               ),
@@ -680,16 +689,17 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
   static const int _kEventTextCap = 4000;
 
   String _cappedEventText(String text) {
-    if (text.isEmpty) return '(无文本内容)';
+    if (text.isEmpty) return tr.cordis.emptyEventText;
     if (text.length <= _kEventTextCap) return text;
-    return '${text.substring(0, _kEventTextCap)}\n…(共 ${text.length} 字符,已截断)';
+    return '${text.substring(0, _kEventTextCap)}\n'
+        '${tr.cordis.truncatedEventText(text.length)}';
   }
 
   Widget _eventTile(BuildContext context, SessionEvent e) {
     final text = extractText(e.data);
     final role = e.type == 'user/message'
-        ? '用户'
-        : (e.type == 'assistant/message' ? '助手' : e.type);
+        ? tr.cordis.roleUser
+        : (e.type == 'assistant/message' ? tr.cordis.roleAssistant : e.type);
     return Padding(
       key: ValueKey('subagent-event-${e.seq}'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -725,13 +735,17 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           child: running
               ? Row(children: [
-                  const Expanded(
-                    child: Text('子代理运行中,输入已禁用',
-                        style: TextStyle(fontSize: 13)),
+                  Expanded(
+                    child: Text(tr.cordis.composerRunningDisabled,
+                        style: const TextStyle(fontSize: 13)),
                   ),
                   FilledButton.tonal(
                     onPressed: _interrupting ? null : _interrupt,
-                    child: Text(_interrupting ? '中断中…' : '停止'),
+                    child: Text(
+                        _interrupting
+                            ? tr.cordis.interruptingLabel
+                            : tr.cordis.stopAction,
+                    ),
                   ),
                 ])
               : !canResume
@@ -739,8 +753,8 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
                       Expanded(
                         child: Text(
                           oneShot
-                              ? '一次性执行记录,已结束,不可续聊'
-                              : '父会话不可用,无法续聊',
+                              ? tr.cordis.oneShotEndedNote
+                              : tr.cordis.parentGoneNote,
                           style: const TextStyle(fontSize: 13),
                         ),
                       ),
@@ -757,8 +771,8 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
                             autofocus: widget.autoFocusInput,
                             textInputAction: TextInputAction.send,
                             onSubmitted: (_) => _send(),
-                            decoration: const InputDecoration(
-                              hintText: '续聊消息…',
+                            decoration: InputDecoration(
+                              hintText: tr.cordis.continueInputHint,
                               isDense: true,
                               border: OutlineInputBorder(),
                             ),
@@ -769,7 +783,7 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
                           height: 48,
                           child: FilledButton(
                             onPressed: _sending ? null : _send,
-                            child: const Text('发送'),
+                            child: Text(tr.cordis.sendAction),
                           ),
                         ),
                       ],
@@ -814,7 +828,7 @@ class _ErrorRetry extends StatelessWidget {
           children: [
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            FilledButton.tonal(onPressed: onRetry, child: const Text('重试')),
+            FilledButton.tonal(onPressed: onRetry, child: Text(tr.cordis.retryAction)),
           ],
         ),
       ),

@@ -69,6 +69,9 @@ class ApiClient {
   final Uri _baseUri;
   final Duration _defaultTimeout;
 
+  /// 当前上位地址(markdown 同源图片重写、UI 展示共用)。
+  Uri get baseUri => _baseUri;
+
   /// 远程网关形态:每次请求注入 Authorization: Bearer(M6)。
   /// null/空 map = 直连形态,不加头。
   final Map<String, String> Function()? _authHeaders;

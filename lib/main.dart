@@ -17,8 +17,11 @@ import 'package:singleman/connection/host_info.dart';
 import 'package:singleman/connection/remote_auth.dart';
 import 'package:singleman/sessions/agent_preset_store.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
+import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/sessions/command_store.dart';
+import 'package:singleman/sessions/cordis_store.dart';
 import 'package:singleman/sessions/directory_store.dart';
+import 'package:singleman/sessions/draft_store.dart';
 import 'package:singleman/sessions/goal_store.dart';
 import 'package:singleman/sessions/interactor_store.dart';
 import 'package:singleman/sessions/job_store.dart';
@@ -28,9 +31,12 @@ import 'package:singleman/sessions/settings_store.dart';
 import 'package:singleman/sessions/subagent_store.dart';
 import 'package:singleman/sessions/theme_store.dart';
 import 'package:singleman/sessions/workspace_store.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/ui/app_theme.dart';
 import 'package:singleman/ui/chat_screen.dart';
 import 'package:singleman/ui/chat_view_model.dart';
+import 'package:singleman/ui/image_intake.dart';
+import 'package:singleman/ui/markdown_image.dart';
 import 'package:singleman/ui/connect_config.dart';
 import 'package:singleman/ui/pairing_page.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
@@ -41,6 +47,12 @@ import 'package:singleman/ui/privacy_gate.dart';
 import 'package:singleman/ui/theme_mode_row.dart';
 
 const kDefaultBase = 'http://127.0.0.1:3080';
+
+/// 会话草稿存取(顶层全局单例):草稿必须跨主机存活 —— 切主机是整代
+/// 重装(所有 per-代 store 释放重建),草稿挂 per-代树会被连带释放。
+/// main() boot 前 load();经参数线程注入 SinglemanApp → ChatScreen →
+/// _MessagePane(同 attachments 路径)。
+final DraftStore drafts = DraftStore();
 
 /// 每代 boot 各自的 Navigator 全局键(在 boot() 内创建,经 SinglemanApp
 /// 注入 MaterialApp)。**严禁跨代共享**:换键整树重挂时,同键的新
@@ -88,6 +100,9 @@ class _ScopeThemeChannel implements ThemeSettingsChannel {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 界面语言装载(隐私门之前:OHOS 首启政策页也要按语言渲染)。
+  // 读不到持久化选择时按系统语言解析,zh 兜底。
+  await LocaleController.instance.load();
   // OHOS 上架合规:首启隐私政策门,同意前不初始化任何网络连接
   // (门在 boot 之前,而非 UI 上盖一层)。其余平台无此门。
   if (Platform.operatingSystem == 'ohos') {
@@ -105,12 +120,16 @@ Future<void> main() async {
   // 本机设备名(配对时上报给宿主):文件优先,缺省生成默认并回写。
   final deviceNames = DeviceNameStore();
   await deviceNames.load();
+  // 会话草稿装载(跨主机全局;位置对齐 deviceNames.load())。
+  await drafts.load();
   // 手机形态(Android/iOS/OHOS)首启即网关配对 —— loopback 默认地址在手机上
   // 永远不可达;桌面保持 loopback 直连零摩擦。
   // OHOS 判定必须走 operatingSystem 而非 Platform.isOhos:后者是 OHOS fork
   // 加的符号,非 OHOS 平台引擎的 dart:io 运行时没有它,直接调用会
   // NoSuchMethodError(fork 只重编 ohos 引擎,macOS 等复用上游产物)。
-  final mobileFirst = Platform.isAndroid || Platform.isIOS ||
+  final mobileFirst =
+      Platform.isAndroid ||
+      Platform.isIOS ||
       Platform.operatingSystem == 'ohos';
   boot(
     plan: planForBook(hosts.book.value, mobileFirst: mobileFirst),
@@ -140,14 +159,65 @@ void _reboot(
   _activeConnection = null;
   unawaited(old?.dispose());
   // 支持锚点(flutter run 控制台):整代重装是否真的发生、装到哪台。
-  debugPrint('reboot: active=${hosts.book.value.active?.id} '
-      'base=${plan.baseUri}');
+  debugPrint(
+    'reboot: active=${hosts.book.value.active?.id} '
+    'base=${plan.baseUri}',
+  );
   boot(
     plan: plan,
     hosts: hosts,
     mobileFirst: mobileFirst,
     deviceNames: deviceNames,
   );
+}
+
+/// 新建会话回调工厂(web connectWorkspace 语义对齐):
+/// - workspaceId 非空 = 归入该工作区(组头「+」/轨道「+」解析):先按
+///   reusableBlankId 四条件扫描复用已有 blank,命中直接 select(草稿按
+///   sessionId 跟随,天然带回);未命中/拿不到 workspace → session.create。
+/// - 并发合并:同 workspaceId 在飞直接复用同一 Future(防双击 mint 两个
+///   blank;完成后移除)。
+/// - workspaceId null(未分组继承路径)→ 保持现状直接 create。
+Future<void> Function(String? workspaceId) _makeOnNewSession({
+  required SessionStore store,
+  required ChatViewModel vm,
+  required WorkspaceStoreView workspaces,
+}) {
+  final inflight = <String, Future<void>>{};
+
+  Future<void> create(String? workspaceId) async {
+    try {
+      final value = await store.createSession(workspaceId: workspaceId);
+      // 创建即打开(web startSession 语义):否则轨道/组头「+」按下后
+      // 界面毫无反馈,新会话只是侧栏里悄悄多出的一行。
+      vm.select(value.sessionId);
+    } on Object catch (e) {
+      debugPrint('createSession failed: ' + e.toString());
+    }
+  }
+
+  return (workspaceId) async {
+    if (workspaceId == null) return create(null);
+    final running = inflight[workspaceId];
+    if (running != null) return running;
+    final future = () async {
+      final ws = workspaces.currentWorkspaces
+          .where((w) => w.workspaceId == workspaceId)
+          .firstOrNull;
+      final reused = reusableBlankId(
+        sessions: vm.sessions,
+        workspace: ws,
+        archivedIds: workspaces.currentArchivedSessionIds.toSet(),
+      );
+      if (reused != null) {
+        vm.select(reused);
+        return;
+      }
+      await create(workspaceId);
+    }().whenComplete(() => inflight.remove(workspaceId));
+    inflight[workspaceId] = future;
+    return future;
+  };
 }
 
 /// 按既定计划装配并启动整个应用(登录后换 base / 主机切换会以新计划重跑)。
@@ -176,7 +246,10 @@ void boot({
   final jobs = JobStore(api: api, connection: connection);
   // 子代理域注入会话摘要流:后代聚合(入口计数/可见性)+ 行内标题/指标。
   final subagents = SubagentStore(
-      api: api, connection: connection, summaries: store.summaries);
+    api: api,
+    connection: connection,
+    summaries: store.summaries,
+  );
   final settings = SettingsStore(api: api, connection: connection);
   // 工作模式域(Agent 预设;composer 上方行 + web hero agentPreset 对齐)。
   final agentPresets = AgentPresetStore(api: api, connection: connection);
@@ -193,6 +266,12 @@ void boot({
   );
   final directory = DirectoryBrowserStore(api: api);
   final attachments = AttachmentFetcher(api: api);
+  // markdown 内嵌图片取回门面(代际挂载:同源/宿主 loopback URL 经网关
+  // 重放,真外网直连;见 ui/markdown_image.dart 头注)。
+  markdownImages.attach(api);
+  // W4 动态 Cordis 插件域(web ui-cordis 面板对齐:侧栏底部入口 +
+  // 弹层面板 + 会话内联审批卡;清单空/老主机(rc.6 无端点)零渲染)。
+  final cordis = CordisStore(api: api, connection: connection);
   // A8 goal 域(GoalPanel 动作;数据走会话 goal 投影)。
   final goals = GoalStore(api: api);
   // W3 集成:主题(ui-theme 命名空间 CAS)。消息反馈(FeedbackStore)
@@ -226,9 +305,16 @@ void boot({
     connection: connection,
   );
 
-  final vm = ChatViewModel(store: store, connection: connection)
-    ..interactor = interactor
-    ..attention = attention;
+  // workspaces 注入:归档清扫(选中会话被归档 → 清空选择,web project()
+  // 单规则对齐)。
+  final vm =
+      ChatViewModel(
+          store: store,
+          connection: connection,
+          workspaces: workspaces,
+        )
+        ..interactor = interactor
+        ..attention = attention;
 
   // 登录成功(首登/手动配置/令牌失效后的重登):入簿(同宿主原地刷新
   // 令牌,新网关/新宿主追加)→ 激活。base 变化或活动条目变化 → 整代重装
@@ -312,6 +398,7 @@ void boot({
           initialUrl: isLoopbackBase(base)
               ? kDefaultGatewayBase
               : base.toString(),
+          auth: gatewayAuth,
           deviceName: deviceNames?.listenable,
           onSetDeviceName: deviceNames?.set,
           onDone: onLoginDone,
@@ -358,19 +445,17 @@ void boot({
       deviceName: deviceNames?.listenable,
       onSetDeviceName: deviceNames?.set,
       child: SinglemanApp(
+        // 侧栏远端内容搜索:只读包装 store.sessionSearch(不引 store 整体)。
+        onSessionSearch: (q) => store.sessionSearch(q),
         navigatorKey: navKey,
         vm: vm,
-        onNewSession: (workspaceId) async {
-          try {
-            // workspaceId 非空 = 归入该工作区(组头「+」/轨道「+」解析)。
-            final value = await store.createSession(workspaceId: workspaceId);
-            // 创建即打开(web startSession 语义):否则轨道/组头「+」按下后
-            // 界面毫无反馈,新会话只是侧栏里悄悄多出的一行。
-            vm.select(value.sessionId);
-          } on Object catch (e) {
-            debugPrint('createSession failed: ' + e.toString());
-          }
-        },
+        cordis: cordis,
+        onNewSession: _makeOnNewSession(
+          store: store,
+          vm: vm,
+          workspaces: workspaces,
+        ),
+        draftStore: drafts,
         actions: SessionActions(
           onLoadModelLabel: (sessionId) async {
             // composer 模型 chip:当前选择的显示名(组内找不到退回 model id)。
@@ -445,6 +530,17 @@ void boot({
             clientTimeZone: 'UTC',
           );
         },
+        // 带图发送(M4):session.prompt 图片块(base64 上行)+ 本地预拒;
+        // 无图路径不进这里(promptText 保持原签名)。
+        imageSender: (sessionId, text, images, steer) async {
+          await store.promptWithImages(
+            sessionId,
+            text,
+            images,
+            mode: steer ? 'steer' : 'queue',
+            clientTimeZone: 'UTC',
+          );
+        },
         workspaces: workspaces,
         agentPresets: agentPresets,
         jobs: jobs,
@@ -454,6 +550,10 @@ void boot({
         commands: commands,
         directory: directory,
         attachments: attachments,
+        // M4:composer 添加图片(拾取器生产实现;限额取选中会话投影)。
+        imageIntake: const ImageIntake(),
+        imageLimits: (sid) =>
+            sid == null ? null : store.attachmentLimitsFor(sid),
         theme: theme,
         goals: goals,
         onCancelSession: (sessionId) async {
@@ -538,23 +638,26 @@ class _ConnectionGateState extends State<_ConnectionGate> {
     // 首次移动端启动时门卫位于 SinglemanApp 外层,因此这里必须提供
     // MaterialApp(Directionality/Theme/Navigator) 作为配对页根壳。
     // 配对是唯一鉴权渠道(网关密码登录已禁用)。
-    return MaterialApp(
-      title: 'DshAPP',
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
-      home: PairingPage(
-        pairing: _auth,
-        initialUrl: widget.baseUri.toString(),
-        popOnDone: false,
-        otherHosts: widget.otherHosts,
-        onSwitchHost: widget.onSwitchHost,
-        deviceName: widget.deviceName,
-        onSetDeviceName: widget.onSetDeviceName,
-        onDone: (success) async {
-          await widget.onLoginDone(success);
-          if (mounted) setState(() => _showLogin = false);
-        },
+    return LocaleShell(
+      builder: (context, locale) => MaterialApp(
+        title: 'DshAPP',
+        theme: buildAppTheme(Brightness.light),
+        darkTheme: buildAppTheme(Brightness.dark),
+        themeMode: ThemeMode.system,
+        home: PairingPage(
+          pairing: _auth,
+          initialUrl: widget.baseUri.toString(),
+          popOnDone: false,
+          auth: _auth,
+          otherHosts: widget.otherHosts,
+          onSwitchHost: widget.onSwitchHost,
+          deviceName: widget.deviceName,
+          onSetDeviceName: widget.onSetDeviceName,
+          onDone: (success) async {
+            await widget.onLoginDone(success);
+            if (mounted) setState(() => _showLogin = false);
+          },
+        ),
       ),
     );
   }
@@ -575,9 +678,14 @@ class SinglemanApp extends StatelessWidget {
     this.settings,
     this.scope,
     this.commands,
+    this.imageSender,
+    this.imageIntake,
+    this.imageLimits,
     this.directory,
     this.attachments,
+    this.draftStore,
     this.theme,
+    this.cordis,
     this.onCancelSession,
     this.goals,
     this.onOpenPairing,
@@ -589,6 +697,7 @@ class SinglemanApp extends StatelessWidget {
     this.deviceName,
     this.onSetDeviceName,
     this.navigatorKey,
+    this.onSessionSearch,
   });
 
   final ChatViewModel vm;
@@ -602,6 +711,16 @@ class SinglemanApp extends StatelessWidget {
   final Future<void> Function(String sessionId, String text) sender;
   final Future<void> Function(String sessionId, String text, bool steer)?
   steerSender;
+
+  /// 带图发送(M4):composer 草稿图 → promptWithImages;null = 图路径
+  /// 不可达(集成方给出明确错误)。
+  final Future<void> Function(
+    String sessionId,
+    String text,
+    List<PendingImage> images,
+    bool steer,
+  )?
+  imageSender;
   final SessionActions? actions;
   final WorkspaceStore? workspaces;
 
@@ -614,7 +733,17 @@ class SinglemanApp extends StatelessWidget {
   final CommandStore? commands;
   final DirectoryBrowserStore? directory;
   final AttachmentFetcher? attachments;
+
+  /// composer 添加图片(M4:拾取器 + 限额提供者,透传 ChatScreen)。
+  final ImageIntakeView? imageIntake;
+  final AttachmentLimits? Function(String? sessionId)? imageLimits;
+
+  /// 会话草稿域(顶层全局单例注入;透传 ChatScreen → _MessagePane)。
+  final DraftStore? draftStore;
   final ThemeStore? theme;
+
+  /// W4 动态 Cordis 插件域(透传 ChatScreen → 侧栏入口/审批卡)。
+  final CordisStore? cordis;
   final void Function(String sessionId)? onCancelSession;
 
   /// A8 goal 域(透传 ChatScreen → GoalPanel)。
@@ -636,43 +765,60 @@ class SinglemanApp extends StatelessWidget {
   final Future<void> Function(String hostId)? onRemoveHost;
   final VoidCallback? onReconnect;
 
+  /// 远端会话内容搜索(侧栏搜索合并;boot 注入 store.sessionSearch 的
+  /// 只读包装)。null = 仅本地标题匹配。
+  final Future<SessionSearchValue> Function(String query)? onSessionSearch;
+
   @override
   Widget build(BuildContext context) {
     return _ThemeWrapper(
       theme: theme,
-      builder: (context, mode) => MaterialApp(
-        title: 'DshAPP',
-        theme: buildAppTheme(Brightness.light),
-        darkTheme: buildAppTheme(Brightness.dark),
-        themeMode: mode,
-        navigatorKey: navigatorKey,
-        home: ChatSenderBinding(
-          sender: sender,
-          steerSender: steerSender,
-          child: ChatScreen(
-            vm: vm,
-            onNewSession: onNewSession,
-            actions: actions,
-            workspaces: workspaces,
-            agentPresets: agentPresets,
-            jobs: jobs,
-            subagents: subagents,
-            settings: settings,
-            scope: scope,
-            commands: commands,
-            directory: directory,
-            attachments: attachments,
-            theme: theme,
-            onCancelSession: onCancelSession,
-            goals: goals,
-            onOpenPairing: onOpenPairing,
-            hostStatus: hostStatus,
-            deviceName: deviceName,
-            onSetDeviceName: onSetDeviceName,
-            hosts: hosts,
-            onSwitchHost: onSwitchHost,
-            onRemoveHost: onRemoveHost,
-            onReconnect: onReconnect,
+      builder: (context, mode) => LocaleShell(
+        builder: (context, locale) => MaterialApp(
+          title: 'DshAPP',
+          theme: buildAppTheme(Brightness.light),
+          darkTheme: buildAppTheme(Brightness.dark),
+          themeMode: mode,
+          // 文案本地化走自研 tr 注册表(LocaleShell 整树重挂),不设
+          // locale/supportedLocales:那两个参数要求配齐
+          // localizationsDelegates(flutter_localizations + intl),
+          // 缺席时显式 zh 反而触发 unsupported-locale 崩溃。Material
+          // 内置控件文案维持框架默认,要一并本地化时再统一挂。
+          navigatorKey: navigatorKey,
+          home: ChatSenderBinding(
+            sender: sender,
+            steerSender: steerSender,
+            imageSender: imageSender,
+            child: ChatScreen(
+              vm: vm,
+              onNewSession: onNewSession,
+              actions: actions,
+              workspaces: workspaces,
+              agentPresets: agentPresets,
+              jobs: jobs,
+              subagents: subagents,
+              settings: settings,
+              scope: scope,
+              commands: commands,
+              directory: directory,
+              attachments: attachments,
+              imageIntake: imageIntake,
+              imageLimits: imageLimits,
+              draftStore: draftStore,
+              theme: theme,
+              cordis: cordis,
+              onCancelSession: onCancelSession,
+              goals: goals,
+              onOpenPairing: onOpenPairing,
+              hostStatus: hostStatus,
+              deviceName: deviceName,
+              onSetDeviceName: onSetDeviceName,
+              hosts: hosts,
+              onSwitchHost: onSwitchHost,
+              onRemoveHost: onRemoveHost,
+              onReconnect: onReconnect,
+              onSessionSearch: onSessionSearch,
+            ),
           ),
         ),
       ),

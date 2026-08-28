@@ -1,0 +1,14 @@
+{
+  "kind": "task",
+  "id": "impl-load-older",
+  "title": "实现:聊天历史向上分页",
+  "owner": "H",
+  "status": "done",
+  "note": "主列表 ChatNodeList 顶部「加载更早」手动按钮(对齐 web ChatView):hasOlder 门控 + loading 防重入;VM loadingOlderSelected 置位/finally 复位、异常静默(不写 lastError,debugPrint);锚定补偿=点击时快照(session/头部seq/extent/offset),didUpdateWidget 识别头部前插帧(session 未变且 first.seq 下降)后按保持距底距离逐帧收敛(有界 6 pass,用户拖拽让位),与贴底跟随 snap 互斥,会话切换/异常无残留。chat_screen 传 vm.hasOlderSelected/loadingOlderSelected/loadOlderSelected。flutter test 632 全绿(+7 新用例),analyze 0 error/warning。",
+  "files": [
+    "lib/ui/chat_view_model.dart",
+    "lib/ui/node_widgets.dart",
+    "lib/ui/chat_screen.dart",
+    "test/ui/chat_node_load_older_test.dart"
+  ]
+}

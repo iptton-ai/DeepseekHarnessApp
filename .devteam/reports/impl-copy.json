@@ -1,0 +1,12 @@
+{
+  "kind": "task",
+  "id": "impl-copy",
+  "title": "实现:代码块与用户消息复制",
+  "owner": "F(编排者亲自完成)",
+  "status": "done",
+  "note": "代码块:builders['pre'] 自定义渲染(_PreWithCopyBuilder+_CodeBlockWithCopy)——语言 banner(等宽小字)+复制按钮(✓800ms)+等宽横向滚动;visitText 必须覆写返回占位(否则 flutter_markdown 默认 inline 断言路径炸);fence AST=pre>code[class=language-x]>Text(尾\n需 trimRight)。用户消息:_UserBubble 尾部 _UserCopyButton(常显,视觉轻量)。测试 code_copy_test 3/3 绿+回归 18/18。",
+  "files": [
+    "lib/ui/node_widgets.dart",
+    "test/ui/code_copy_test.dart"
+  ]
+}

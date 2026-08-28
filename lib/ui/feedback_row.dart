@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/feedback_store.dart';
 
 /// 打开备注编辑底部 sheet;返回编辑后的 note 文本,取消返回 null。
@@ -110,7 +111,7 @@ class _FeedbackActionsState extends State<FeedbackActions> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = '反馈加载失败';
+        _error = tr.chat.feedbackLoadFailed;
         _busy = false;
       });
     }
@@ -163,19 +164,19 @@ class _FeedbackActionsState extends State<FeedbackActions> {
     } on FeedbackNoteTooLargeException {
       if (!mounted) return;
       setState(() {
-        _error = '备注过长(上限 $kFeedbackNoteMaxBytes 字符,note-too-large)';
+        _error = tr.chat.noteTooLarge(kFeedbackNoteMaxBytes);
         _busy = false;
       });
     } on FeedbackStoreException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.message ?? '评分失败';
+        _error = e.message ?? tr.chat.ratingFailed;
         _busy = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = '评分失败';
+        _error = tr.chat.ratingFailed;
         _busy = false;
       });
     }
@@ -197,13 +198,13 @@ class _FeedbackActionsState extends State<FeedbackActions> {
     } on FeedbackStoreException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.message ?? '撤回失败';
+        _error = e.message ?? tr.chat.ratingWithdrawFailed;
         _busy = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = '撤回失败';
+        _error = tr.chat.ratingWithdrawFailed;
         _busy = false;
       });
     }
@@ -219,7 +220,7 @@ class _FeedbackActionsState extends State<FeedbackActions> {
     if (note == null || !mounted) return; // 取消。
     final rating = _item?.rating;
     if (rating == null) {
-      setState(() => _error = '请先选择 👍/👎 评分再保存备注');
+      setState(() => _error = tr.chat.rateBeforeNoteError);
       return;
     }
     final trimmed = note.trim();
@@ -244,7 +245,7 @@ class _FeedbackActionsState extends State<FeedbackActions> {
                   ? Icons.thumb_up
                   : Icons.thumb_up_outlined,
               selected: selected == FeedbackRating.positive,
-              tooltip: '有帮助',
+              tooltip: tr.chat.helpfulTooltip,
               onTap: () => _rate(FeedbackRating.positive),
             ),
             _actionButton(
@@ -253,14 +254,14 @@ class _FeedbackActionsState extends State<FeedbackActions> {
                   ? Icons.thumb_down
                   : Icons.thumb_down_outlined,
               selected: selected == FeedbackRating.negative,
-              tooltip: '没帮助',
+              tooltip: tr.chat.notHelpfulTooltip,
               onTap: () => _rate(FeedbackRating.negative),
             ),
             _actionButton(
               key: const ValueKey('feedback-note'),
               icon: Icons.notes,
               selected: hasNote,
-              tooltip: '备注',
+              tooltip: tr.chat.noteTooltip,
               onTap: _openNoteSheet,
             ),
           ],
@@ -336,7 +337,7 @@ class _FeedbackNoteSheetState extends State<_FeedbackNoteSheet> {
     if (_controller.text.length > kFeedbackNoteMaxBytes) {
       // 本地预拒(防御:maxLength 已硬限,此处防程序化注入)。
       setState(() {
-        _error = '备注过长(上限 $kFeedbackNoteMaxBytes 字符,note-too-large)';
+        _error = tr.chat.noteTooLarge(kFeedbackNoteMaxBytes);
       });
       return;
     }
@@ -359,15 +360,15 @@ class _FeedbackNoteSheetState extends State<_FeedbackNoteSheet> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '消息反馈备注',
+                      tr.chat.feedbackNoteSheetTitle,
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                   IconButton(
                     key: const ValueKey('feedback-note-close'),
-                    tooltip: '关闭',
+                    tooltip: tr.chat.closeAction,
                     icon: const Icon(Icons.close, size: 20),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -378,8 +379,8 @@ class _FeedbackNoteSheetState extends State<_FeedbackNoteSheet> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     rating == FeedbackRating.positive
-                        ? '当前评分: 👍 有帮助'
-                        : '当前评分: 👎 没帮助',
+                        ? tr.chat.currentRatingPositive
+                        : tr.chat.currentRatingNegative,
                     style: TextStyle(
                       fontSize: 13,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -393,8 +394,8 @@ class _FeedbackNoteSheetState extends State<_FeedbackNoteSheet> {
                 maxLines: 4,
                 maxLength: kFeedbackNoteMaxBytes,
                 maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                decoration: const InputDecoration(
-                  hintText: '补充备注(可选)',
+                decoration: InputDecoration(
+                  hintText: tr.chat.noteFieldHint,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -414,13 +415,13 @@ class _FeedbackNoteSheetState extends State<_FeedbackNoteSheet> {
                   TextButton(
                     key: const ValueKey('feedback-note-cancel'),
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('取消'),
+                    child: Text(tr.chat.cancelAction),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     key: const ValueKey('feedback-note-save'),
                     onPressed: _save,
-                    child: const Text('保存'),
+                    child: Text(tr.chat.saveAction),
                   ),
                 ],
               ),

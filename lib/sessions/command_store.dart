@@ -6,8 +6,11 @@
 //   业务失败(agent-busy/session-not-found 等)在外层 RpcResult ok:false →
 //   ApiClient 折叠为 RpcBusinessError。subagent 会话作 agentId → agent-busy
 //   (ownership fence)→ 空目录+错误位,菜单降级为 skill-only(内联提示+重试)
-// - commands/execute {args:{agentId, line}} 成功 value 为 {commandId, result}
-//   或缺省(未解析到处理器);未知命令服务端静默吞 → 客户端必须目录内预校验,
+// - commands/execute {args:{agentId, line, images}} 成功 value 为
+//   {commandId, result} 或缺省(未解析到处理器);images 是 rc.7+ 新增必填
+//   (typert 网关按参数描述符严格校验,缺发即 internal「missing "images"」),
+//   无附件恒发空数组;带附件 = [{mediaType, data, name?}](无 type 字段,
+//   web SubmitImageAttachment 形状);未知命令服务端静默吞 → 客户端必须目录内预校验,
 //   否则本地拒绝;结局经 command/run|command/done 生命周期事件进会话日志
 // - 缓存 per-session(只缓存成功目录,失败不缓存,重试=重新拉取);
 //   失效:host/remote-event commands/change 与 agent-preset/selected → 丢弃;
@@ -16,9 +19,12 @@
 //   ('/name' 形式)为分组菜单;skill.list 按 sessionId 寻址(主机从会话头解析
 //   项目根目录),失败 → 技能组静默丢弃(audit §3)
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/l10n/tr.dart';
+import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/sessions/goal_store.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
@@ -92,8 +98,8 @@ class CommandListResult {
   bool get isAgentBusy => error?.isAgentBusy ?? false;
 }
 
-/// 合并菜单条目的类型:host 命令 / skill。
-enum CommandMenuItemKind { command, skill }
+/// 合并菜单条目的类型:host 命令 / skill / 动态 Cordis 插件(@pluginId)。
+enum CommandMenuItemKind { command, skill, plugin }
 
 /// 合并菜单条目(listAll 的输出,UI 只消费这个)。
 class CommandMenuItem {
@@ -111,16 +117,30 @@ class CommandMenuItem {
         hint = null,
         skillModelInvocable = skill.modelInvocable;
 
+  /// 动态 Cordis 插件引用行(web ui-cordis '@' inputTrigger 的菜单等价物)。
+  /// name = pluginId;description = 目标 Package purpose(next→current→最新,
+  /// 与 web candidates 的 packageOf 选择同源)。
+  CommandMenuItem.plugin({required String pluginId, required String purpose})
+      : kind = CommandMenuItemKind.plugin,
+        name = pluginId,
+        description = purpose,
+        hint = null,
+        skillModelInvocable = null;
+
   final CommandMenuItemKind kind;
   final String name;
 
-  /// command.description / skill.description(现有 skill 菜单格式)。
+  /// command.description / skill.description / plugin purpose。
   final String description;
 
   /// 仅命令有:input.hint(占位提示)。
   final String? hint;
 
-  /// 点击派发的行文本:'/name'。
+  /// 点击派发的行文本:'/name';插件行为 '@pluginId'(web onPick
+  /// {text:'@'+name+' '} 同源)。
+  String get token => (isPlugin ? '@' : '/') + name;
+
+  /// 兼容别名:命令/技能行的 '/name'(插件行请用 [token])。
   String get slash => '/' + name;
 
   /// 仅 skill 有:modelInvocable(现有 skill 菜单用图标区分)。
@@ -128,6 +148,7 @@ class CommandMenuItem {
 
   bool get isCommand => kind == CommandMenuItemKind.command;
   bool get isSkill => kind == CommandMenuItemKind.skill;
+  bool get isPlugin => kind == CommandMenuItemKind.plugin;
 }
 
 /// 合并菜单目录(分组:命令/skill)。
@@ -161,7 +182,10 @@ abstract class CommandStoreView {
   Future<CommandMenu> listAll(String sessionId, {bool force = false});
 
   /// 执行命令:客户端目录内预校验,未知命令本地拒绝(服务端静默吞)。
-  Future<void> execute(String sessionId, String line);
+  /// [images]:composer 草稿图随命令上行(宿主侧只有声明 input.images 的
+  /// 命令接受,如 /goal /plan;其余命令带图会被宿主拒绝并回落错误)。
+  Future<void> execute(String sessionId, String line,
+      {List<PendingImage>? images});
 }
 
 /// 域异常基类。
@@ -176,8 +200,8 @@ class CommandStoreException implements Exception {
 class UnknownCommandException extends CommandStoreException {
   UnknownCommandException(String name, {bool directoryReady = true})
       : super(directoryReady
-            ? '未知命令 /$name'
-            : '命令目录未就绪,拒绝执行 /$name');
+            ? tr.connection.unknownCommandName(name)
+            : tr.connection.commandDirectoryNotReady(name));
 }
 
 /// 远程执行失败(载波/业务/内层错误)。
@@ -315,7 +339,8 @@ class CommandStore implements CommandStoreView {
   }
 
   @override
-  Future<void> execute(String sessionId, String line) async {
+  Future<void> execute(String sessionId, String line,
+      {List<PendingImage>? images}) async {
     final name = commandNameOf(line);
     final directory = _cache[sessionId];
     if (directory == null) {
@@ -330,20 +355,36 @@ class CommandStore implements CommandStoreView {
       await api.call<void>(
         CommandMethods.execute,
         <String, dynamic>{
-          'args': <String, dynamic>{'agentId': sessionId, 'line': line},
+          'args': <String, dynamic>{
+            'agentId': sessionId,
+            'line': line,
+            // rc.7+ 主机把 composer 附件路由进斜杠命令后 images 成必填参数
+            // (typert 网关严格校验,缺失即 internal「missing "images"」);
+            // 无附件恒发空数组(web session.command(line) 同款)。带附件时
+            // 形状 = [{mediaType, data(base64), name?}](web SubmitImageAttachment,
+            // 无 type 字段 —— 与 prompt content 的图片块区分)。
+            'images': <dynamic>[
+              for (final img in images ?? const <PendingImage>[])
+                <String, dynamic>{
+                  'mediaType': img.mediaType,
+                  'data': base64Encode(img.bytes),
+                  if (img.name != null) 'name': img.name,
+                },
+            ],
+          },
         },
         parse: _parseExecute,
       );
     } on RpcBusinessError catch (e) {
-      throw CommandExecuteException('命令执行失败: ' +
-          _rpcErrorCode(e.error) +
+      final detail = _rpcErrorCode(e.error) +
           (_rpcErrorMessage(e.error) == null
               ? ''
-              : ' ' + _rpcErrorMessage(e.error)!));
+              : ' ' + _rpcErrorMessage(e.error)!);
+      throw CommandExecuteException(tr.connection.commandExecuteFailed(detail));
     } on ApiTimeout {
-      throw const CommandExecuteException('命令执行超时');
+      throw CommandExecuteException(tr.connection.commandExecuteTimeout);
     } on CarrierError catch (e) {
-      throw CommandExecuteException('传输失败: ' + e.toString());
+      throw CommandExecuteException(tr.connection.transportFailed(e.toString()));
     }
   }
 

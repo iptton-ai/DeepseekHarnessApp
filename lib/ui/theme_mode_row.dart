@@ -13,6 +13,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/theme_store.dart';
 
 /// ThemePreference(域枚举)→ Flutter ThemeMode 的 1:1 映射。
@@ -27,12 +28,20 @@ ThemeMode themeModeOf(ThemePreference preference) => switch (preference) {
 /// [onChanged] 在点选瞬间同步触发(即时生效);持久化由内部
 /// [ThemeStoreView.setMode] 异步完成,冲突/失败 SnackBar 提示。
 class ThemeModeRow extends StatefulWidget {
-  const ThemeModeRow({super.key, required this.store, this.onChanged});
+  const ThemeModeRow({
+    super.key,
+    required this.store,
+    this.onChanged,
+    this.showTitle = true,
+  });
 
   final ThemeStoreView store;
 
   /// 点选即时回调(集成方在此应用主题,如 setState 切 MaterialApp.themeMode)。
   final ValueChanged<ThemePreference>? onChanged;
+
+  /// 嵌入已有 section header 的设置页时关闭，避免连续出现两次「外观」。
+  final bool showTitle;
 
   @override
   State<ThemeModeRow> createState() => _ThemeModeRowState();
@@ -41,6 +50,7 @@ class ThemeModeRow extends StatefulWidget {
 class _ThemeModeRowState extends State<ThemeModeRow> {
   StreamSubscription<ThemePreference>? _sub;
   late ThemePreference _selected;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -58,21 +68,33 @@ class _ThemeModeRowState extends State<ThemeModeRow> {
     super.dispose();
   }
 
-  void _select(ThemePreference mode) {
-    if (mode == _selected) return;
-    setState(() => _selected = mode); // 即时视觉反馈。
+  Future<void> _select(ThemePreference mode) async {
+    if (_saving || mode == _selected) return;
+    final previous = _selected;
+    setState(() {
+      _selected = mode; // 即时视觉反馈。
+      _saving = true;
+    });
     widget.onChanged?.call(mode); // 回调上抛,集成方即时应用。
-    unawaited(_persist(mode));
-  }
-
-  Future<void> _persist(ThemePreference mode) async {
     try {
       await widget.store.setMode(mode);
     } on ThemeSettingsConflictError {
-      _toast('配置已在别处修改,已重新加载');
+      _restore(previous);
+      _toast(tr.settings.conflictReloaded);
     } catch (_) {
-      _toast('主题保存失败,已恢复为当前值');
+      _restore(previous);
+      _toast(tr.settings.themeSaveFailedRestored);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
+  }
+
+  void _restore(ThemePreference fallback) {
+    if (!mounted) return;
+    final authoritative = widget.store.current;
+    final restored = authoritative == _selected ? fallback : authoritative;
+    setState(() => _selected = restored);
+    widget.onChanged?.call(restored);
   }
 
   void _toast(String message) {
@@ -91,16 +113,22 @@ class _ThemeModeRowState extends State<ThemeModeRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '外观',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurface,
+          if (widget.showTitle) ...[
+            Text(
+              tr.settings.sectionAppearance,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
             ),
+            const SizedBox(height: 10),
+          ],
+          _SegmentedControl(
+            selected: _selected,
+            enabled: !_saving,
+            onSelect: _select,
           ),
-          const SizedBox(height: 10),
-          _SegmentedControl(selected: _selected, onSelect: _select),
         ],
       ),
     );
@@ -109,9 +137,14 @@ class _ThemeModeRowState extends State<ThemeModeRow> {
 
 /// 三选一分段控件:浅色 / 深色 / 跟随系统;每段 48dp 触控区。
 class _SegmentedControl extends StatelessWidget {
-  const _SegmentedControl({required this.selected, required this.onSelect});
+  const _SegmentedControl({
+    required this.selected,
+    required this.enabled,
+    required this.onSelect,
+  });
 
   final ThemePreference selected;
+  final bool enabled;
   final ValueChanged<ThemePreference> onSelect;
 
   @override
@@ -124,13 +157,13 @@ class _SegmentedControl extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       child: Row(
         children: [
-          _segment(context, ThemePreference.light, Icons.light_mode, '浅色'),
-          _segment(context, ThemePreference.dark, Icons.dark_mode, '深色'),
+          _segment(context, ThemePreference.light, Icons.light_mode, tr.settings.themeLight),
+          _segment(context, ThemePreference.dark, Icons.dark_mode, tr.settings.themeDark),
           _segment(
             context,
             ThemePreference.system,
             Icons.brightness_auto,
-            '跟随系统',
+            tr.settings.themeSystem,
           ),
         ],
       ),
@@ -147,35 +180,42 @@ class _SegmentedControl extends StatelessWidget {
     final isSelected = mode == selected;
     final fg = isSelected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
     return Expanded(
-      child: InkWell(
-        key: ValueKey('theme-segment-${mode.wireValue}'),
-        borderRadius: BorderRadius.circular(9),
-        onTap: () => onSelect(mode),
-        child: Container(
-          height: 48, // 硬性 ≥44dp 触控区。
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isSelected ? scheme.primaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (isSelected) ...[
-                Icon(Icons.check, size: 16, color: fg),
-                const SizedBox(width: 4),
-              ],
-              Icon(icon, size: 18, color: fg),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  color: fg,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        selected: isSelected,
+        inMutuallyExclusiveGroup: true,
+        label: tr.settings.themeSegmentSemantics(label),
+        child: InkWell(
+          key: ValueKey('theme-segment-${mode.wireValue}'),
+          borderRadius: BorderRadius.circular(9),
+          onTap: enabled ? () => onSelect(mode) : null,
+          child: Container(
+            height: 48, // 硬性 ≥44dp 触控区。
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected ? scheme.primaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isSelected) ...[
+                  Icon(Icons.check, size: 16, color: fg),
+                  const SizedBox(width: 4),
+                ],
+                Icon(icon, size: 18, color: fg),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    color: fg,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

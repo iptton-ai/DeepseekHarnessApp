@@ -7,8 +7,8 @@
 // 状态持久化(docs/audit/conversation.md §2/§3 + 活体 describe 实证):
 // - settings 命名空间 "ui-onboarding" 的 welcomeNoticeVersion 字段
 //   (活体当前值 "2026-08-13.1" → kWelcomeNoticeVersion)
-// - 用户值 == 当前版本 → 已看过,不再显示;sheet 以任意方式关闭(完成按钮/
-//   点背板/下拉)后由 maybeShow 统一后台写一次该版本(不阻塞关闭)
+// - 用户值 == 当前版本 → 已看过,不再显示;只有显式完成三步后才写版本。
+//   背板/下拉/系统返回属于「稍后再看」,不得永久吞掉引导
 // - 读写经注入薄通道 OnboardingChannel(集成方用 SettingsStore.scope('ui-onboarding')
 //   适配:snapshot 读 value.welcomeNoticeVersion、setField 写、load 重读)
 // - 读失败(未加载/LAN 403)→ 降级本地:默认显示;写失败本地标记兜底,
@@ -21,6 +21,8 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
+
+import 'package:singleman/l10n/tr.dart';
 
 /// 当前欢迎公告版本(与活体 ui-onboarding.welcomeNoticeVersion 值对齐)。
 /// 用户值等于该版本 → 公告已看过,不再显示。
@@ -86,7 +88,7 @@ Future<void> maybeShowWelcomeOnboarding(
 }) async {
   final show = await controller.shouldShow();
   if (!show || !context.mounted) return;
-  await showModalBottomSheet<void>(
+  final completed = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -96,11 +98,14 @@ Future<void> maybeShowWelcomeOnboarding(
     clipBehavior: Clip.antiAlias,
     builder: (context) => WelcomeOnboarding(controller: controller),
   );
-  // sheet 以任意方式关闭(完成按钮/点背板/下拉)→ 后台写一次「已看」版本。
+  // 只有明确走完最后一步才写「已看」版本。误触背板或系统返回会保留
+  // 下次展示机会，避免首用者尚未读完就永久失去引导。
   // 不在按钮点击路径里 await 网络写:此前先写后关,首连未就绪时写挂起,
   // 「完成/不再提示」看起来点了没反应。写失败由控制器本地兜底。
-  unawaited(controller.dismiss());
-  onFinished?.call();
+  if (completed == true) {
+    unawaited(controller.dismiss());
+    onFinished?.call();
+  }
 }
 
 /// 三步引导 sheet 体:欢迎(双形态)→ 连接形态提示 → 完结。
@@ -122,45 +127,40 @@ class _Step {
   final List<String> tags;
 }
 
-const List<_Step> _steps = <_Step>[
+List<_Step> _steps() => <_Step>[
   _Step(
-    '你的 AI 工作台',
+    tr.settings.welcomeEyebrow,
     Icons.auto_awesome,
-    '欢迎使用 DshAPP',
-    'DshAPP 是 dsh 桌面 GUI 的 Flutter 客户端,支持桌面与移动双形态。'
-        '桌面端提供完整工作区与设置能力;移动端为触控优化,常用操作一触即达,'
-        '两个形态共用同一份会话与配置。',
-    ['桌面 + 移动', '会话同步', '触控优化'],
+    tr.settings.welcomeTitle,
+    tr.settings.welcomeBody,
+    tr.settings.welcomeTags,
   ),
   _Step(
-    '连接，清晰可控',
+    tr.settings.connectStepEyebrow,
     Icons.lan_outlined,
-    '连接形态',
-    '本机连接(loopback)解锁全部功能,包括设置、凭据与模型配置。'
-        '局域网(LAN)连接保留核心聊天、审批与队列能力,'
-        '特权面板(设置/凭据/目录选择)自动隐藏,连接前请确认信任围栏。',
-    ['loopback · 全功能', 'LAN · 核心能力', '信任围栏'],
+    tr.settings.connectStepTitle,
+    tr.settings.connectStepBody,
+    tr.settings.connectStepTags,
   ),
   _Step(
-    '准备就绪',
+    tr.settings.readyEyebrow,
     Icons.flag_outlined,
-    '开始使用',
-    '创建或选择一个会话即可开始对话;侧栏可切换工作区,'
-        '右上角可随时进入设置调整外观、连接与模型。祝使用愉快!',
-    ['选择会话', '切换工作区', '随时调整'],
+    tr.settings.readyTitle,
+    tr.settings.readyBody,
+    tr.settings.readyTags,
   ),
 ];
 
 class _WelcomeOnboardingState extends State<WelcomeOnboarding> {
   int _index = 0;
 
-  bool get _isLast => _index == _steps.length - 1;
+  bool get _isLast => _index == _steps().length - 1;
 
   void _next() {
     if (_isLast) {
       // 关闭即完成;版本持久化由 maybeShow 在 sheet 关闭后统一收口
       // (点击路径零 await,网络写慢/挂起也不影响关闭)。
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
     } else {
       setState(() => _index += 1);
     }
@@ -174,11 +174,17 @@ class _WelcomeOnboardingState extends State<WelcomeOnboarding> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final step = _steps[_index];
+    final step = _steps()[_index];
     // 断点用 LayoutBuilder 的实际约束(不依赖 MediaQuery.size —— 本 SDK 的
     // setSurfaceSize 只改布局约束,MediaQuery 会报旧值;与 ChatScreen 同模式)。
-    return SafeArea(
-      child: LayoutBuilder(
+    return PopScope(
+      // 第 2/3 步按返回先回到上一步；首页返回则是「稍后再看」。
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _index > 0) _back();
+      },
+      child: SafeArea(
+        child: LayoutBuilder(
         builder: (context, constraints) {
           final isNarrow = constraints.maxWidth < 600;
           final content = Container(
@@ -213,6 +219,7 @@ class _WelcomeOnboardingState extends State<WelcomeOnboarding> {
                   child: content,
                 );
         },
+        ),
       ),
     );
   }
@@ -257,7 +264,7 @@ class _WelcomeOnboardingState extends State<WelcomeOnboarding> {
             ),
             const Spacer(),
             Text(
-              '${(_index + 1).toString().padLeft(2, '0')} / ${_steps.length.toString().padLeft(2, '0')}',
+              '${(_index + 1).toString().padLeft(2, '0')} / ${_steps().length.toString().padLeft(2, '0')}',
               style: TextStyle(
                 color: scheme.onSurfaceVariant,
                 fontSize: 11,
@@ -325,7 +332,7 @@ class _WelcomeOnboardingState extends State<WelcomeOnboarding> {
         // 进度点。
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [for (var i = 0; i < _steps.length; i++) _dot(scheme, i)],
+          children: [for (var i = 0; i < _steps().length; i++) _dot(scheme, i)],
         ),
         const SizedBox(height: 14),
         // 按钮行:上一步 / 下一步(末步「完成」)。单一 CTA ——
@@ -336,7 +343,7 @@ class _WelcomeOnboardingState extends State<WelcomeOnboarding> {
               TextButton(
                 key: const ValueKey('onboarding-back'),
                 onPressed: _back,
-                child: const Text('上一步'),
+                child: Text(tr.settings.onboardingBack),
               )
             else
               const SizedBox(width: 64),
@@ -344,7 +351,9 @@ class _WelcomeOnboardingState extends State<WelcomeOnboarding> {
             FilledButton(
               key: const ValueKey('onboarding-next'),
               onPressed: _next,
-              child: Text(_isLast ? '完成' : '下一步'),
+              child: Text(
+                _isLast ? tr.settings.onboardingFinish : tr.settings.onboardingNext,
+              ),
             ),
           ],
         ),

@@ -16,6 +16,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 
 /// chip 宽度上限(过长文件名省略号;保证 lane 总宽可收敛)。
 const double kDeliverablesChipMaxWidth = 160;
@@ -123,7 +124,7 @@ class ProducedFilesRow extends StatelessWidget {
     );
   }
 
-  String moreLabel(int more) => '+' + more.toString() + ' 个文件';
+  String moreLabel(int more) => tr.chat.deliverablesMore(more);
 
   Widget _chip(
     BuildContext context,

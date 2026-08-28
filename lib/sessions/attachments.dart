@@ -10,6 +10,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:singleman/l10n/tr.dart';
+
 class AttachmentLimits {
   const AttachmentLimits({
     required this.maxImageBytes,
@@ -86,7 +88,6 @@ class PendingImage {
       return null;
     case 'image/webp':
       if (bytes.length < 30) return null;
-      final d = bytes.buffer.asByteData(12);
       // VP8X(宽高 24bit - 1);VP8/VP8L 简化:直接读 VP8X 常见布局,失败给 null
       final chunk = String.fromCharCodes(bytes.sublist(12, 16));
       if (chunk != 'VP8X') return null;
@@ -125,23 +126,26 @@ PendingImage? readImageFile(String path) {
 /// 本地预拒:返回 null = 通过;否则拒绝原因(不构造 payload、不上行)。
 String? validateImages(List<PendingImage> images, AttachmentLimits limits) {
   if (images.length > limits.maxImagesPerMessage) {
-    return '图片数量超限(' + images.length.toString() + ' > ' + limits.maxImagesPerMessage.toString() + ')';
+    return tr.connection.imageCountExceeded(
+        images.length, limits.maxImagesPerMessage);
   }
   var total = 0;
   for (final img in images) {
     if (!limits.mediaTypes.contains(img.mediaType)) {
-      return '不支持的媒体类型: ' + img.mediaType;
+      return tr.connection.mediaTypeUnsupported(img.mediaType);
     }
     if (img.bytes.length > limits.maxImageBytes) {
-      return '单张图片超限(' + img.bytes.length.toString() + ' > ' + limits.maxImageBytes.toString() + ' 字节)';
+      return tr.connection.imageTooLarge(img.bytes.length, limits.maxImageBytes);
     }
     if (img.width * img.height > limits.maxImagePixels) {
-      return '像素超限(' + (img.width * img.height).toString() + ' > ' + limits.maxImagePixels.toString() + ')';
+      return tr.connection.pixelsExceeded(
+          img.width * img.height, limits.maxImagePixels);
     }
     total += img.bytes.length;
   }
   if (total > limits.maxMessageImageBytes) {
-    return '消息图片总字节超限(' + total.toString() + ' > ' + limits.maxMessageImageBytes.toString() + ')';
+    return tr.connection.messageImageBytesExceeded(
+        total, limits.maxMessageImageBytes);
   }
   return null;
 }

@@ -1,6 +1,8 @@
 // OHOS 首启隐私政策门(华为应用市场合规):用户点「同意并继续」前,
 // 应用不初始化任何网络连接 —— main() 在 boot()(连接启动)之前先过本门。
 // 形态:全屏页 + 不可返回(PopScope 拦截);「不同意」走二次确认 → 退出。
+// 页面只响应「同意/不同意」两个按钮:非按钮区域零手势;确认弹窗不可
+// barrier 关、不可返回关;按钮在挂载初期短窗内不响应(见 privacyGateArmDelay)。
 // 政策文本与线上政策页同源(真实地址经 --dart-define 注入,见 privacy_consent.dart);
 // 实质变更时升 kPrivacyPolicyVersion(已同意旧版用户重新过门)。
 import 'dart:async';
@@ -10,48 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:singleman/connection/privacy_consent.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/ui/app_theme.dart';
-
-/// 摘要要点(门页高亮卡;全量文本在下方正文)。
-const List<String> _summaryPoints = <String>[
-  'DeepSeek Harness(dsh)的开发者终端控制工具,面向程序员',
-  '不收集任何数据 —— 无账号、无广告、无统计、无追踪',
-  '不提供后台服务与 LLM 服务,服务由你自己连接的宿主提供',
-  '点「同意」后才会发起网络连接,连接目标完全由你配置',
-];
-
-class _PolicySection {
-  const _PolicySection(this.heading, this.paragraphs);
-  final String heading;
-  final List<String> paragraphs;
-}
-
-const List<_PolicySection> _policySections = <_PolicySection>[
-  _PolicySection('一、我们如何收集和使用信息', <String>[
-    'DshAPP 不收集任何个人信息:无账号系统、无设备标识采集、无统计/广告/追踪 SDK、无崩溃上报。',
-    '你与宿主的会话内容仅在你的设备与你自行配置的宿主之间传输,我们不参与、不可见。',
-  ]),
-  _PolicySection('二、服务提供方式', <String>[
-    '本应用是编程工具 DeepSeek Harness(dsh)的终端控制工具,自身不提供任何后台服务与 LLM 服务。',
-    '所有服务由你(开发者)连接的后台与 DeepSeek Harness 提供。',
-  ]),
-  _PolicySection('三、本地数据与存储', <String>[
-    '应用仅在本机保存:配对凭证(设备令牌)、设备名与界面偏好;卸载即全部清除。',
-    '设备名仅在配对/连接时发送给你自己的网关,用于宿主端「已配对设备」展示。',
-  ]),
-  _PolicySection('四、系统权限说明', <String>[
-    '网络权限:连接你配置的宿主与网关,传输会话与控制指令。',
-    '相机权限(移动版 Android/iOS/OHOS):仅用于扫描配对二维码完成配对,不拍照、不录像;'
-        '拒绝授权不影响其他功能,可改用手动输入或剪贴板配对。桌面版不申请相机权限。',
-  ]),
-  _PolicySection('五、你的权利', <String>[
-    '你可随时在系统设置中撤销权限;卸载应用即可删除全部本地数据;不同意本政策可随时退出应用。',
-  ]),
-  _PolicySection('六、政策更新与联系我们', <String>[
-    '政策实质变更时,将在应用内重新征得你的同意。',
-    '如有疑问或需行使数据权利,请联系:iptton@gmail.com',
-  ]),
-];
 
 /// 拉起隐私门壳(独立 MaterialApp),返回用户决定:true=已同意并持久化,
 /// false=拒绝(main 负责退出进程)。
@@ -103,30 +65,57 @@ class PrivacyConsentPage extends StatefulWidget {
   State<PrivacyConsentPage> createState() => _PrivacyConsentPageState();
 }
 
+/// 按钮武装延迟:门挂载后该窗口内两个按钮不响应任何按压。
+/// OHOS 真机实锤(2026-08-19):启动期(引擎暖机白屏 → 门首帧)的触碰
+/// 可能被引擎在页面挂载后补投/错位投递 —— 用户「没点同意、点了别的
+/// 位置」却直接进了配置页。人不可能在 500ms 内读完政策并做出决定,
+/// 启动期误触一律吞掉;滚动阅读不受影响(只闸按钮动作,不闸手势)。
+@visibleForTesting
+const Duration privacyGateArmDelay = Duration(milliseconds: 500);
+
 class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
-  Future<void> _agree() => widget.onAgree();
+  bool _armed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(privacyGateArmDelay, () {
+      if (mounted) setState(() => _armed = true);
+    });
+  }
+
+  Future<void> _agree() async {
+    if (!_armed) return;
+    await widget.onAgree();
+  }
 
   Future<void> _confirmDecline() async {
+    if (!_armed) return;
     final go = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('不同意并退出?'),
-        content: const Text(
-          '不同意《隐私政策》将无法使用 DshAPP。'
-          '若仅对部分条款有疑问,可选择「再想想」,或通过邮件联系我们。',
+      // 合规弹窗只认「再想想/不同意并退出」两个按钮:barrier 点击与
+      // 系统返回都不得关闭(真机上 barrier 点击正是误触来源)。
+      // PopScope 只拦 maybePop(系统返回);两个按钮走显式 pop,
+      // 不经 popDisposition,不受影响。
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text(tr.pairing.declinedDialogTitle),
+          content: Text(tr.pairing.declinedDialogBody),
+          actions: <Widget>[
+            TextButton(
+              key: const ValueKey('privacy-exit-cancel'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(tr.pairing.declineReconsider),
+            ),
+            FilledButton(
+              key: const ValueKey('privacy-exit-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(tr.pairing.declineAndExit),
+            ),
+          ],
         ),
-        actions: <Widget>[
-          TextButton(
-            key: const ValueKey('privacy-exit-cancel'),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('再想想'),
-          ),
-          FilledButton(
-            key: const ValueKey('privacy-exit-confirm'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('不同意并退出'),
-          ),
-        ],
       ),
     );
     if (go == true) widget.onExit?.call();
@@ -154,14 +143,19 @@ class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
                           _buildHeader(scheme),
                           const SizedBox(height: 20),
                           _buildSummaryCard(scheme),
+                          const SizedBox(height: 12),
+                          _buildCommunityNotice(scheme),
                           const SizedBox(height: 20),
-                          for (final section in _policySections) ...<Widget>[
-                            Text(
-                              section.heading,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: scheme.onSurface,
+                          for (final section in tr.pairing.policySections) ...<Widget>[
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                section.heading,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: scheme.onSurface,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -180,7 +174,7 @@ class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
                           ],
                           const SizedBox(height: 4),
                           Text(
-                            '完整隐私政策:$kPrivacyPolicyUrl',
+                            tr.pairing.fullPolicyLine(kPrivacyPolicyUrl),
                             style: TextStyle(
                               fontSize: 12.5,
                               color: scheme.primary,
@@ -194,20 +188,41 @@ class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 18),
-                    child: Row(
-                      children: <Widget>[
-                        TextButton(
-                          key: const ValueKey('privacy-decline'),
-                          onPressed: _confirmDecline,
-                          child: const Text('不同意'),
-                        ),
-                        const Spacer(),
-                        FilledButton(
-                          key: const ValueKey('privacy-agree'),
-                          onPressed: _agree,
-                          child: const Text('同意并继续'),
-                        ),
-                      ],
+                    // OverflowBarAlignment 只有 start/end/center(无 stretch),
+                    // 这里手动复刻「放得下就左右分布、放不下竖排拉满宽」:
+                    // 阈值随系统字号缩放,大字号下提前切竖排避免 Row 溢出。
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final double minRowWidth =
+                            280 * MediaQuery.textScalerOf(context).scale(14) / 14;
+                        final List<Widget> buttons = <Widget>[
+                          TextButton(
+                            key: const ValueKey('privacy-decline'),
+                            onPressed: _confirmDecline,
+                            child: Text(tr.pairing.declineAction),
+                          ),
+                          FilledButton(
+                            key: const ValueKey('privacy-agree'),
+                            onPressed: _agree,
+                            child: Text(tr.pairing.agreeAndContinue),
+                          ),
+                        ];
+                        if (constraints.maxWidth < minRowWidth) {
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              buttons[0],
+                              const SizedBox(height: 8),
+                              buttons[1],
+                            ],
+                          );
+                        }
+                        return Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: buttons,
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -228,6 +243,47 @@ class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
     );
   }
 
+  Widget _buildCommunityNotice(ColorScheme scheme) {
+    return Container(
+      key: const ValueKey('privacy-community-notice'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          scheme.onSurfaceVariant.withValues(alpha: .05),
+          scheme.surface,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: scheme.onSurfaceVariant.withValues(alpha: .22),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 1.5),
+            child: Icon(
+              Icons.info_outline,
+              size: 15,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              tr.pairing.communityDisclaimer,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.5,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHeader(ColorScheme scheme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,27 +300,29 @@ class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
               ),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  '欢迎使用 DshAPP',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.4,
-                    color: scheme.onSurface,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    tr.pairing.welcomeTitle,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.4,
+                      color: scheme.onSurface,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '使用前,请阅读并同意《隐私政策》',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: scheme.onSurfaceVariant,
+                  const SizedBox(height: 2),
+                  Text(
+                    tr.pairing.welcomeSubtitle,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -287,7 +345,7 @@ class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          for (final point in _summaryPoints) ...<Widget>[
+          for (var i = 0; i < tr.pairing.summaryPoints.length; i++) ...<Widget>[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -302,7 +360,7 @@ class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    point,
+                    tr.pairing.summaryPoints[i],
                     style: TextStyle(
                       fontSize: 13.5,
                       height: 1.5,
@@ -313,7 +371,8 @@ class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
                 ),
               ],
             ),
-            if (point != _summaryPoints.last) const SizedBox(height: 8),
+            if (i < tr.pairing.summaryPoints.length - 1)
+              const SizedBox(height: 8),
           ],
         ],
       ),

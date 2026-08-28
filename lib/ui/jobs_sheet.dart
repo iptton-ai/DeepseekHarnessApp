@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/job_store.dart';
 
 /// 会话头部后台任务触发器:带角标按钮;无任务完全不渲染。
@@ -17,7 +18,7 @@ class JobsTrigger extends StatefulWidget {
     required this.store,
     required this.sessionId,
     this.clock,
-    this.tooltip = '后台任务',
+    this.tooltip,
   });
 
   final JobStoreView store;
@@ -25,7 +26,9 @@ class JobsTrigger extends StatefulWidget {
 
   /// 耗时钟注入(默认墙上时间;widget 测试传固定值)。
   final int Function()? clock;
-  final String tooltip;
+
+  /// 覆盖 tooltip;缺省取当前语言的 workspace.jobsTitle。
+  final String? tooltip;
 
   @override
   State<JobsTrigger> createState() => _JobsTriggerState();
@@ -56,7 +59,7 @@ class _JobsTriggerState extends State<JobsTrigger> {
     if (_jobs.isEmpty) return const SizedBox.shrink();
     final badge = widget.store.badgeFor(widget.sessionId);
     return IconButton(
-      tooltip: widget.tooltip,
+      tooltip: widget.tooltip ?? tr.workspace.jobsTitle,
       onPressed: _open,
       icon: badge > 0
           ? Badge(label: Text(badge.toString()), child: const Icon(Icons.work_outline))
@@ -141,10 +144,10 @@ class _JobsSheetBodyState extends State<_JobsSheetBody> {
   @override
   Widget build(BuildContext context) {
     if (_jobs.isEmpty) {
-      return const SafeArea(
+      return SafeArea(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Center(child: Text('无后台任务')),
+          padding: const EdgeInsets.all(24),
+          child: Center(child: Text(tr.workspace.noJobs)),
         ),
       );
     }
@@ -159,7 +162,7 @@ class _JobsSheetBodyState extends State<_JobsSheetBody> {
               child: Row(children: [
                 const Icon(Icons.work_outline, size: 18),
                 const SizedBox(width: 8),
-                Text('后台任务(${_jobs.length})',
+                Text(tr.workspace.jobsCount(_jobs.length),
                     style: const TextStyle(fontWeight: FontWeight.w600)),
               ]),
             );

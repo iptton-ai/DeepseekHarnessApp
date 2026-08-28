@@ -101,27 +101,10 @@ void main() {
   });
 
   testWidgets('A6:steering 插话气泡带徽标', (tester) async {
-    final nodes = extractNodes([
-      _in(1, 'agent/inbox/spliced', {
-        'target': 'next-step',
-        'start': 0,
-        'inserted': [
-          {'id': 'm1'},
-        ],
-        'removedCount': 0,
-      }),
-      _in(0, 'user/message', {
-        'content': [
-          {'type': 'text', 'text': '插话内容'},
-        ],
-        'source': {'kind': 'user'},
-        'id': 'm1',
-      }),
-    ]);
     // 注:splice 在 seq 1,消息 seq 0 → 消息先落位。真实时序是消息入 inbox
     // (不落日志)→ splice 移除并 claimed → user/message 落日志。此处直接
     // 构造 claimed 后落位的形状。
-    final nodes2 = extractNodes([
+    final nodes = extractNodes([
       _in(1, 'agent/inbox/spliced', {
         'target': 'next-step',
         'start': 0,
@@ -144,7 +127,7 @@ void main() {
         'id': 'm1',
       }),
     ]);
-    await tester.pumpWidget(_wrap(ChatNodeList(nodes: nodes2)));
+    await tester.pumpWidget(_wrap(ChatNodeList(nodes: nodes)));
     await tester.pump();
     expect(find.byKey(const ValueKey('steering-badge')), findsOneWidget);
     expect(find.text('插话内容'), findsOneWidget);

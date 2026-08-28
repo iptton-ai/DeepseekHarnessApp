@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:singleman/connection/remote_auth.dart';
+import 'package:singleman/l10n/tr.dart';
 
 /// 手机亮码字符集(与网关一致:去 I/L/O 与 0/1)。
 const _kCodeAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -212,7 +213,7 @@ mixin PairingClientMixin implements RemotePairing {
     }
     final decoded = jsonDecode(text);
     if (decoded is! Map<String, dynamic>) {
-      throw const PairingFailure('网关响应不是 JSON 对象');
+      throw PairingFailure(tr.connection.gatewayNotJsonObject);
     }
     return decoded;
   }
@@ -222,9 +223,7 @@ mixin PairingClientMixin implements RemotePairing {
       {String device = 'dshapp', String? code}) async {
     Object? lastError;
     // 外部邀请码归一化(去分隔符大写,与网关规则一致);自生成码本就纯净。
-    final normalized = code == null
-        ? null
-        : code.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final normalized = code?.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
     // 409(码被存活 pending 占用)自动换码,最多 3 次。
     // 邀请码不换码 —— 换了就与 Mac 侧锚定的码对不上。
     for (var attempt = 0; attempt < 3; attempt++) {
@@ -245,11 +244,12 @@ mixin PairingClientMixin implements RemotePairing {
           ),
         );
       } on SocketException catch (e) {
-        throw PairingFailure('无法连接 ${baseUri.authority}: ${e.message}');
+        throw PairingFailure(
+            tr.connection.unreachable(baseUri.authority, e.message));
       } on HandshakeException catch (e) {
-        throw PairingFailure('TLS 握手失败: ${e.message}');
+        throw PairingFailure(tr.connection.tlsHandshakeFailed(e.message));
       } on FormatException {
-        throw const PairingFailure('网关响应不是 JSON');
+        throw PairingFailure(tr.connection.gatewayResponseNotJson);
       } on PairingFailure catch (e) {
         if (e.message.contains('already in use') && attempt < 2) {
           lastError = e;
@@ -260,7 +260,7 @@ mixin PairingClientMixin implements RemotePairing {
     }
     throw lastError is PairingFailure
         ? lastError
-        : const PairingFailure('配对码生成冲突,请重试');
+        : PairingFailure(tr.connection.pairCodeConflictRetry);
   }
 
   @override
@@ -302,7 +302,7 @@ mixin PairingClientMixin implements RemotePairing {
     );
     final token = resp['token'];
     if (token is! String || token.isEmpty) {
-      throw const PairingFailure('网关响应缺少令牌');
+      throw PairingFailure(tr.connection.gatewayMissingToken);
     }
     // 来源机器名回显(网关从 claim 的 host_label 快照;设置页「已连接 xxx」的
     // 种子 —— 运行时以 /pair/api/host 的当前值为准,这里只做首显)。

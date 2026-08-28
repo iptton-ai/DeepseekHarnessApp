@@ -234,4 +234,68 @@ void main() {
       expect(host.listRequests, 2);
     });
   });
+
+  // 切换拒绝的文案映射(纯函数;2026-08-21 用户实报「切换创造模式出错了
+  // agentpresetinvalid」—— raw RpcBusinessError 字符串化成
+  // Instance of 'RpcErrorAgentPresetInvalid',且 agent-preset-invalid 的
+  // 根因在 host 侧需要透传给用户)。
+  group('agentPreset 错误文案映射', () {
+    const mountReason =
+        'failed to apply loader entry tool-cordis (@deepseek-ai/dsh-tool-cordis): '
+        'Host Cordis inspect provider "Service" is already registered '
+        '(/config/agent-presets/cordis/agent.cordis.yml)';
+
+    test('code 提取:业务错误取 code,非业务返回 null', () {
+      final business = RpcBusinessError(RpcErrorAgentPresetInvalid(
+        message: 'agent-presets: preset "cordis" failed to mount',
+        details: const <String, dynamic>{'agentPreset': 'cordis', 'reason': mountReason},
+      ));
+      expect(agentPresetErrorCode(business), 'agent-preset-invalid');
+      expect(agentPresetErrorCode(const CarrierError('http 500')), isNull);
+      expect(agentPresetErrorCode(StateError('x')), isNull);
+    });
+
+    test('detail 提取:details.reason 优先于 message', () {
+      final business = RpcBusinessError(RpcErrorAgentPresetInvalid(
+        message: 'mount failed',
+        details: const <String, dynamic>{'agentPreset': 'cordis', 'reason': mountReason},
+      ));
+      expect(agentPresetErrorDetail(business), mountReason);
+      final noReason = RpcBusinessError(RpcErrorAgentPresetLocked(
+        message: 'session has already started',
+        details: const <String, dynamic>{'sessionId': 's1', 'agentPreset': 'cordis'},
+      ));
+      expect(agentPresetErrorDetail(noReason), 'session has already started');
+      expect(agentPresetErrorDetail(const CarrierError('socket')), isNull);
+    });
+
+    test('invalid + already registered → 新旧代冲突提示 + 根因透传', () {
+      final text = agentPresetErrorMessage('agent-preset-invalid',
+          serverMessage: mountReason);
+      expect(text, contains('该模式在主机上加载失败'));
+      expect(text, contains('组合文件在主机运行期间变更过'));
+      expect(text, contains('重启 dsh 主机'));
+      expect(text, contains('is already registered'));
+    });
+
+    test('invalid + 普通根因 → 只拼根因,不出现互斥提示', () {
+      final text = agentPresetErrorMessage('agent-preset-invalid',
+          serverMessage: 'composition file is unreadable');
+      expect(text, contains('composition file is unreadable'));
+      expect(text, isNot(contains('进程级互斥')));
+    });
+
+    test('其余已知码/未知码/空码的文案', () {
+      expect(
+        agentPresetErrorMessage('agent-preset-locked'),
+        contains('工作模式已固定'),
+      );
+      expect(
+        agentPresetErrorMessage('agent-preset-not-found'),
+        contains('不存在'),
+      );
+      expect(agentPresetErrorMessage(null), '切换失败');
+      expect(agentPresetErrorMessage('whatever'), '切换失败(whatever)');
+    });
+  });
 }

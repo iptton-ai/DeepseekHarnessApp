@@ -39,6 +39,18 @@ dependencies:
   mobile_scanner: ^7.4.0
   device_info_plus: ^12.4.0
 
+  # 消息 markdown 链接外开(对齐 web render.tsx 协议白名单语义)。
+  # OHOS 构建时由 tool/pubspec_overrides.ohos.yaml 切到 CPF-Flutter fork
+  # (br_url_launcher-v6.3.2_ohos);其余平台走 pub.dev 原版。
+  url_launcher: ^6.3.0
+
+  # composer 添加图片(web InputBar 文件拾取的对应物;federated 全平台:
+  # android/ios 走平台图库选择器,桌面走 NSOpenPanel/文件对话框,免权限)。
+  # OHOS 构建时由 tool/pubspec_overrides.ohos.yaml 切到 CPF-Flutter fork
+  # (br_image_picker-v1.2.1_ohos,同名包只增 ohos default_package,
+  # path_provider 同款策略);其余平台走 pub.dev 原版。
+  image_picker: ^1.2.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -81,6 +93,8 @@ flutter:
 
   assets:
     - assets/singleman_icon_master.png
+    - assets/empty_conversation_hero.png
+    - assets/pairing_connection_hero.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

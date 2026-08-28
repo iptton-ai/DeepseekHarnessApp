@@ -12,6 +12,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/directory_store.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
@@ -161,11 +162,13 @@ class _DirectoryBrowseSheetState extends State<_DirectoryBrowseSheet> {
       child: Row(children: [
         const Icon(Icons.folder_outlined, size: 18),
         const SizedBox(width: 8),
-        const Text('选择目录',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+        Text(
+          tr.settings.chooseDirectory,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+        ),
         const Spacer(),
         IconButton(
-          tooltip: '关闭',
+          tooltip: tr.settings.closeTooltip,
           icon: const Icon(Icons.close),
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           padding: EdgeInsets.zero,
@@ -185,7 +188,7 @@ class _DirectoryBrowseSheetState extends State<_DirectoryBrowseSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(children: [
           _crumbChip(
-            label: '主页',
+            label: tr.settings.homeCrumb,
             icon: Icons.home_outlined,
             active: snap.home.isNotEmpty && currentPath == snap.home,
             onTap: snap.loading ? null : () => _navigate(null),
@@ -264,7 +267,7 @@ class _DirectoryBrowseSheetState extends State<_DirectoryBrowseSheet> {
     return SwitchListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      title: const Text('显示隐藏条目', style: TextStyle(fontSize: 13)),
+      title: Text(tr.settings.showHiddenEntries, style: const TextStyle(fontSize: 13)),
       value: snap.showHidden,
       onChanged: widget.store.setShowHidden,
     );
@@ -295,7 +298,7 @@ class _DirectoryBrowseSheetState extends State<_DirectoryBrowseSheet> {
           style: TextButton.styleFrom(
               minimumSize: const Size(64, 44), padding: const EdgeInsets.symmetric(horizontal: 8)),
           onPressed: () => _navigate(snap.failedPath),
-          child: const Text('重试', style: TextStyle(fontSize: 13)),
+          child: Text(tr.settings.retry, style: const TextStyle(fontSize: 13)),
         ),
       ]),
     );
@@ -305,7 +308,12 @@ class _DirectoryBrowseSheetState extends State<_DirectoryBrowseSheet> {
   Widget _listBody(DirectoryBrowserSnapshot snap) {
     final entries = snap.entries;
     if (entries.isEmpty && !snap.loading && snap.error == null) {
-      return const Center(child: Text('此目录为空', style: TextStyle(fontSize: 13)));
+      return Center(
+        child: Text(
+          tr.settings.directoryEmpty,
+          style: const TextStyle(fontSize: 13),
+        ),
+      );
     }
     return ListView.separated(
       itemCount: entries.length,
@@ -337,10 +345,10 @@ class _DirectoryBrowseSheetState extends State<_DirectoryBrowseSheet> {
               child: TextField(
                 controller: _nameCtrl,
                 enabled: canCreate,
-                decoration: const InputDecoration(
-                  hintText: '新建文件夹名称',
+                decoration: InputDecoration(
+                  hintText: tr.settings.folderNameHint,
                   isDense: true,
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _create(),
@@ -351,7 +359,7 @@ class _DirectoryBrowseSheetState extends State<_DirectoryBrowseSheet> {
               style: FilledButton.styleFrom(
                   minimumSize: const Size(72, 44)),
               onPressed: canCreate ? _create : null,
-              child: const Text('创建', style: TextStyle(fontSize: 13)),
+              child: Text(tr.settings.createFolder, style: const TextStyle(fontSize: 13)),
             ),
           ]),
           if (_createError != null)
@@ -374,13 +382,13 @@ class _DirectoryBrowseSheetState extends State<_DirectoryBrowseSheet> {
         TextButton(
           style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(tr.settings.cancel),
         ),
         const Spacer(),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
           onPressed: canAct ? _confirm : null,
-          child: const Text('选择此目录'),
+          child: Text(tr.settings.chooseThisDirectory),
         ),
       ]),
     );

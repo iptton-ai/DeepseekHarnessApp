@@ -19,6 +19,7 @@
 import 'dart:async';
 
 import 'package:singleman/connection/api_client.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// 一帧浏览状态(不可变;UI 与测试只消费它,不碰 wire)。
@@ -242,9 +243,11 @@ String _nonEmpty(String v, String fallback) =>
     v.trim().isEmpty ? fallback : v.trim();
 
 String _carrierMessage(Object error) {
-  if (error is CarrierError) return '无法连接主机: ${error.reason}';
-  if (error is ApiTimeout) return '加载目录超时';
-  return '加载目录失败';
+  if (error is CarrierError) {
+    return tr.connection.hostUnreachable(error.reason);
+  }
+  if (error is ApiTimeout) return tr.connection.dirListTimeout;
+  return tr.connection.dirListFailedFallback;
 }
 
 /// 装载失败折叠成用户可读消息(目录域错误定位到具体路径;载波/超时是全局问题)。
@@ -252,17 +255,18 @@ String directoryListErrorMessage(Object error, {String? path}) {
   final code = error is RpcBusinessError ? error.error : null;
   final base = switch (code) {
     RpcErrorDirectoryUnreadable(:final message) =>
-        _nonEmpty(message, '该目录不可读(无权限或不是文件夹)'),
+        _nonEmpty(message, tr.connection.dirUnreadableFallback),
     // host 以 native picker 启动(桌面形态默认):browse RPC 被整体拒绝,
     // 不是路径问题 —— 服务端 message 是英文开发向文案,不透传。
     RpcErrorDirectoryPickerUnavailable() =>
-        '宿主为原生选择器模式,无法远程浏览目录',
-    RpcErrorBadRequest(:final message) => _nonEmpty(message, '路径无效'),
+        tr.connection.pickerModeBrowse,
+    RpcErrorBadRequest(:final message) =>
+        _nonEmpty(message, tr.connection.pathInvalidFallback),
     null => _carrierMessage(error),
-    _ => _nonEmpty(_errorMessageOf(code), '加载目录失败'),
+    _ => _nonEmpty(_errorMessageOf(code), tr.connection.dirListFailedFallback),
   };
   if (code == null || path == null) return base;
-  return '无法读取「$path」: $base';
+  return tr.connection.dirListFailedAt(path, base);
 }
 
 /// 创建失败折叠成用户可读消息(冲突/失败在同一目录内提示)。
@@ -270,13 +274,14 @@ String directoryCreateErrorMessage(Object error) {
   final code = error is RpcBusinessError ? error.error : null;
   return switch (code) {
     RpcErrorDirectoryExists(:final message) =>
-        _nonEmpty(message, '已存在同名文件夹'),
+        _nonEmpty(message, tr.connection.dirExistsFallback),
     RpcErrorDirectoryCreateFailed(:final message) =>
-        _nonEmpty(message, '创建文件夹失败'),
+        _nonEmpty(message, tr.connection.dirCreateFailedFallback),
     RpcErrorDirectoryPickerUnavailable() =>
-        '宿主为原生选择器模式,无法远程操作目录',
-    RpcErrorBadRequest(:final message) => _nonEmpty(message, '文件夹名称无效'),
+        tr.connection.pickerModeOperate,
+    RpcErrorBadRequest(:final message) =>
+        _nonEmpty(message, tr.connection.folderNameInvalidFallback),
     null => _carrierMessage(error),
-    _ => _nonEmpty(_errorMessageOf(code), '创建文件夹失败'),
+    _ => _nonEmpty(_errorMessageOf(code), tr.connection.dirCreateFailedFallback),
   };
 }

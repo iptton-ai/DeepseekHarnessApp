@@ -10,6 +10,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/session_attention_store.dart';
 import 'package:singleman/ui/chat_view_model.dart';
 import 'package:singleman/ui/session_state_dot.dart';
@@ -161,7 +162,7 @@ class _SessionAttentionDialogState extends State<_SessionAttentionDialog> {
           });
         }
         return AlertDialog(
-          title: const Text('需要你的关注'),
+          title: Text(tr.settings.attentionTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -172,13 +173,16 @@ class _SessionAttentionDialogState extends State<_SessionAttentionDialog> {
                   sessionId: id,
                 ),
               if (entries.isEmpty)
-                Text('暂无待处理事项', style: TextStyle(color: colors.onSurfaceVariant)),
+                Text(
+                  tr.settings.attentionEmpty,
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('稍后处理'),
+              child: Text(tr.settings.attendLater),
             ),
           ],
         );
@@ -204,8 +208,8 @@ class _AttentionEntry extends StatelessWidget {
     final hasApproval = attention.hasPendingApproval(sessionId);
     final hasQuestion = attention.hasPendingQuestion(sessionId);
     final detail = hasApproval && hasQuestion
-        ? '等待审批与回答'
-        : (hasApproval ? '等待审批' : '等待回答');
+        ? tr.settings.awaitingApprovalAndAnswer
+        : (hasApproval ? tr.settings.awaitingApproval : tr.settings.awaitingAnswer);
     String title = sessionId;
     for (final s in vm.sessions) {
       if (s.sessionId == sessionId) {

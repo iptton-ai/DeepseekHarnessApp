@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 class ModelPickerResult {
@@ -80,7 +81,7 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
   Widget _buildContent(BuildContext context) {
     final error = _error;
     if (error != null) {
-      return Text('加载失败: $error');
+      return Text(tr.settings.loadFailed('$error'));
     }
 
     final catalog = _catalog;
@@ -107,9 +108,9 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
                   color: Theme.of(context).colorScheme.errorContainer,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
-                  '当前 provider 不可路由:发送前将得到 model-unavailable',
-                  style: TextStyle(fontSize: 12),
+                child: Text(
+                  tr.settings.unroutableWarning,
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
             for (final group in catalog.groups)
@@ -166,9 +167,9 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
                 padding: const EdgeInsets.only(top: 8),
                 child: DropdownButtonFormField<String>(
                   initialValue: _effort,
-                  decoration: const InputDecoration(
-                    labelText: '推理力度',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr.settings.reasoningEffortLabel,
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                   items: [
@@ -187,12 +188,12 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('选择模型'),
+      title: Text(tr.settings.selectModel),
       content: SizedBox(width: 420, child: _buildContent(context)),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr.settings.cancel),
         ),
         FilledButton(
           onPressed: _picked == null
@@ -205,7 +206,7 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
                     reasoningEffort: _effort,
                   ),
                 ),
-          child: const Text('应用'),
+          child: Text(tr.settings.apply),
         ),
       ],
     );

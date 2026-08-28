@@ -16,7 +16,7 @@ void main() {
       markTestSkipped('no captured fixtures yet; run dart run tool/codegen/capture_ws.dart');
       return;
     }
-    final lines = muxFile.readAsLinesSync().where((l) => l.trim().isNotEmpty).toList();
+    final lines = _nonEmptyLines(muxFile);
     expect(lines, isNotEmpty, reason: 'fixture should contain frames');
     final typeCounts = <String, int>{};
     for (final line in lines) {
@@ -41,7 +41,7 @@ void main() {
       markTestSkipped('no queue fixture; run dart run tool/codegen/capture_queue.dart');
       return;
     }
-    final lines = qf.readAsLinesSync().where((l) => l.trim().isNotEmpty).toList();
+    final lines = _nonEmptyLines(qf);
     expect(lines, isNotEmpty);
     for (final line in lines) {
       final rec = jsonDecode(line) as Map<String, dynamic>;
@@ -64,7 +64,7 @@ void main() {
       markTestSkipped('no host frames captured');
       return;
     }
-    final lines = hostFile.readAsLinesSync().where((l) => l.trim().isNotEmpty).toList();
+    final lines = _nonEmptyLines(hostFile);
     for (final line in lines) {
       final rec = jsonDecode(line) as Map<String, dynamic>;
       final envelope = RpcMessage.fromJson(rec['frame'] as Map<String, dynamic>);
@@ -75,3 +75,6 @@ void main() {
     }
   });
 }
+
+List<String> _nonEmptyLines(File file) =>
+    file.readAsLinesSync().where((line) => line.trim().isNotEmpty).toList();

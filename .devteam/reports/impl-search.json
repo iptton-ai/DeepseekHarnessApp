@@ -1,0 +1,18 @@
+{
+  "kind": "task",
+  "id": "impl-search",
+  "title": "实现:会话内容搜索",
+  "owner": "E",
+  "status": "done",
+  "summary": "侧栏搜索补远端会话内容搜索(web SearchResults 对齐):SessionSearchStore 250ms 防抖+代际守卫,chat_screen 合并本地匹配+远端补充行/snippet,WorkspaceBrowser searchSnippets/extraSessions,状态行 loading/error/hasMore。",
+  "changes": [
+    "lib/sessions/session_search_store.dart(新建)",
+    "lib/ui/workspace_browser.dart(searchSnippets/extraSessions/_WsRemoteEntry/_rowSubtitle/_matches title 纯字符串修复)",
+    "lib/ui/chat_screen.dart(onSessionSearch 注入/_Sidebar 远端合并/状态行/legacy 路径 snippet)",
+    "lib/main.dart(boot 注入 store.sessionSearch 只读包装)",
+    "test/sessions/session_search_store_test.dart(5 用例)",
+    "test/ui/session_search_test.dart(3 用例)"
+  ],
+  "tests": { "total": 648, "passed": 648, "added": 8 },
+  "analyze": "0 error / 0 warning(存量 info 不计)"
+}

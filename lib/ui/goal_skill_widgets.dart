@@ -1,6 +1,7 @@
 // GoalPanel + SkillSheet(M4 UI):goal 状态卡 + skill 快捷菜单。
 // 域层已就绪(GoalStore/SkillCatalog);这里只做展示与回调。
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// goal 面板(A8 接线版):目标正文 + 阶段/轮次 + 操作按钮。
@@ -47,10 +48,10 @@ class GoalPanel extends StatelessWidget {
     final objective = goal['objective'];
     final rounds = projection?['roundsStarted'];
     final phaseLabel = switch (phase) {
-      'active' => '进行中',
-      'paused' => '已暂停',
-      'blocked' => '受阻',
-      'complete' => '已完成',
+      'active' => tr.chat.goalPhaseActive,
+      'paused' => tr.chat.goalPhasePaused,
+      'blocked' => tr.chat.goalPhaseBlocked,
+      'complete' => tr.chat.goalPhaseComplete,
       _ => null,
     };
     final phaseColor = switch (phase) {
@@ -71,9 +72,9 @@ class GoalPanel extends StatelessWidget {
             Row(children: [
               Icon(Icons.flag_outlined, size: 15, color: phaseColor),
               const SizedBox(width: 6),
-              const Text('目标',
+              Text(tr.chat.goalPanelTitle,
                   key: ValueKey('goal-panel-title'),
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               if (phaseLabel != null) ...[
                 const SizedBox(width: 6),
                 Container(
@@ -87,7 +88,7 @@ class GoalPanel extends StatelessWidget {
               ],
               if (rounds is int) ...[
                 const SizedBox(width: 6),
-                Text('已续 $rounds 轮',
+                Text(tr.chat.goalRoundsStarted(rounds),
                     style: TextStyle(fontSize: 10, color: theme.colorScheme.outline)),
               ],
               const Spacer(),
@@ -113,24 +114,24 @@ class GoalPanel extends StatelessWidget {
               children: [
                 if (ref == null)
                   ActionChip(
-                    label: const Text('新建目标', style: TextStyle(fontSize: 12)),
+                    label: Text(tr.chat.createGoalTitle, style: TextStyle(fontSize: 12)),
                     onPressed: onCreate,
                   )
                 else ...[
                   ActionChip(
-                      label: const Text('编辑', style: TextStyle(fontSize: 12)),
+                      label: Text(tr.chat.goalEditChip, style: TextStyle(fontSize: 12)),
                       onPressed: () => onEdit?.call(ref)),
                   if (phase == 'active')
                     ActionChip(
-                        label: const Text('暂停', style: TextStyle(fontSize: 12)),
+                        label: Text(tr.chat.goalPauseChip, style: TextStyle(fontSize: 12)),
                         onPressed: () => onPause?.call(ref))
                   else if (phase == 'paused')
                     ActionChip(
-                        label: const Text('恢复', style: TextStyle(fontSize: 12)),
+                        label: Text(tr.chat.goalResumeChip, style: TextStyle(fontSize: 12)),
                         onPressed: () => onResume?.call(ref)),
                   if (phase != 'complete')
                     ActionChip(
-                        label: const Text('完成', style: TextStyle(fontSize: 12)),
+                        label: Text(tr.chat.goalCompleteChip, style: TextStyle(fontSize: 12)),
                         onPressed: () => onComplete?.call(ref)),
                 ],
               ],
@@ -155,7 +156,7 @@ Future<String?> showSkillSheet(
         if (snap.hasError) {
           return Padding(
             padding: const EdgeInsets.all(16),
-            child: Text('加载失败: ' + snap.error.toString()),
+            child: Text(tr.chat.skillCatalogLoadFailed(snap.error!)),
           );
         }
         if (!snap.hasData) {
@@ -165,9 +166,9 @@ Future<String?> showSkillSheet(
           child: ListView(
             shrinkWrap: true,
             children: [
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: Text('技能(/name 即普通 prompt)', style: TextStyle(fontWeight: FontWeight.w600)),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(tr.chat.skillSheetHeader, style: TextStyle(fontWeight: FontWeight.w600)),
               ),
               for (final s in snap.data!)
                 ListTile(

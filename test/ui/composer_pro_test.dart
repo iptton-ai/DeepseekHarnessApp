@@ -4,46 +4,87 @@
 // steer-unavailable / agent-busy 等业务拒绝),不碰 socket / HttpClient,
 // 不 import 共享 helper(自建最小假件)。
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/connection/api_client.dart';
+import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/sessions/prompt_modes.dart';
 import 'package:singleman/ui/composer_pro.dart';
+import 'package:singleman/ui/image_intake.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
+
+/// 最小 1x1 PNG(PendingImage 只需字节可渲染,内容不校验)。
+final Uint8List _pngBytes = Uint8List.fromList(const <int>[
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, // PNG 签名
+  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, // IHDR 长度+类型
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, // 宽高 1x1
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, // 位深等
+]);
+
+PendingImage _fakeImage(String name) => PendingImage(
+      bytes: _pngBytes,
+      mediaType: 'image/png',
+      width: 1,
+      height: 1,
+      name: name,
+    );
+
+/// 可编程假拾取器:pickCalls 记账,返回 programmed(默认空=取消)。
+class _FakeIntake implements ImageIntakeView {
+  _FakeIntake({this.programmed = const <PendingImage>[]});
+  List<PendingImage> programmed;
+  int pickCalls = 0;
+  Object? throwOnPick;
+
+  @override
+  Future<List<PendingImage>> pickFromGallery({int maxImages = 8}) async {
+    pickCalls += 1;
+    if (throwOnPick != null) throw throwOnPick!;
+    return programmed;
+  }
+}
 
 /// 录制回调的假件:可编程抛错(依次),成功则记账。
 class _Harness {
   _Harness({
     this.running = false,
     this.canSend = true,
+    this.canCompose = true,
     this.errors = const [],
     this.withCancel = true,
-    this.withPick = true,
+    this.intake,
   });
 
   final bool running;
   final bool canSend;
+  final bool canCompose;
   final List<Object> errors;
   final bool withCancel;
-  final bool withPick;
 
-  final sends = <({String text, bool steer})>[];
+  /// 注入的假拾取器(null = 功能关闭,不渲染按钮)。
+  final _FakeIntake? intake;
+
+  final sends = <({String text, int imageCount, bool steer})>[];
   final intents = <String>[];
   int cancels = 0;
-  int picks = 0;
   int _errIdx = 0;
 
-  Future<void> onSend(String text, {required bool steer}) async {
+  Future<void> onSend(
+    String text,
+    List<PendingImage> images, {
+    required bool steer,
+  }) async {
     if (_errIdx < errors.length) {
       throw errors[_errIdx++];
     }
-    sends.add((text: text, steer: steer));
+    sends.add((text: text, imageCount: images.length, steer: steer));
   }
 
   void onCancel() => cancels++;
   void onCommandIntent(String query) => intents.add(query);
-  void onPickImages() => picks++;
 }
 
 const _inputKey = ValueKey('composer-input');
@@ -57,28 +98,40 @@ Future<void> _pump(
   WidgetTester tester,
   _Harness h, {
   Widget? commandMenu,
-  Widget? attachmentsSlot,
   TextEditingController? controller,
-  Future<void> Function(String text, {required bool steer})? onSendOverride,
+  FocusNode? focusNode,
+  TargetPlatform platform = TargetPlatform.android,
+  AttachmentLimits? imageLimits,
+  Future<void> Function(
+    String text,
+    List<PendingImage> images, {
+    required bool steer,
+  })? onSendOverride,
 }) async {
-  await tester.pumpWidget(MaterialApp(
-    home: Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(8),
-        child: UpgradeComposer(
-          running: h.running,
-          canSend: h.canSend,
-          onSend: onSendOverride ?? h.onSend,
-          onCancel: h.withCancel ? h.onCancel : null,
-          onCommandIntent: h.onCommandIntent,
-          onPickImages: h.withPick ? h.onPickImages : null,
-          commandMenu: commandMenu,
-          attachmentsSlot: attachmentsSlot,
-          controller: controller,
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(platform: platform),
+      home: Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(8),
+          child: UpgradeComposer(
+            running: h.running,
+            canSend: h.canSend,
+            canCompose: h.canCompose,
+            onSend: onSendOverride ?? h.onSend,
+            onCancel: h.withCancel ? h.onCancel : null,
+            onCommandIntent: h.onCommandIntent,
+            imageIntake: h.intake,
+            imageLimits:
+                imageLimits == null ? null : () => imageLimits,
+            commandMenu: commandMenu,
+            controller: controller,
+            focusNode: focusNode,
+          ),
         ),
       ),
     ),
-  ));
+  );
 }
 
 FilledButton _sendBtn(WidgetTester tester) =>
@@ -110,26 +163,36 @@ void main() {
 
     test('promptErrorMessage:已知码 / 未知码 / null / serverMessage', () {
       expect(promptErrorMessage('steer-unavailable'), contains('无法插话'));
-      expect(promptErrorMessage('steer-unavailable'), contains('steer-unavailable'));
+      expect(
+        promptErrorMessage('steer-unavailable'),
+        contains('steer-unavailable'),
+      );
       expect(promptErrorMessage('agent-busy'), contains('会话正忙'));
       expect(promptErrorMessage('unknown-command'), contains('未知命令'));
       expect(promptErrorMessage('model-unavailable'), contains('不可路由'));
       expect(promptErrorMessage('internal'), contains('内部错误'));
-      expect(promptErrorMessage('some-unknown-code'), contains('some-unknown-code'));
+      expect(
+        promptErrorMessage('some-unknown-code'),
+        contains('some-unknown-code'),
+      );
       expect(promptErrorMessage(null), '发送失败');
-      expect(promptErrorMessage('steer-unavailable', serverMessage: 'round closed'),
-          contains('round closed'));
+      expect(
+        promptErrorMessage('steer-unavailable', serverMessage: 'round closed'),
+        contains('round closed'),
+      );
     });
 
     test('promptErrorCode:业务错误提取 code,非业务异常为 null', () {
       expect(
-        promptErrorCode(RpcBusinessError(
-            RpcErrorSteerUnavailable(message: 'x', details: {}))),
+        promptErrorCode(
+          RpcBusinessError(RpcErrorSteerUnavailable(message: 'x', details: {})),
+        ),
         'steer-unavailable',
       );
       expect(
         promptErrorCode(
-            RpcBusinessError(RpcErrorAgentBusy(message: 'x', details: {}))),
+          RpcBusinessError(RpcErrorAgentBusy(message: 'x', details: {})),
+        ),
         'agent-busy',
       );
       expect(promptErrorCode(StateError('boom')), isNull);
@@ -138,8 +201,9 @@ void main() {
   });
 
   group('UpgradeComposer widget', () {
-    testWidgets('queue 模式:按钮「发送」,tap → onSend(text, steer:false),成功清空+trim',
-        (tester) async {
+    testWidgets('queue 模式:按钮「发送」,tap → onSend(text, steer:false),成功清空+trim', (
+      tester,
+    ) async {
       final h = _Harness();
       await _pump(tester, h);
       expect(find.text('发送'), findsOneWidget);
@@ -151,12 +215,13 @@ void main() {
       await tester.tap(find.byKey(_sendKey));
       await tester.pump();
 
-      expect(h.sends, [(text: 'hello', steer: false)]);
+      expect(h.sends, [(text: 'hello', imageCount: 0, steer: false)]);
       expect(_inputText(tester), isEmpty);
     });
 
-    testWidgets('running 模式:发送默认进队列(steer:false),按钮仍「发送」(用户诉求)',
-        (tester) async {
+    testWidgets('running 模式:发送默认进队列(steer:false),按钮仍「发送」(用户诉求)', (
+      tester,
+    ) async {
       final h = _Harness(running: true);
       await _pump(tester, h);
       // 发送按钮不再因 running 变「插话」—— 插话入口移到队列 Dock。
@@ -168,7 +233,7 @@ void main() {
       await tester.tap(find.byKey(_sendKey));
       await tester.pump();
 
-      expect(h.sends, [(text: 'queued msg', steer: false)]);
+      expect(h.sends, [(text: 'queued msg', imageCount: 0, steer: false)]);
     });
 
     testWidgets('空文本/纯空白禁发:按钮禁用,tap 无效', (tester) async {
@@ -184,15 +249,26 @@ void main() {
       expect(h.sends, isEmpty);
     });
 
-    testWidgets('canSend=false:输入框与发送按钮整体禁用', (tester) async {
+    testWidgets('canSend=false:断线仍可编辑草稿,但不可发送', (tester) async {
       final h = _Harness(canSend: false);
+      await _pump(tester, h);
+      expect(tester.widget<TextField>(find.byKey(_inputKey)).enabled, isTrue);
+      await tester.enterText(find.byKey(_inputKey), '离线草稿');
+      await tester.pump();
+      expect(_inputText(tester), '离线草稿');
+      expect(_sendBtn(tester).onPressed, isNull);
+    });
+
+    testWidgets('canCompose=false:无有效会话时输入框禁用', (tester) async {
+      final h = _Harness(canSend: false, canCompose: false);
       await _pump(tester, h);
       expect(tester.widget<TextField>(find.byKey(_inputKey)).enabled, isFalse);
       expect(_sendBtn(tester).onPressed, isNull);
     });
 
-    testWidgets('停止:running 可用并回调;非 running 不渲染;onCancel null 不渲染',
-        (tester) async {
+    testWidgets('停止:running 可用并回调;非 running 不渲染;onCancel null 不渲染', (
+      tester,
+    ) async {
       final h = _Harness(running: true);
       await _pump(tester, h);
       // 未聚焦 + running:停止出现在输入行内。
@@ -212,8 +288,7 @@ void main() {
       expect(find.byKey(_stopKey), findsNothing);
     });
 
-    testWidgets('停止常显且在最右:聚焦输入框不隐藏,位于发送右侧(用户诉求)',
-        (tester) async {
+    testWidgets('停止常显且在最右:聚焦输入框不隐藏,位于发送右侧(用户诉求)', (tester) async {
       final h = _Harness(running: true);
       await _pump(tester, h);
       expect(find.byKey(_stopKey), findsOneWidget);
@@ -232,26 +307,21 @@ void main() {
       );
     });
 
-    testWidgets('斜杠命令:占位显示 + onCommandIntent 上抛 + 退出斜杠态',
-        (tester) async {
+    testWidgets('斜杠命令:未注入菜单时不显示占位,仍上抛 intent', (tester) async {
       final h = _Harness();
       await _pump(tester, h);
       expect(find.byKey(_menuKey), findsNothing);
 
       await tester.enterText(find.byKey(_inputKey), '/');
       await tester.pump();
-      expect(find.byKey(_menuKey), findsOneWidget); // 内置占位
+      expect(find.byKey(_menuKey), findsNothing);
       expect(h.intents, ['']);
 
       await tester.enterText(find.byKey(_inputKey), '/help');
       await tester.pump();
       expect(h.intents, ['', 'help']);
-      // 占位条展示当前查询(限定在菜单槽内,避开输入框自身的 EditableText)。
-      expect(
-        find.descendant(
-            of: find.byKey(_menuKey), matching: find.textContaining('/help')),
-        findsOneWidget,
-      );
+      expect(find.byKey(_menuKey), findsNothing);
+      expect(find.textContaining('待 W2-D 接入'), findsNothing);
 
       await tester.enterText(find.byKey(_inputKey), 'plain');
       await tester.pump();
@@ -277,36 +347,97 @@ void main() {
       expect(find.textContaining('待 W2-D 接入'), findsNothing);
     });
 
-    testWidgets('附件:attachmentsSlot 注入展示,onPickImages 上抛;未注入不渲染',
-        (tester) async {
-      final h = _Harness();
-      await _pump(
-        tester,
-        h,
-        attachmentsSlot: const SizedBox(
-          key: ValueKey('fake-rail'),
-          height: 44,
-          child: Text('RAIL'),
-        ),
-      );
-      expect(find.byKey(const ValueKey('fake-rail')), findsOneWidget);
+    testWidgets('附件:imageIntake 注入渲染按钮;拾取 → rail 展示;未注入不渲染', (
+      tester,
+    ) async {
+      final intake = _FakeIntake(programmed: [_fakeImage('a.png')]);
+      final h = _Harness(intake: intake);
+      await _pump(tester, h);
       expect(find.byKey(_attachKey), findsOneWidget);
+      expect(find.byKey(const ValueKey('attachment-rail')), findsNothing);
+
       await tester.tap(find.byKey(_attachKey));
       await tester.pump();
-      expect(h.picks, 1);
+      expect(intake.pickCalls, 1);
+      expect(find.byKey(const ValueKey('attachment-rail')), findsOneWidget);
+      expect(find.byKey(const ValueKey('rail-thumb-0')), findsOneWidget);
 
-      final noPick = _Harness(withPick: false);
-      await _pump(tester, noPick);
+      // 移除 → rail 消失。
+      await tester.tap(find.byKey(const ValueKey('rail-remove-0')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('attachment-rail')), findsNothing);
+
+      final noIntake = _Harness();
+      await _pump(tester, noIntake);
       expect(find.byKey(_attachKey), findsNothing);
     });
 
-    testWidgets('错误内联:假 sender 抛 steer-unavailable → 映射文案 + 输入保留,再发成功清除',
-        (tester) async {
+    testWidgets('附件:发送携带图片,成功后清空;仅图片也可发送', (tester) async {
+      final intake = _FakeIntake(
+        programmed: [_fakeImage('a.png'), _fakeImage('b.png')],
+      );
+      final h = _Harness(intake: intake);
+      await _pump(tester, h);
+      await tester.tap(find.byKey(_attachKey));
+      await tester.pump();
+      await tester.enterText(find.byKey(_inputKey), '看这两张图');
+      await tester.pump();
+      await tester.tap(find.byKey(_sendKey));
+      await tester.pump();
+      expect(
+        h.sends,
+        [(text: '看这两张图', imageCount: 2, steer: false)],
+      );
+      expect(_inputText(tester), isEmpty);
+      expect(find.byKey(const ValueKey('attachment-rail')), findsNothing);
+
+      // 仅图片(无文本)也满足发送条件。
+      intake.programmed = [_fakeImage('c.png')];
+      await tester.tap(find.byKey(_attachKey));
+      await tester.pump();
+      await tester.tap(find.byKey(_sendKey));
+      await tester.pump();
+      expect(h.sends.last, (text: '', imageCount: 1, steer: false));
+    });
+
+    testWidgets('附件:限额预拒 → 内联错误,不动已有草稿;取消静默', (tester) async {
+      final intake = _FakeIntake(programmed: [_fakeImage('big.png')]);
+      final h = _Harness(intake: intake);
+      await _pump(
+        tester,
+        h,
+        imageLimits: AttachmentLimits(
+          maxImageBytes: 4,
+          maxImagesPerMessage: 1,
+          maxMessageImageBytes: 4,
+          maxImagePixels: 16,
+          mediaTypes: const <String>{'image/png'},
+        ),
+      );
+      await tester.tap(find.byKey(_attachKey));
+      await tester.pump();
+      expect(find.byKey(_errorKey), findsOneWidget);
+      expect(find.byKey(const ValueKey('attachment-rail')), findsNothing);
+      expect(find.textContaining('超限'), findsOneWidget);
+
+      // 取消(空返回)→ 静默 no-op,错误不清(需重新输入清)。
+      intake.programmed = const <PendingImage>[];
+      await tester.tap(find.byKey(_attachKey));
+      await tester.pump();
+    });
+
+    testWidgets('错误内联:假 sender 抛 steer-unavailable → 映射文案 + 输入保留,再发成功清除', (
+      tester,
+    ) async {
       final h = _Harness(
         running: true,
         errors: [
-          RpcBusinessError(RpcErrorSteerUnavailable(
-              message: 'round already closed', details: {})),
+          RpcBusinessError(
+            RpcErrorSteerUnavailable(
+              message: 'round already closed',
+              details: {},
+            ),
+          ),
         ],
       );
       await _pump(tester, h);
@@ -327,13 +458,15 @@ void main() {
       expect(find.byKey(_errorKey), findsNothing);
       expect(_inputText(tester), isEmpty);
       // 发送恒走队列(steer:false)—— 插话入口在队列 Dock,不在 composer。
-      expect(h.sends, [(text: 'steer me', steer: false)]);
+      expect(h.sends, [(text: 'steer me', imageCount: 0, steer: false)]);
     });
 
     testWidgets('错误:agent-busy 映射 + 重新输入即清除', (tester) async {
-      final h = _Harness(errors: [
-        RpcBusinessError(RpcErrorAgentBusy(message: 'busy now', details: {})),
-      ]);
+      final h = _Harness(
+        errors: [
+          RpcBusinessError(RpcErrorAgentBusy(message: 'busy now', details: {})),
+        ],
+      );
       await _pump(tester, h);
       await tester.enterText(find.byKey(_inputKey), 'again');
       await tester.pump();
@@ -376,7 +509,7 @@ void main() {
       await _pump(
         tester,
         h,
-        onSendOverride: (text, {required steer}) async {
+        onSendOverride: (text, images, {required steer}) async {
           sends.add((text: text, steer: steer));
           await gate.future;
         },
@@ -394,50 +527,183 @@ void main() {
       expect(_inputText(tester), isEmpty);
     });
 
+    testWidgets('发送在途继续输入:成功后不清掉新文本', (tester) async {
+      final gate = Completer<void>();
+      final sends = <String>[];
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      final h = _Harness();
+      await _pump(
+        tester,
+        h,
+        controller: controller,
+        onSendOverride: (text, images, {required steer}) async {
+          sends.add(text);
+          await gate.future;
+        },
+      );
+
+      await tester.enterText(find.byKey(_inputKey), '第一条');
+      await tester.pump();
+      await tester.tap(find.byKey(_sendKey));
+      await tester.pump();
+
+      await tester.enterText(find.byKey(_inputKey), '第一条\n第二条在写');
+      await tester.pump();
+      gate.complete();
+      await tester.pump();
+
+      expect(sends, ['第一条']);
+      expect(_inputText(tester), '第一条\n第二条在写');
+      expect(find.byKey(_errorKey), findsNothing);
+    });
+
+    testWidgets('桌面键盘:Enter 发送,Shift+Enter 换行', (tester) async {
+      final h = _Harness();
+      await _pump(tester, h, platform: TargetPlatform.macOS);
+      await tester.tap(find.byKey(_inputKey));
+      await tester.enterText(find.byKey(_inputKey), 'send me');
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(h.sends, [(text: 'send me', imageCount: 0, steer: false)]);
+      expect(_inputText(tester), isEmpty);
+
+      await tester.enterText(find.byKey(_inputKey), 'line one');
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+
+      expect(h.sends, hasLength(1));
+      expect(_inputText(tester), 'line one\n');
+    });
+
+    testWidgets('桌面键盘:IME composing 期 Enter 不误发送', (tester) async {
+      final h = _Harness();
+      final controller = TextEditingController();
+      final focusNode = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(focusNode.dispose);
+      await _pump(
+        tester,
+        h,
+        controller: controller,
+        focusNode: focusNode,
+        platform: TargetPlatform.macOS,
+      );
+      focusNode.requestFocus();
+      controller.value = const TextEditingValue(
+        text: '拼',
+        selection: TextSelection.collapsed(offset: 1),
+        composing: TextRange(start: 0, end: 1),
+      );
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(h.sends, isEmpty);
+      expect(controller.text, '拼');
+    });
+
     testWidgets('动作区触控目标 ≥48dp(移动可用性硬性)', (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      final h = _Harness(running: true);
+      final h = _Harness(running: true, intake: _FakeIntake());
       await _pump(tester, h);
-      expect(tester.getSize(find.byKey(_sendKey)).height, greaterThanOrEqualTo(48));
-      expect(tester.getSize(find.byKey(_stopKey)).height, greaterThanOrEqualTo(48));
-      expect(tester.getSize(find.byKey(_attachKey)).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getSize(find.byKey(_sendKey)).height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(
+        tester.getSize(find.byKey(_stopKey)).height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(
+        tester.getSize(find.byKey(_attachKey)).height,
+        greaterThanOrEqualTo(48),
+      );
     });
 
-    testWidgets('窄屏降级:权限/模型 chip 只显图标,工具行不溢出(用户诉求)',
-        (tester) async {
-      tester.view.physicalSize = const Size(320, 700);
+    testWidgets('ComposerChip 触控目标宽高均 ≥48dp', (tester) async {
+      tester.view.physicalSize = const Size(900, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Padding(
-            padding: const EdgeInsets.all(8),
-            child: UpgradeComposer(
-              running: true,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpgradeComposer(
+              running: false,
               canSend: true,
-              onSend: (text, {required steer}) async {},
-              onCancel: () {},
-              onPickImages: () {},
-              onAddCommand: () {},
+              onSend: (text, images, {required steer}) async {},
+              workspaceLabel: '工作区',
+              onSwitchWorkspace: () {},
+              workModeLabel: '代理',
+              onSwitchWorkMode: () {},
               permissionLabel: 'workspace-write',
               onSwitchPermission: () {},
-              modelLabel: 'DeepSeek-V3.2',
+              modelLabel: '模型',
               onPickModel: () {},
             ),
           ),
         ),
-      ));
+      );
+      await tester.pump();
+
+      for (final key in <ValueKey<String>>[
+        const ValueKey('composer-workspace'),
+        const ValueKey('composer-workmode'),
+        const ValueKey('composer-permission'),
+        const ValueKey('composer-model'),
+      ]) {
+        final size = tester.getSize(find.byKey(key));
+        expect(size.width, greaterThanOrEqualTo(48), reason: '$key width');
+        expect(size.height, greaterThanOrEqualTo(48), reason: '$key height');
+      }
+    });
+
+    testWidgets('窄屏降级:权限/模型 chip 只显图标,工具行不溢出(用户诉求)', (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(8),
+              child: UpgradeComposer(
+                running: true,
+                canSend: true,
+                onSend: (text, images, {required steer}) async {},
+                onCancel: () {},
+                imageIntake: _FakeIntake(),
+                onAddCommand: () {},
+                permissionLabel: 'workspace-write',
+                onSwitchPermission: () {},
+                modelLabel: 'DeepSeek-V3.2',
+                onPickModel: () {},
+              ),
+            ),
+          ),
+        ),
+      );
       await tester.pump();
 
       // 宽度不足:不得出现 RenderFlex 溢出(文本穿透按钮的根因)。
       expect(tester.takeException(), isNull, reason: '窄屏工具行不得溢出');
       // 降级:权限 chip 仅图标(文案让位),模型 chip 隐藏,发送收成图标。
-      expect(find.byIcon(Icons.edit_note_outlined), findsOneWidget,
-          reason: '权限图标仍在(仅图标形态)');
+      expect(
+        find.byIcon(Icons.edit_note_outlined),
+        findsOneWidget,
+        reason: '权限图标仍在(仅图标形态)',
+      );
       expect(find.text('工作区可写'), findsNothing);
       expect(find.byIcon(Icons.memory), findsNothing, reason: '极窄:模型 chip 隐藏');
       expect(find.text('DeepSeek-V3.2'), findsNothing);
@@ -453,25 +719,26 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Padding(
-            padding: const EdgeInsets.all(8),
-            child: UpgradeComposer(
-              running: true,
-              canSend: true,
-              onSend: (text, {required steer}) async {},
-              onCancel: () {},
-              onPickImages: () {},
-              onAddCommand: () {},
-              permissionLabel: 'workspace-write',
-              onSwitchPermission: () {},
-              modelLabel: 'DeepSeek-V3.2',
-              onPickModel: () {},
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(8),
+              child: UpgradeComposer(
+                running: true,
+                canSend: true,
+                onSend: (text, images, {required steer}) async {},
+                onCancel: () {},
+                onAddCommand: () {},
+                permissionLabel: 'workspace-write',
+                onSwitchPermission: () {},
+                modelLabel: 'DeepSeek-V3.2',
+                onPickModel: () {},
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pump();
 
       expect(tester.takeException(), isNull);
@@ -483,24 +750,25 @@ void main() {
     });
 
     testWidgets('宽屏:权限/模型 chip 带完整文案', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Padding(
-            padding: const EdgeInsets.all(8),
-            child: UpgradeComposer(
-              running: false,
-              canSend: true,
-              onSend: (text, {required steer}) async {},
-              onPickImages: () {},
-              onAddCommand: () {},
-              permissionLabel: 'workspace-write',
-              onSwitchPermission: () {},
-              modelLabel: 'DeepSeek-V3.2',
-              onPickModel: () {},
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(8),
+              child: UpgradeComposer(
+                running: false,
+                canSend: true,
+                onSend: (text, images, {required steer}) async {},
+                onAddCommand: () {},
+                permissionLabel: 'workspace-write',
+                onSwitchPermission: () {},
+                modelLabel: 'DeepSeek-V3.2',
+                onPickModel: () {},
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pump();
 
       expect(tester.takeException(), isNull);
@@ -510,8 +778,9 @@ void main() {
       expect(find.byIcon(Icons.memory), findsOneWidget);
     });
 
-    testWidgets('输入框形态:placeholder 单行省略,无左侧图标,停止与发送同为 48dp 填充按钮',
-        (tester) async {
+    testWidgets('输入框形态:placeholder 单行省略,无左侧图标,停止与发送同为 48dp 填充按钮', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);

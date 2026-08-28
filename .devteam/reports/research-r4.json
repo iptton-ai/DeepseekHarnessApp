@@ -1,0 +1,25 @@
+{
+  "kind": "task",
+  "id": "research-r4",
+  "title": "调研:会话管理与编辑器杂项对比",
+  "owner": "R4",
+  "status": "done",
+  "note": "P0=0,P1=3,P2=9。P1:①会话内容搜索(web session.search 远端全文+摘要片段,App 仅本地元数据过滤)②blank 会话复用(web connectWorkspace 按工作区复用未归档 blank,App 每次 mint 新会话泄漏)③上下文占用环(web ContextMeter contextPressure 玑+分解面板,App 无)。P2:视图偏好持久化(groupBy/orderBy/折叠)、侧栏运行子代理计数徽标、整队列一键插话、附件粘贴/限额预检、目标清除(clear)、工作区重名校验/拖拽排序、多语言设置、ui-theme 宿主侧同步。已对齐:行菜单(重命名/分叉/归档,App 另多导出)、归档非破坏、排序分组/拖拽重排、状态点(待输入/运行/未读/错误)、标题 fallback 链、jobs/todo 只读同构、goal/feedback/deliverables/trajectory/统计条、设置文档打开。草稿与历史分页不在本报告范围。",
+  "files": [
+    "packages/client/ui-workspace/src/client/WorkspaceBrowser.tsx",
+    "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+    "packages/client/ui-workspace/src/client/tree.ts",
+    "packages/client/runtime/src/client/workspaces/service.ts",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+    "packages/client/ui-jobs/src/client/JobListAction.tsx",
+    "packages/client/ui-goal/src/client/GoalBar.tsx",
+    "lib/ui/workspace_browser.dart",
+    "lib/ui/composer_pro.dart",
+    "lib/ui/chat_screen.dart",
+    "lib/ui/jobs_sheet.dart",
+    "lib/ui/todo_panel.dart",
+    "lib/ui/goal_skill_widgets.dart",
+    "lib/ui/settings_screen.dart"
+  ]
+}

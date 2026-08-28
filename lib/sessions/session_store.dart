@@ -21,6 +21,28 @@ import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
+/// blank 会话复用判定(web connectWorkspace 语义对齐):
+/// 点「新会话」落在某工作区时,先扫描复用已有 blank 会话 ——
+/// 四条件:summary.blank && summary.cwd === workspace.path &&
+/// workspace.sessionIds.includes(summary.id) && !archivedIds 包含。
+/// 命中返回第一个 id(草稿按 sessionId 跟随,天然带回);workspace
+/// null(未分组)→ 不复用,由调用方 session.create。
+String? reusableBlankId({
+  required List<SessionSummary> sessions,
+  required WorkspaceView? workspace,
+  required Set<String> archivedIds,
+}) {
+  if (workspace == null) return null;
+  for (final s in sessions) {
+    if (!s.blank) continue;
+    if (s.cwd != workspace.path) continue;
+    if (!workspace.sessionIds.contains(s.sessionId)) continue;
+    if (archivedIds.contains(s.sessionId)) continue;
+    return s.sessionId;
+  }
+  return null;
+}
+
 /// 单个会话的事件日志与投影。
 class SessionLog {
   SessionLog(this.sessionId);

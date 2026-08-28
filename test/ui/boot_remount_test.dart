@@ -9,7 +9,6 @@
 //   推进 fake 时钟排掉 describe 超时计时器。
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/connection/credentials.dart';
 import 'package:singleman/connection/host_book.dart';

@@ -13,7 +13,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/sessions/command_store.dart';
+import 'package:singleman/sessions/cordis_store.dart';
 import 'package:singleman/sessions/session_store.dart';
 import 'package:singleman/ui/chat_screen.dart';
 import 'package:singleman/ui/chat_view_model.dart';
@@ -75,7 +77,8 @@ class _FakeDispatchCommands implements CommandStoreView {
   }
 
   @override
-  Future<void> execute(String sessionId, String line) async {
+  Future<void> execute(String sessionId, String line,
+      {List<PendingImage>? images}) async {
     // 目录内预校验(镜像真实 store:未知命令本地拒绝)。
     final name = commandNameOf(line);
     if (name == null || !_directory.any((c) => c.name == name)) {
@@ -140,10 +143,10 @@ class _Harness {
       );
 }
 
-Future<void> _openMenu(WidgetTester tester) async {
+Future<void> _openMenu(WidgetTester tester, {String title = '命令与技能'}) async {
   await tester.tap(find.byKey(const ValueKey('composer-add-command')));
   await tester.pumpAndSettle();
-  expect(find.text('命令与技能'), findsOneWidget);
+  expect(find.text(title), findsOneWidget);
 }
 
 String _inputText(WidgetTester tester) =>
@@ -153,6 +156,79 @@ Future<void> _send(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('composer-send')));
   await tester.pumpAndSettle();
 }
+
+/// 最小 Cordis 域 fake(插件引用组专用):快照可编程,refresh 计数。
+class _FakeCordis implements CordisStoreView {
+  _FakeCordis(this._snap);
+  CordisSnapshot _snap;
+  int refreshes = 0;
+  final _snapCtrl = StreamController<CordisSnapshot>.broadcast();
+
+  void emit(CordisSnapshot s) {
+    _snap = s;
+    _snapCtrl.add(s);
+  }
+
+  @override
+  CordisSnapshot get snapshot => _snap;
+  @override
+  Stream<CordisSnapshot> get snapshots => _snapCtrl.stream;
+  @override
+  Stream<CordisApprovalRequest> get newApprovals =>
+      const Stream<CordisApprovalRequest>.empty();
+  @override
+  Future<void> refresh() async {
+    refreshes += 1;
+  }
+
+  @override
+  Future<CordisActionResult> approve(String requestId,
+          {bool approveFutureVersions = false}) async =>
+      const CordisActionResult(ok: true);
+  @override
+  Future<CordisActionResult> decline(String requestId) async =>
+      const CordisActionResult(ok: true);
+  @override
+  Future<CordisActionResult> run(String pluginId,
+          {String? packageId}) async =>
+      const CordisActionResult(ok: true);
+  @override
+  Future<CordisActionResult> stop(String pluginId) async =>
+      const CordisActionResult(ok: true);
+  @override
+  Future<CordisActionResult> remove(String pluginId) async =>
+      const CordisActionResult(ok: true);
+  @override
+  void dispose() {
+    _snapCtrl.close();
+  }
+}
+
+const _dispatchPkgMeta = CordisPackageMeta(
+  packageId: 'pkg-1',
+  name: '时钟',
+  purpose: '整点报时',
+  hasHostHalf: true,
+  hasClientHalf: false,
+);
+
+CordisPluginRow _dispatchRow(String pluginId, String agentId,
+        {List<CordisPackageMeta> packages = const [_dispatchPkgMeta]}) =>
+    CordisPluginRow(
+      pluginId: pluginId,
+      agentId: agentId,
+      packages: packages,
+      currentPackageId: packages.first.packageId,
+    );
+
+Widget _wrapWithCordis(ChatViewModel vm, _FakeDispatchCommands store,
+        _FakeCordis cordis, List<String> prompts) =>
+    MaterialApp(
+      home: ChatSenderBinding(
+        sender: (sessionId, text) async => prompts.add(text),
+        child: ChatScreen(vm: vm, commands: store, cordis: cordis),
+      ),
+    );
 
 void main() {
   testWidgets('菜单分发:skill/leadingInput 命令回填输入框;裸命令直接 execute',
@@ -320,5 +396,86 @@ void main() {
 
     expect(h.prompts, ['/goal x']);
     expect(h.store.executed, isEmpty);
+  });
+
+  group('插件引用(@pluginId,web ui-cordis inputTrigger 等价物)', () {
+    testWidgets('菜单插件组只列当前会话的插件;点击回填 @pluginId;warm 重拉',
+        (tester) async {
+      final h = _Harness();
+      final cordis = _FakeCordis(
+          const CordisSnapshot(phase: CordisLoadPhase.ready));
+      cordis.emit(CordisSnapshot(
+        phase: CordisLoadPhase.ready,
+        rows: [
+          _dispatchRow('clock-1', 's1'),
+          _dispatchRow('other-9', 's2'), // 其他会话的插件:不进菜单(web rowsOf 门控)
+        ],
+      ));
+      await tester.pumpWidget(_wrapWithCordis(h.vm, h.store, cordis, h.prompts));
+      await tester.pump();
+
+      await _openMenu(tester, title: '命令、技能与插件');
+      expect(find.text('插件'), findsOneWidget);
+      // sheet 视口受限(虚拟列表),搜索过滤让插件行进入视口(与 skill 行
+      // 同款处理)。
+      await tester.enterText(
+          find.byKey(const ValueKey('command-menu-search')), 'clock');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('command-item-clock-1')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('command-item-other-9')), findsNothing,
+          reason: 'web candidates 按 agentId === 当前会话过滤');
+      expect(find.text('@clock-1'), findsOneWidget);
+      expect(find.text('整点报时'), findsOneWidget,
+          reason: '副标题 = 目标 Package purpose');
+      expect(cordis.refreshes, greaterThanOrEqualTo(1),
+          reason: 'web warm():菜单打开即重拉');
+
+      // 点击 → 回填 '@clock-1 ',不发送、不 execute。
+      await tester.tap(find.byKey(const ValueKey('command-item-clock-1')));
+      await tester.pumpAndSettle();
+      expect(_inputText(tester), '@clock-1 ');
+      expect(h.prompts, isEmpty);
+      expect(h.store.executed, isEmpty);
+
+      cordis.dispose();
+    });
+
+    testWidgets('提交仲裁:@pluginId 行走 prompt 原文(host pre-step 注入 reference)',
+        (tester) async {
+      final h = _Harness();
+      final cordis = _FakeCordis(const CordisSnapshot(
+        phase: CordisLoadPhase.ready,
+      ));
+      await tester.pumpWidget(_wrapWithCordis(h.vm, h.store, cordis, h.prompts));
+      await tester.pump();
+
+      await tester.enterText(
+          find.byKey(const ValueKey('composer-input')), '@clock-1 修复一下报时');
+      await tester.pump();
+      await _send(tester);
+
+      expect(h.prompts, ['@clock-1 修复一下报时'],
+          reason: "'@' 不是命令前缀,commandNameOf 放行走 prompt");
+      expect(h.store.executed, isEmpty);
+
+      cordis.dispose();
+    });
+
+    testWidgets('无 cordis 域(老主机/测试注入缺席)→ 菜单无插件组,行为不变',
+        (tester) async {
+      final h = _Harness();
+      await tester.pumpWidget(MaterialApp(
+        home: ChatSenderBinding(
+          sender: (sessionId, text) async => h.prompts.add(text),
+          child: ChatScreen(vm: h.vm, commands: h.store),
+        ),
+      ));
+      await tester.pump();
+
+      await _openMenu(tester);
+      expect(find.text('插件'), findsNothing);
+      expect(find.text('命令与技能'), findsOneWidget);
+    });
   });
 }

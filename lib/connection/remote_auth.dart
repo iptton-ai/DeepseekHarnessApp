@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/credentials.dart';
 import 'package:singleman/connection/pairing.dart';
+import 'package:singleman/l10n/tr.dart';
 
 /// 令牌供给:ApiClient/Downlink 每次请求时读取,登录成功后原地刷新,
 /// 无需重建任何 store。
@@ -80,9 +81,10 @@ class RemoteAuthClient with PairingClientMixin implements RemoteAuthenticator {
     try {
       req = await _httpClient.postUrl(uri);
     } on SocketException catch (e) {
-      throw RemoteLoginFailure('无法连接 ${baseUri.authority}: ${e.message}');
+      throw RemoteLoginFailure(
+          tr.connection.unreachable(baseUri.authority, e.message));
     } on HandshakeException catch (e) {
-      throw RemoteLoginFailure('TLS 握手失败: ${e.message}');
+      throw RemoteLoginFailure(tr.connection.tlsHandshakeFailed(e.message));
     }
     req.headers.contentType = ContentType.json;
     req.write(jsonEncode(<String, dynamic>{
@@ -93,26 +95,30 @@ class RemoteAuthClient with PairingClientMixin implements RemoteAuthenticator {
     try {
       res = await req.close().timeout(const Duration(seconds: 15));
     } on SocketException catch (e) {
-      throw RemoteLoginFailure('连接中断: ${e.message}');
+      throw RemoteLoginFailure(tr.connection.connectionInterrupted(e.message));
     }
     final body = await res.transform(utf8.decoder).join();
     if (res.statusCode == 401) {
-      throw const RemoteLoginFailure('密码不正确');
+      throw RemoteLoginFailure(tr.connection.wrongPassword);
+    }
+    if (res.statusCode == 403) {
+      // 网关未开启密码登录(默认仅配对;CF Worker 形态恒 403)。
+      throw RemoteLoginFailure(tr.connection.passwordLoginDisabled);
     }
     if (res.statusCode == 409) {
-      throw const RemoteLoginFailure('尝试过于频繁,请稍后再试');
+      throw RemoteLoginFailure(tr.connection.tooManyAttempts);
     }
     if (res.statusCode != 200) {
-      throw RemoteLoginFailure('网关错误 (HTTP ${res.statusCode})');
+      throw RemoteLoginFailure(tr.connection.gatewayHttpError(res.statusCode));
     }
     final dynamic decoded;
     try {
       decoded = jsonDecode(body);
     } on FormatException {
-      throw const RemoteLoginFailure('网关响应不是 JSON');
+      throw RemoteLoginFailure(tr.connection.gatewayResponseNotJson);
     }
     if (decoded is! Map<String, dynamic> || decoded['token'] is! String) {
-      throw const RemoteLoginFailure('网关响应缺少令牌');
+      throw RemoteLoginFailure(tr.connection.gatewayMissingToken);
     }
     return RemoteLoginSuccess(baseUri: baseUri, token: decoded['token'] as String);
   }

@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
@@ -100,7 +101,7 @@ class _SingleImage extends StatelessWidget {
     final size = messageImageSize(ref);
     return Semantics(
       button: true,
-      label: '查看大图',
+      label: tr.chat.viewFullImageSemantics,
       child: GestureDetector(
         onTap: () => showAttachmentLightbox(context,
             sessionId: sessionId, refs: <ImageAttachmentRef>[ref], fetcher: fetcher),
@@ -171,7 +172,7 @@ class _ImageTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: '查看图片 ${index + 1}',
+      label: tr.chat.viewImageSemantics(index + 1),
       child: GestureDetector(
         onTap: onTap,
         child: ClipRRect(
@@ -284,7 +285,7 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
                 children: <Widget>[
                   IconButton(
                     key: const ValueKey<String>('lightbox-close'),
-                    tooltip: '关闭',
+                    tooltip: tr.chat.closePreviewSemantics,
                     onPressed: _close,
                     icon: const Icon(Icons.close),
                     color: Colors.white,
@@ -501,9 +502,9 @@ class _RetryButton extends StatelessWidget {
     if (compact) {
       return Semantics(
         button: true,
-        label: '图片加载失败,重试',
+        label: tr.chat.imageRetryTapSemantics,
         child: Tooltip(
-          message: '重试加载',
+          message: tr.chat.retryLoadTooltip,
           child: InkWell(
             onTap: onRetry,
             child: Center(
@@ -520,7 +521,7 @@ class _RetryButton extends StatelessWidget {
     return Center(
       child: Semantics(
         button: true,
-        label: '图片加载失败,重试',
+        label: tr.chat.imageRetryTapSemantics,
         child: ConstrainedBox(
           key: const ValueKey<String>('attachment-retry'),
           constraints: const BoxConstraints(
@@ -530,7 +531,7 @@ class _RetryButton extends StatelessWidget {
           child: FilledButton.tonalIcon(
             onPressed: onRetry,
             icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('重试'),
+            label: Text(tr.chat.retryAction),
           ),
         ),
       ),

@@ -29,6 +29,7 @@ import 'dart:async';
 
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// 单个子会话的只读事件日志(seq 去重追加,与 SessionLog 同语义)。
@@ -99,25 +100,33 @@ bool subagentEntryUsable(SubagentListEntry entry) => entry is SubagentListEntryC
 /// 目录行标题:child 用 label(无则回退 id);diagnostic 行显示诊断原因。
 String subagentEntryTitle(SubagentListEntry entry) => switch (entry) {
       SubagentListEntryChild c => c.label ?? c.id,
-      SubagentListEntryDiagnostic d => '诊断(${d.reason})',
+      SubagentListEntryDiagnostic d =>
+        tr.connection.subagentDiagnosticTitle(d.reason.toString()),
     };
 
 /// subagent 业务错误 → 用户可读文案(UI 直接呈现,不许静默吞)。
 String subagentErrorMessage(Object error) {
   if (error is RpcBusinessError) {
     return switch (error.error) {
-      RpcErrorSubagentNotFound() => '子代理不存在或已失效',
-      RpcErrorSubagentParentUnavailable() => '父会话不可用,无法操作该子代理',
-      RpcErrorSubagentNotResumable() => '该子代理不可续聊(一次性执行或已结束)',
-      RpcErrorSubagentUnauthorized() => '无权访问该子代理',
-      RpcErrorSubagentDeliveryUnavailable() => '子代理消息投递暂不可用,请稍后重试',
-      RpcErrorSubagentCatalogDiagnostic() => '子代理目录存在诊断异常,部分行不可用',
-      _ => '操作失败(${error.error.runtimeType})',
+      RpcErrorSubagentNotFound() => tr.connection.subagentNotFound,
+      RpcErrorSubagentParentUnavailable() =>
+        tr.connection.subagentParentUnavailable,
+      RpcErrorSubagentNotResumable() => tr.connection.subagentNotResumable,
+      RpcErrorSubagentUnauthorized() => tr.connection.subagentUnauthorized,
+      RpcErrorSubagentDeliveryUnavailable() =>
+        tr.connection.subagentDeliveryUnavailable,
+      RpcErrorSubagentCatalogDiagnostic() =>
+        tr.connection.subagentCatalogDiagnostic,
+      _ => tr.connection.opFailedTyped(error.error.runtimeType.toString()),
     };
   }
-  if (error is CarrierError) return '传输失败: $error';
-  if (error is ApiTimeout) return '请求超时: $error';
-  return '操作失败: $error';
+  if (error is CarrierError) {
+    return tr.connection.transportFailed(error.toString());
+  }
+  if (error is ApiTimeout) {
+    return tr.connection.requestTimeoutDetail(error.toString());
+  }
+  return tr.connection.opFailedDetail(error.toString());
 }
 
 /// 目录装载状态(对齐 web runtime refreshSubagents 三态)。

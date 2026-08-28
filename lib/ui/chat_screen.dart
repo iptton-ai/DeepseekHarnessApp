@@ -10,29 +10,37 @@ import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/connection/credentials.dart';
 import 'package:singleman/connection/host_info.dart';
+import 'package:singleman/l10n/tr.dart';
+import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/sessions/interactor_store.dart';
 import 'package:singleman/sessions/job_store.dart';
 import 'package:singleman/sessions/session_attention_store.dart';
+import 'package:singleman/sessions/session_search_store.dart';
 import 'package:singleman/sessions/settings_store.dart';
 import 'package:singleman/sessions/subagent_store.dart';
 import 'package:singleman/sessions/workspace_store.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
 import 'package:singleman/sessions/agent_preset_store.dart';
 import 'package:singleman/sessions/command_store.dart';
+import 'package:singleman/sessions/cordis_store.dart';
 import 'package:singleman/sessions/directory_store.dart';
+import 'package:singleman/sessions/draft_store.dart';
 import 'package:singleman/sessions/goal_store.dart';
 import 'package:singleman/ui/chat_view_model.dart';
 import 'package:singleman/ui/goal_skill_widgets.dart';
+import 'package:singleman/ui/image_intake.dart';
 import 'package:singleman/ui/stats_bar.dart';
 import 'package:singleman/ui/command_menu_sheet.dart';
 import 'package:singleman/ui/composer_pro.dart';
 import 'package:singleman/ui/directory_browse_sheet.dart';
+import 'package:singleman/ui/link_launcher.dart';
 import 'package:singleman/ui/node_widgets.dart';
 import 'package:singleman/sessions/theme_store.dart';
 import 'package:singleman/ui/session_attention_dialog.dart';
 import 'package:singleman/ui/session_state_dot.dart';
 import 'package:singleman/ui/trajectory_page.dart';
 import 'package:singleman/ui/connect_config.dart';
+import 'package:singleman/ui/cordis_panel.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 import 'package:singleman/ui/interactor_widgets.dart';
 import 'package:singleman/ui/jobs_sheet.dart';
@@ -88,6 +96,7 @@ class ChatScreen extends StatelessWidget {
     this.agentPresets,
     this.directory,
     this.attachments,
+    this.draftStore,
     this.theme,
     this.onCancelSession,
     this.goals,
@@ -100,8 +109,28 @@ class ChatScreen extends StatelessWidget {
     this.deviceName,
     this.onSetDeviceName,
     this.attentionVibrator,
+    this.cordis,
+    this.onSessionSearch,
+    this.imageIntake,
+    this.imageLimits,
   });
   final ChatViewModel vm;
+
+  /// 会话草稿域(顶层全局单例注入,null = 功能关闭保持旧行为)。
+  final DraftStore? draftStore;
+
+  /// 动态 Cordis 插件域(侧栏底部「插件」入口 + 审批卡;缺省零渲染)。
+  final CordisStoreView? cordis;
+
+  /// 远端会话内容搜索(session.search;侧栏搜索合并远端命中行,
+  /// web 侧栏 SearchResults 同构)。null = 关闭,仅本地标题匹配。
+  final Future<SessionSearchValue> Function(String query)? onSessionSearch;
+
+  /// composer 图片拾取器(M4;null = 「添加图片」按钮不渲染)。
+  final ImageIntakeView? imageIntake;
+
+  /// 宿主图片限额提供者(选中会话;null = 预检退化服务端权威)。
+  final AttachmentLimits? Function(String? sessionId)? imageLimits;
 
   /// 移动端关注提醒振动器注入(测试用;缺省 HapticFeedback 脉冲串)。
   final AttentionVibrator? attentionVibrator;
@@ -147,7 +176,9 @@ class ChatScreen extends StatelessWidget {
   final Future<void> Function(String hostId)? onRemoveHost;
   final VoidCallback? onReconnect;
 
-  static const _kWideBreakpoint = 600.0;
+  // 完整侧栏需要 292dp；在中等宽度强塞双栏会把对话区压到不足
+  // 460dp。760dp 以下沿用抽屉，让分屏、小平板和大字号保持可用。
+  static const _kWideBreakpoint = 760.0;
 
   /// 统一构造侧栏(宽屏注入 onCollapse;窄屏抽屉 closeOnSelect)。
   _Sidebar _sidebar({VoidCallback? onCollapse, bool closeOnSelect = false}) {
@@ -160,6 +191,8 @@ class ChatScreen extends StatelessWidget {
       scope: scope,
       directory: directory,
       theme: theme,
+      cordis: cordis,
+      subagents: subagents,
       onOpenPairing: onOpenPairing,
       hostStatus: hostStatus,
       deviceName: deviceName,
@@ -170,6 +203,7 @@ class ChatScreen extends StatelessWidget {
       onReconnect: onReconnect,
       onCollapse: onCollapse,
       closeOnSelect: closeOnSelect,
+      onSessionSearch: onSessionSearch,
     );
   }
 
@@ -187,15 +221,22 @@ class ChatScreen extends StatelessWidget {
           subagents: subagents,
           commands: commands,
           attachments: attachments,
+          imageIntake: imageIntake,
+          imageLimits: imageLimits,
+          draftStore: draftStore,
           onCancelSession: onCancelSession,
           workspaces: workspaces,
           actions: actions,
           agentPresets: agentPresets,
           goals: goals,
+          cordis: cordis,
           onNewSession: onNewSession,
+          onReconnect: onReconnect,
           onApproval: (a, allow) async {
             final it = vm.interactor;
-            if (it == null) return;
+            if (it == null) {
+              throw StateError(tr.chat.approvalChannelUnavailable);
+            }
             try {
               final receipt = await it.respondApproval(
                 a.rpcId,
@@ -204,20 +245,21 @@ class ChatScreen extends StatelessWidget {
                 allow: allow,
               );
               if (receipt.late) {
-                _toast(context, '该审批已被处理(回复过期)');
+                _toast(context, tr.chat.approvalLateProcessed);
               } else if (receipt.malformed) {
-                _toast(context, '审批应答被拒绝: 响应格式问题');
+                _toast(context, tr.chat.approvalRejectedFormat);
               }
             } on Object catch (e) {
-              _toast(context, '审批应答发送失败: ' + e.toString());
+              _toast(context, tr.chat.approvalSendFailed(e));
+              rethrow; // 让卡片恢复按钮并显示行内重试提示。
             }
           },
           onQuestion: (q, drafts) async {
             final it = vm.interactor;
-            if (it == null) return '交互通道不可用';
+            if (it == null) return tr.chat.questionChannelUnavailable;
             final err = it.validateQuestionAnswers(q, drafts);
             if (err != null) {
-              return '应答不完整: ' + err;
+              return tr.chat.answerIncomplete(err);
             }
             final payload = drafts
                 .map(
@@ -235,11 +277,11 @@ class ChatScreen extends StatelessWidget {
                 q.sessionId,
                 payload,
               );
-              if (receipt.late) return '该问题已被处理(回复过期)';
-              if (receipt.malformed) return '应答被拒绝: 响应格式问题';
+              if (receipt.late) return tr.chat.questionLateProcessed;
+              if (receipt.malformed) return tr.chat.answerRejectedFormat;
               return null;
             } on Object catch (e) {
-              return '应答发送失败: ' + e.toString();
+              return tr.chat.answerSendFailed(e);
             }
           },
           // 队列动作(session.updateQueue):移除/插话。插话的
@@ -255,7 +297,7 @@ class ChatScreen extends StatelessWidget {
                   .removeQueueItem(sid, id)
                   .then(
                     (_) {},
-                    onError: (Object e) => _toast(context, '移除失败: 这条消息可能已开始发送'),
+                    onError: (Object e) => _toast(context, tr.chat.queueRemoveFailed),
                   ),
             );
           },
@@ -277,7 +319,7 @@ class ChatScreen extends StatelessWidget {
                           code == 'queue-item-not-found') {
                         return; // 竞态:轮次已结束或消息已开始发送,静默。
                       }
-                      _toast(context, '插话失败: 这条消息可能已开始发送');
+                      _toast(context, tr.chat.steerApplyFailed);
                     },
                   ),
             );
@@ -296,86 +338,86 @@ class ChatScreen extends StatelessWidget {
                 enabled: false,
                 vibrator: attentionVibrator,
                 child: Scaffold(
-                body: Row(
-                  children: [
-                    Builder(
-                      builder: (railContext) => _SidebarHost(
-                        sidebarBuilder: (onCollapse) =>
-                            _sidebar(onCollapse: onCollapse),
-                        railBuilder: (onExpand) => _SidebarRail(
-                          onExpand: onExpand,
-                          // 轨道「+」:在当前选中会话的工作区新建
-                          // (web rail New Session 继承语义)。
-                          onNewSession: onNewSession == null
-                              ? null
-                              : () => onNewSession!(
-                                  _currentWorkspaceIdOf(vm, workspaces),
-                                ),
-                          onNewWorkspace:
-                              workspaces != null && directory != null
-                              ? () => showDirectoryBrowseSheet(
-                                  railContext,
-                                  store: directory!,
-                                  onConfirm: (path) async {
-                                    try {
-                                      await workspaces!.create(path);
-                                    } on Object catch (e) {
-                                      debugPrint(
-                                        'workspace create failed: ' +
-                                            e.toString(),
-                                      );
-                                    }
-                                  },
-                                )
-                              : null,
-                          settingsEntry: settings != null && scope != null
-                              ? IconButton(
-                                  tooltip: '设置',
-                                  icon: const Icon(
-                                    Icons.settings_outlined,
-                                    size: 20,
+                  body: Row(
+                    children: [
+                      Builder(
+                        builder: (railContext) => _SidebarHost(
+                          sidebarBuilder: (onCollapse) =>
+                              _sidebar(onCollapse: onCollapse),
+                          railBuilder: (onExpand) => _SidebarRail(
+                            onExpand: onExpand,
+                            // 轨道「+」:在当前选中会话的工作区新建
+                            // (web rail New Session 继承语义)。
+                            onNewSession: onNewSession == null
+                                ? null
+                                : () => onNewSession!(
+                                    _currentWorkspaceIdOf(vm, workspaces),
                                   ),
-                                  onPressed: () => showSettingsHub(
-                                    context,
-                                    store: settings!,
-                                    scope: scope!,
-                                    onPickModel: actions?.onPickModel == null
-                                        ? null
-                                        : () {
-                                            // 与侧栏设置行一致:未选会话可感知提示。
-                                            if (vm.selectedId == null) {
-                                              _toast(context, '请先选择一个会话');
-                                              return;
-                                            }
-                                            actions!.onPickModel!();
-                                          },
-                                    onOpenPairing: onOpenPairing,
-                                    hostStatus: hostStatus,
-                                    deviceName: deviceName,
-                                    onSetDeviceName: onSetDeviceName,
-                                    theme: theme,
-                                  ),
-                                )
-                              : null,
+                            onNewWorkspace:
+                                workspaces != null && directory != null
+                                ? () => showDirectoryBrowseSheet(
+                                    railContext,
+                                    store: directory!,
+                                    onConfirm: (path) async {
+                                      try {
+                                        await workspaces!.create(path);
+                                      } on Object catch (e) {
+                                        debugPrint(
+                                          'workspace create failed: ' +
+                                              e.toString(),
+                                        );
+                                      }
+                                    },
+                                  )
+                                : null,
+                            cordisEntry: cordis == null
+                                ? null
+                                : CordisRailButton(store: cordis!),
+                            settingsEntry: settings != null && scope != null
+                                ? IconButton(
+                                    tooltip: tr.chat.settingsTooltip,
+                                    icon: const Icon(
+                                      Icons.settings_outlined,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => showSettingsHub(
+                                      context,
+                                      store: settings!,
+                                      scope: scope!,
+                                      onPickModel: actions?.onPickModel == null
+                                          ? null
+                                          : () {
+                                              // 与侧栏设置行一致:未选会话可感知提示。
+                                              if (vm.selectedId == null) {
+                                                _toast(context, tr.chat.selectSessionFirst);
+                                                return;
+                                              }
+                                              actions!.onPickModel!();
+                                            },
+                                      onOpenPairing: onOpenPairing,
+                                      hostStatus: hostStatus,
+                                      deviceName: deviceName,
+                                      onSetDeviceName: onSetDeviceName,
+                                      theme: theme,
+                                    ),
+                                  )
+                                : null,
+                          ),
                         ),
                       ),
-                    ),
-                    const VerticalDivider(width: 1),
-                    // 宽屏形态无 AppBar:Scaffold 不消费顶部安全区,内容
-                    // pane 必须显式避让状态栏/刘海(侧栏各形态自带 SafeArea;
-                    // 背景装饰仍全幅绘制,仅内容下移)。
-                    Expanded(
-                      child: _ConversationBackdrop(
-                        child: SafeArea(
-                          bottom: false,
-                          child: paneFor(true),
+                      const VerticalDivider(width: 1),
+                      // 宽屏形态无 AppBar:Scaffold 不消费顶部安全区,内容
+                      // pane 必须显式避让状态栏/刘海(侧栏各形态自带 SafeArea;
+                      // 背景装饰仍全幅绘制,仅内容下移)。
+                      Expanded(
+                        child: _ConversationBackdrop(
+                          child: SafeArea(bottom: false, child: paneFor(true)),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
+              );
             }
             // 移动形态(<600dp):侧栏进抽屉,消息 pane 全屏。非当前会话的
             // 审批/问答到达 → 振动 3 秒 + 唯一聚合弹窗(watcher)。
@@ -384,44 +426,45 @@ class ChatScreen extends StatelessWidget {
               enabled: true,
               vibrator: attentionVibrator,
               child: Scaffold(
-              appBar: AppBar(
-                // 标题栏显示当前会话标题(用户诉求:替代品牌名 + 连接徽标;
-                // 连接状态仍在抽屉侧栏头部可察)。
-                title: Text(
-                  _selectedSessionTitle(vm),
-                  key: const ValueKey('pane-title'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                actions: [
-                  // 标题栏动作簇与宽屏标题行同源(轨迹等;命令入口在
-                  // composer 工具行 terminal 按钮)。
-                  ..._sessionTitleActions(
-                    context,
-                    vm: vm,
-                    sid: vm.selectedId,
-                    jobs: jobs,
-                    subagents: subagents,
+                appBar: AppBar(
+                  // 标题栏显示当前会话标题(用户诉求:替代品牌名 + 连接徽标;
+                  // 连接状态仍在抽屉侧栏头部可察)。
+                  title: Text(
+                    _selectedSessionTitle(vm),
+                    key: const ValueKey('pane-title'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  if (onNewSession != null)
-                    IconButton(
-                      tooltip: '新建会话',
-                      // AppBar「+」同样继承当前选中会话的工作区(web 语义)。
-                      onPressed: () =>
-                          onNewSession!(_currentWorkspaceIdOf(vm, workspaces)),
-                      icon: const Icon(Icons.add),
+                  actions: [
+                    // 标题栏动作簇与宽屏标题行同源(轨迹等;命令入口在
+                    // composer 工具行 terminal 按钮)。
+                    ..._sessionTitleActions(
+                      context,
+                      vm: vm,
+                      sid: vm.selectedId,
+                      jobs: jobs,
+                      subagents: subagents,
                     ),
-                ],
-                leading: Builder(
-                  builder: (context) {
-                    return IconButton(
-                      tooltip: '会话列表',
-                      onPressed: () => Scaffold.of(context).openDrawer(),
-                      icon: const Icon(Icons.menu),
-                    );
-                  },
+                    if (onNewSession != null)
+                      IconButton(
+                        tooltip: tr.chat.newSessionTooltip,
+                        // AppBar「+」同样继承当前选中会话的工作区(web 语义)。
+                        onPressed: () => onNewSession!(
+                          _currentWorkspaceIdOf(vm, workspaces),
+                        ),
+                        icon: const Icon(Icons.add),
+                      ),
+                  ],
+                  leading: Builder(
+                    builder: (context) {
+                      return IconButton(
+                        tooltip: tr.chat.sessionListTooltip,
+                        onPressed: () => Scaffold.of(context).openDrawer(),
+                        icon: const Icon(Icons.menu),
+                      );
+                    },
+                  ),
                 ),
-              ),
                 // 窄屏抽屉:closeOnSelect = 选中/新建会话后自动收起抽屉。
                 drawer: Drawer(
                   width: 320,
@@ -514,6 +557,7 @@ class _SidebarRail extends StatelessWidget {
     this.onNewSession,
     this.onNewWorkspace,
     this.settingsEntry,
+    this.cordisEntry,
   });
 
   final VoidCallback? onExpand;
@@ -524,6 +568,9 @@ class _SidebarRail extends StatelessWidget {
   /// 新建工作区(应用内目录浏览 → workspaces.create)。
   final VoidCallback? onNewWorkspace;
   final Widget? settingsEntry;
+
+  /// 插件入口(可见性由 CordisRailButton 自理:清单空零渲染)。
+  final Widget? cordisEntry;
 
   @override
   Widget build(BuildContext context) {
@@ -550,18 +597,18 @@ class _SidebarRail extends StatelessWidget {
                   children: [
                     const Center(child: _BrandMark(size: 30)),
                     IconButton(
-                      tooltip: '展开侧栏',
+                      tooltip: tr.chat.expandSidebarTooltip,
                       onPressed: onExpand,
                       icon: const _PanelExpandIcon(),
                     ),
                     IconButton(
-                      tooltip: '新建会话(当前工作区)',
+                      tooltip: tr.chat.newSessionHereTooltip,
                       onPressed: onNewSession,
                       icon: const Icon(Icons.add, size: 20),
                     ),
                     if (onNewWorkspace != null)
                       IconButton(
-                        tooltip: '新建工作区',
+                        tooltip: tr.chat.newWorkspaceTooltip,
                         onPressed: onNewWorkspace,
                         icon: const Icon(
                           Icons.create_new_folder_outlined,
@@ -573,6 +620,11 @@ class _SidebarRail extends StatelessWidget {
               ),
             ),
             const Spacer(),
+            if (cordisEntry != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: cordisEntry,
+              ),
             if (settingsEntry != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -596,6 +648,7 @@ class _Sidebar extends StatefulWidget {
     this.scope,
     this.directory,
     this.theme,
+    this.subagents,
     this.onOpenPairing,
     this.hostStatus,
     this.hosts,
@@ -605,9 +658,17 @@ class _Sidebar extends StatefulWidget {
     this.onCollapse,
     this.deviceName,
     this.onSetDeviceName,
+    this.cordis,
     this.closeOnSelect = false,
+    this.onSessionSearch,
   });
   final ChatViewModel vm;
+
+  /// 子代理域(会话行「N 个子代理运行中」徽标;null = 徽标不渲染)。
+  final SubagentStoreView? subagents;
+
+  /// 动态 Cordis 插件域(底部「插件」入口行;清单空零渲染)。
+  final CordisStoreView? cordis;
 
   /// 新建会话;workspaceId 非空 = 归入该工作区,null = 未分组
   /// (web workspaces.startSession(workspaceId?) 语义)。
@@ -636,6 +697,9 @@ class _Sidebar extends StatefulWidget {
   /// 回主界面;宽屏常驻形态恒为 false)。
   final bool closeOnSelect;
 
+  /// 远端会话内容搜索(session.search);null = 仅本地匹配。
+  final Future<SessionSearchValue> Function(String query)? onSessionSearch;
+
   @override
   State<_Sidebar> createState() => _SidebarState();
 }
@@ -643,6 +707,9 @@ class _Sidebar extends StatefulWidget {
 class _SidebarState extends State<_Sidebar> {
   final _searchController = TextEditingController();
   String _query = '';
+
+  /// 远端内容搜索域(onSessionSearch 注入时创建;_query 变化驱动)。
+  SessionSearchStore? _remoteSearch;
 
   /// 搜索框展开态:展开时输入框占工具区全行,其余工具按钮让位
   /// (web 区头 searchExpanded 同款语义)。
@@ -654,7 +721,20 @@ class _SidebarState extends State<_Sidebar> {
   WorkspaceOrderMode _orderMode = WorkspaceOrderMode.updated;
 
   @override
+  void initState() {
+    super.initState();
+    final fn = widget.onSessionSearch;
+    if (fn != null) {
+      _remoteSearch = SessionSearchStore(search: fn)
+        ..state.addListener(() {
+          if (mounted) setState(() {});
+        });
+    }
+  }
+
+  @override
   void dispose() {
+    _remoteSearch?.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -700,9 +780,112 @@ class _SidebarState extends State<_Sidebar> {
         .toList();
   }
 
+  void _onQueryChanged(String v) {
+    setState(() => _query = v);
+    // 远端内容搜索(web 250ms 防抖 + 代际守卫在 store 内)。
+    _remoteSearch?.search(v);
+  }
+
+  /// 当前生效的远端搜索态(仅 query 非空时消费;回包 query 与当前
+  /// 不一致时不消费 items,防御陈旧回包)。
+  SessionSearchState? get _remoteState {
+    final store = _remoteSearch;
+    if (store == null) return null;
+    final s = store.state.value;
+    if (_query.trim().isEmpty) return null;
+    if (s.status == SessionSearchStatus.ready && s.query != _query.trim()) {
+      return null;
+    }
+    return s;
+  }
+
+  /// 搜索态合并产物:snippet 表 + 远端补充行(本地匹配之外、摘要可解析
+  /// 的远端命中;孤儿 sessionId 跳过 —— web 同款保守行为)。
+  (Map<String, String>, List<SessionSummary>) _remoteMerges(
+    Set<String> localIds,
+  ) {
+    final s = _remoteState;
+    if (s == null || s.status != SessionSearchStatus.ready) {
+      return (const <String, String>{}, const <SessionSummary>[]);
+    }
+    final snippets = <String, String>{};
+    final extras = <SessionSummary>[];
+    final byId = <String, SessionSummary>{
+      for (final sum in widget.vm.sessions) sum.sessionId: sum,
+    };
+    for (final item in s.items) {
+      snippets[item.sessionId] = item.snippet;
+      if (localIds.contains(item.sessionId)) continue;
+      final sum = byId[item.sessionId];
+      if (sum == null || sum.blank || sum.origin == 'subagent') continue;
+      localIds.add(item.sessionId);
+      extras.add(sum);
+    }
+    return (snippets, extras);
+  }
+
+  /// 搜索状态行(loading/error/hasMore;小字 onSurfaceVariant)。
+  Widget? _searchStatusLine() {
+    final s = _remoteState;
+    if (s == null) return null;
+    final colors = Theme.of(context).colorScheme;
+    String? text;
+    if (s.status == SessionSearchStatus.loading) {
+      text = tr.chat.searchingStatus;
+    } else if (s.status == SessionSearchStatus.error) {
+      text = tr.chat.remoteSearchUnavailable;
+    } else if (s.status == SessionSearchStatus.ready && s.hasMore) {
+      text = tr.chat.searchResultLimit(s.items.length);
+    }
+    if (text == null) return null;
+    final key = switch (s.status) {
+      SessionSearchStatus.loading => ValueKey('search-status'),
+      SessionSearchStatus.error => ValueKey('search-error'),
+      _ => ValueKey('search-more'),
+    };
+    return Padding(
+      key: key,
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+      ),
+    );
+  }
+
+  /// 扁平回退路径 subtitle:远端 snippet 优先,否则相对时间。
+  Widget _legacySubtitle(SessionSummary s, Map<String, String> snippets) {
+    final snippet = snippets[s.sessionId];
+    if (snippet != null && snippet.isNotEmpty) {
+      return Text(
+        snippet,
+        key: ValueKey('search-snippet-' + s.sessionId),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 11,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+    return Text(
+      sessionRelativeTime(s.updatedAt),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
+    // 远端内容搜索合并(搜索态):本地匹配在前,远端命中补充在后
+    // (web deriveSearchResults 同构;去重靠 sessionId 集合)。
+    final localIds = <String>{for (final s in visible) s.sessionId};
+    final (snippets, extras) = _remoteMerges(localIds);
+    final legacyRows = <SessionSummary>[...visible, ...extras];
+    final statusLine = _searchStatusLine();
     final colors = Theme.of(context).colorScheme;
     return SizedBox(
       width: 292,
@@ -738,7 +921,7 @@ class _SidebarState extends State<_Sidebar> {
                         _PhaseBadge(vm: widget.vm),
                         if (widget.onCollapse != null)
                           IconButton(
-                            tooltip: '收起侧栏',
+                            tooltip: tr.chat.collapseSidebarTooltip,
                             onPressed: widget.onCollapse,
                             icon: const _PanelCollapseIcon(),
                           )
@@ -746,7 +929,7 @@ class _SidebarState extends State<_Sidebar> {
                           // 窄屏抽屉形态:顶部右上角同样给「收起」
                           // (用户诉求;收起 = 关抽屉,与宽屏控件同图标)。
                           IconButton(
-                            tooltip: '收起侧栏',
+                            tooltip: tr.chat.collapseSidebarTooltip,
                             onPressed: _closeIfDrawer,
                             icon: const _PanelCollapseIcon(),
                           ),
@@ -765,10 +948,11 @@ class _SidebarState extends State<_Sidebar> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                 child: Text(
-                  '断线原因: ' +
-                      (widget.vm.failureReason!.length > 120
-                          ? widget.vm.failureReason!.substring(0, 120) + '…'
-                          : widget.vm.failureReason!),
+                  tr.chat.disconnectReason(
+                    widget.vm.failureReason!.length > 120
+                        ? widget.vm.failureReason!.substring(0, 120) + '…'
+                        : widget.vm.failureReason!,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -784,147 +968,236 @@ class _SidebarState extends State<_Sidebar> {
             // 显示旧列表,不闪空。
             if (widget.workspaces != null)
               Expanded(
-                child: WorkspaceBrowser(
-                  store: widget.workspaces!,
-                  sessionStream: widget.vm.summaries,
-                  initialSessions: widget.vm.sessions,
-                  selectedSessionId: widget.vm.selectedId,
-                  attention: widget.vm.attention,
-                  query: _query,
-                  groupMode: _groupMode,
-                  orderMode: _orderMode,
-                  loading: widget.vm.phase != ConnectionPhase.ready,
-                  callbacks: WorkspaceBrowserCallbacks(
-                    onSelectSession: _selectSession,
-                    // 组头「+」显式带组 id;未分组桶为 null(继承当前工作区)。
-                    onNewSession: (wsId) => _startNewSession(wsId),
-                    onRenameSession: (id, title) =>
-                        widget.actions?.onRename?.call(id, title),
-                    onFork: (id) => widget.actions?.onFork?.call(id),
-                    onArchive: (_) {},
-                    // 手动排序落盘:真实工作区账号才到这里(未分组/单列表
-                    // 在浏览器内本地生效);失败仅告警,store 广播收敛。
-                    onReorderSession: widget.workspaces == null
-                        ? null
-                        : (wsId, sessionId, beforeSessionId) => widget
-                              .workspaces!
-                              .insertSessionBefore(
-                                wsId,
-                                sessionId,
-                                beforeSessionId: beforeSessionId,
-                              )
-                              .then((_) {}),
-                  ),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: WorkspaceBrowser(
+                        store: widget.workspaces!,
+                        sessionStream: widget.vm.summaries,
+                        initialSessions: widget.vm.sessions,
+                        selectedSessionId: widget.vm.selectedId,
+                        attention: widget.vm.attention,
+                        query: _query,
+                        groupMode: _groupMode,
+                        orderMode: _orderMode,
+                        loading: widget.vm.phase != ConnectionPhase.ready,
+                        // 远端内容搜索合并(web SearchResults 本地匹配 +
+                        // 远端补充):snippet 命中行 subtitle 优先,补充行
+                        // 追加在本地匹配之后(去重/归档/blank 过滤在浏览器)。
+                        searchSnippets: snippets,
+                        extraSessions: extras,
+                        // 运行中子代理徽标(web 状态 chip 等价物):descendants
+                        // 血统聚合计数映射为 sessionId→runningCount。
+                        subagentRunningCounts: widget.subagents?.descendants
+                            .map(
+                              (m) => <String, int>{
+                                for (final e in m.entries)
+                                  e.key: e.value.runningCount,
+                              },
+                            ),
+                        initialSubagentRunningCounts: <String, int>{
+                          for (final e
+                              in (widget.subagents?.currentDescendants ??
+                                      const <String, SubagentDescendants>{})
+                                  .entries)
+                            e.key: e.value.runningCount,
+                        },
+                        callbacks: WorkspaceBrowserCallbacks(
+                          onSelectSession: _selectSession,
+                          // 组头「+」显式带组 id;未分组桶为 null(继承当前工作区)。
+                          onNewSession: (wsId) => _startNewSession(wsId),
+                          onRenameSession: (id, title) =>
+                              widget.actions?.onRename?.call(id, title),
+                          onFork: (id) => widget.actions?.onFork?.call(id),
+                          // 归档(web onSessionArchive 同款):非破坏性、
+                          // 免确认直接提交;行在 archived 集回带(响应/
+                          // changed 帧)后消失,失败非致命仅告警。
+                          onArchive: widget.workspaces == null
+                              ? null
+                              : (id) {
+                                  unawaited(
+                                    widget.workspaces!
+                                        .archiveSession(id)
+                                        .then(
+                                          (_) {},
+                                          onError: (Object e) => debugPrint(
+                                            'session archive rejected: ' +
+                                                e.toString(),
+                                          ),
+                                        ),
+                                  );
+                                },
+                          // 手动排序落盘:真实工作区账号才到这里(未分组/单列表
+                          // 在浏览器内本地生效);失败仅告警,store 广播收敛。
+                          onReorderSession: widget.workspaces == null
+                              ? null
+                              : (wsId, sessionId, beforeSessionId) => widget
+                                    .workspaces!
+                                    .insertSessionBefore(
+                                      wsId,
+                                      sessionId,
+                                      beforeSessionId: beforeSessionId,
+                                    )
+                                    .then((_) {}),
+                          // 工作区分组排序落盘(web 组头拖拽 insertWorkspaceBefore
+                          // 对应物);失败仅告警,store 广播收敛回真实顺序。
+                          onReorderWorkspace: widget.workspaces == null
+                              ? null
+                              : (wsId, beforeWsId) => widget.workspaces!
+                                    .insertBefore(
+                                      wsId,
+                                      beforeWorkspaceId: beforeWsId,
+                                    )
+                                    .then((_) {}),
+                        ),
+                      ),
+                    ),
+                    if (statusLine != null) statusLine,
+                  ],
                 ),
               ),
             if (widget.workspaces == null)
               Expanded(
-                child: visible.isEmpty
-                    ? (widget.vm.phase != ConnectionPhase.ready
-                        ? const SessionListLoading()
-                        : _SidebarEmptyState(hasQuery: _query.isNotEmpty))
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                        itemCount: visible.length,
-                        itemBuilder: (context, i) {
-                          final s = visible[i];
-                          final selected = s.sessionId == widget.vm.selectedId;
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                            ),
-                            minVerticalPadding: 7,
-                            selected: selected,
-                            // 与 WorkspaceBrowser 会话行一致:无专门图标,
-                            // 18dp 槽内状态点(running 像素追逐/待输入/
-                            // 错误/未读)。
-                            leading: SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: Center(
-                                child: SessionStateDot(
-                                  status: widget.vm.attention?.statusOf(
-                                        s.sessionId,
-                                      ) ??
-                                      (s.running
-                                          ? SessionRowStatus.running
-                                          : SessionRowStatus.idle),
-                                ),
-                              ),
-                            ),
-                            // 标题 = web displayTitle 链:projections title
-                            // → 工作区目录名 → 原始 id;blank 显示「新会话」。
-                            title: Text(
-                              sessionDisplayTitle(s),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            // 相对时间槽仅非 blank(web !row.blank && timeLabel)。
-                            subtitle: s.blank
-                                ? null
-                                : Text(
-                                    sessionRelativeTime(s.updatedAt),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: legacyRows.isEmpty
+                          ? (widget.vm.phase != ConnectionPhase.ready
+                                ? const SessionListLoading()
+                                : _SidebarEmptyState(
+                                    hasQuery: _query.isNotEmpty,
+                                  ))
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                              itemCount: legacyRows.length,
+                              itemBuilder: (context, i) {
+                                final s = legacyRows[i];
+                                final selected =
+                                    s.sessionId == widget.vm.selectedId;
+                                return ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  minVerticalPadding: 7,
+                                  selected: selected,
+                                  // 与 WorkspaceBrowser 会话行一致:无专门图标,
+                                  // 18dp 槽内状态点(running 像素追逐/待输入/
+                                  // 错误/未读)。
+                                  leading: SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: Center(
+                                      child: SessionStateDot(
+                                        status:
+                                            widget.vm.attention?.statusOf(
+                                              s.sessionId,
+                                            ) ??
+                                            (s.running
+                                                ? SessionRowStatus.running
+                                                : SessionRowStatus.idle),
+                                      ),
+                                    ),
+                                  ),
+                                  // 标题 = web displayTitle 链:projections title
+                                  // → 工作区目录名 → 原始 id;blank 显示「新会话」。
+                                  title: Text(
+                                    sessionDisplayTitle(s),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
-                            onTap: () => _selectSession(s.sessionId),
-                            // 操作菜单仅非 blank(web !row.blank && rowActions)。
-                            trailing: !s.blank && _hasActions()
-                                ? PopupMenuButton<String>(
-                                    icon: const Icon(Icons.more_vert, size: 16),
-                                    itemBuilder: (context) => [
-                                      if (widget.actions?.onRename != null)
-                                        const PopupMenuItem(
-                                          value: 'rename',
-                                          child: Text('重命名'),
-                                        ),
-                                      if (widget.actions?.onFork != null)
-                                        const PopupMenuItem(
-                                          value: 'fork',
-                                          child: Text('在此分叉'),
-                                        ),
-                                      if (widget.actions?.onExport != null)
-                                        const PopupMenuItem(
-                                          value: 'export',
-                                          child: Text('导出 ZIP'),
-                                        ),
-                                    ],
-                                    onSelected: (v) => _onMenu(v, s.sessionId),
-                                  )
-                                : null,
-                          );
-                        },
-                      ),
+                                  // 相对时间槽仅非 blank(web !row.blank &&
+                                  // timeLabel);远端搜索命中 snippet 优先
+                                  // (maxLines 2 小字,web SearchResults 同款)。
+                                  subtitle: s.blank
+                                      ? null
+                                      : _legacySubtitle(s, snippets),
+                                  onTap: () => _selectSession(s.sessionId),
+                                  // 操作菜单仅非 blank(web !row.blank && rowActions)。
+                                  trailing: !s.blank && _hasActions()
+                                      ? PopupMenuButton<String>(
+                                          icon: const Icon(
+                                            Icons.more_vert,
+                                            size: 16,
+                                          ),
+                                          itemBuilder: (context) => [
+                                            if (widget.actions?.onRename !=
+                                                null)
+                                              PopupMenuItem(
+                                                value: 'rename',
+                                                child: Text(tr.chat.renameAction),
+                                              ),
+                                            if (widget.actions?.onFork != null)
+                                              PopupMenuItem(
+                                                value: 'fork',
+                                                child: Text(tr.chat.forkHereAction),
+                                              ),
+                                            if (widget.actions?.onExport !=
+                                                null)
+                                              PopupMenuItem(
+                                                value: 'export',
+                                                child: Text(tr.chat.exportZipAction),
+                                              ),
+                                          ],
+                                          onSelected: (v) =>
+                                              _onMenu(v, s.sessionId),
+                                        )
+                                      : null,
+                                );
+                              },
+                            ),
+                    ),
+                    if (statusLine != null) statusLine,
+                  ],
+                ),
               ),
-            // 设置中心(常驻不门控):模型选择/发起配对/主题等
-            // 全部作为子菜单收入设置页;特权分区(提供方/通用)在页内按
-            // PrivilegeScope 隐藏 —— 手机形态必须能进设置配对。
-            if (widget.settings != null && widget.scope != null) ...[
+            // 底部 footer(对应 web sidebar.footer):插件入口(web 左下
+            // 角 Cordis 面板入口对齐;清单为空零渲染)+ 设置中心(常驻
+            // 不门控):模型选择/发起配对/主题等全部作为子菜单收入设置页;
+            // 特权分区(提供方/通用)在页内按 PrivilegeScope 隐藏 ——
+            // 手机形态必须能进设置配对。
+            if (widget.cordis != null ||
+                (widget.settings != null && widget.scope != null)) ...[
               const Divider(height: 1),
-              SettingsEntryButton(
-                scope: widget.scope!,
-                store: widget.settings!,
-                onPickModel: widget.actions?.onPickModel == null
-                    ? null
-                    : () {
-                        // 模型选择针对当前会话;未选会话给出可感知提示
-                        // 而非静默无效。
-                        if (widget.vm.selectedId == null) {
-                          _toast(context, '请先选择一个会话');
-                          return;
-                        }
-                        widget.actions!.onPickModel!();
-                      },
-                onOpenPairing: widget.onOpenPairing,
-                hostStatus: widget.hostStatus,
-                deviceName: widget.deviceName,
-                onSetDeviceName: widget.onSetDeviceName,
-                hosts: widget.hosts,
-                onSwitchHost: widget.onSwitchHost,
-                onRemoveHost: widget.onRemoveHost,
-                onReconnect: widget.onReconnect,
-                theme: widget.theme,
-              ),
+              if (widget.cordis != null)
+                CordisEntryRow(
+                  store: widget.cordis!,
+                  onOpen: () {
+                    // 抽屉形态:先收抽屉再开弹层(与选中会话同款纪律)。
+                    if (widget.closeOnSelect) {
+                      Navigator.of(context).maybePop();
+                    }
+                    showCordisPanel(
+                      context,
+                      store: widget.cordis!,
+                      currentSessionId: widget.vm.selectedId,
+                    );
+                  },
+                ),
+              if (widget.settings != null && widget.scope != null)
+                SettingsEntryButton(
+                  scope: widget.scope!,
+                  store: widget.settings!,
+                  onPickModel: widget.actions?.onPickModel == null
+                      ? null
+                      : () {
+                          // 模型选择针对当前会话;未选会话给出可感知提示
+                          // 而非静默无效。
+                          if (widget.vm.selectedId == null) {
+                            _toast(context, tr.chat.selectSessionFirst);
+                            return;
+                          }
+                          widget.actions!.onPickModel!();
+                        },
+                  onOpenPairing: widget.onOpenPairing,
+                  hostStatus: widget.hostStatus,
+                  deviceName: widget.deviceName,
+                  onSetDeviceName: widget.onSetDeviceName,
+                  hosts: widget.hosts,
+                  onSwitchHost: widget.onSwitchHost,
+                  onRemoveHost: widget.onRemoveHost,
+                  onReconnect: widget.onReconnect,
+                  theme: widget.theme,
+                ),
             ],
           ],
         ),
@@ -941,7 +1214,7 @@ class _SidebarState extends State<_Sidebar> {
   Widget _sidebarTitle() {
     final hosts = widget.hosts;
     if (hosts == null || hosts.value.active == null) {
-      return const Column(
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
@@ -951,7 +1224,7 @@ class _SidebarState extends State<_Sidebar> {
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
           ),
           SizedBox(height: 2),
-          Text('AI 工作台', style: TextStyle(fontSize: 11)),
+          Text(tr.chat.brandSubtitle, style: TextStyle(fontSize: 11)),
         ],
       );
     }
@@ -977,7 +1250,7 @@ class _SidebarState extends State<_Sidebar> {
         controller: _searchController,
         autofocus: true,
         decoration: InputDecoration(
-          hintText: '搜索会话或工作区',
+          hintText: tr.chat.searchHint,
           prefixIcon: const Icon(Icons.search, size: 18),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
@@ -985,19 +1258,17 @@ class _SidebarState extends State<_Sidebar> {
             vertical: 9,
           ),
           suffixIcon: IconButton(
-            tooltip: '关闭搜索',
+            tooltip: tr.chat.closeSearchTooltip,
             icon: const Icon(Icons.close, size: 16),
             onPressed: () {
               _searchController.clear();
-              setState(() {
-                _query = '';
-                _searchOpen = false;
-              });
+              _onQueryChanged('');
+              setState(() => _searchOpen = false);
             },
           ),
         ),
         style: const TextStyle(fontSize: 13),
-        onChanged: (v) => setState(() => _query = v),
+        onChanged: _onQueryChanged,
       );
     }
     return Row(
@@ -1006,7 +1277,7 @@ class _SidebarState extends State<_Sidebar> {
         // 抽屉里点它的表现是「收起抽屉」,以 + 呈现很怪);新建会话改由
         // 组头常显「+」承载(web ProjectRowItem 同构)。
         IconButton(
-          tooltip: '搜索会话或工作区',
+          tooltip: tr.chat.searchHint,
           onPressed: () => setState(() => _searchOpen = true),
           icon: const Icon(Icons.search, size: 20),
         ),
@@ -1017,7 +1288,7 @@ class _SidebarState extends State<_Sidebar> {
         // W2:添加工作区(应用内目录浏览,单列下钻;确认即 create)。
         if (widget.workspaces != null && widget.directory != null)
           IconButton(
-            tooltip: '添加工作区',
+            tooltip: tr.chat.addWorkspaceTooltip,
             icon: const Icon(Icons.create_new_folder_outlined, size: 20),
             onPressed: () => showDirectoryBrowseSheet(
               context,
@@ -1039,7 +1310,7 @@ class _SidebarState extends State<_Sidebar> {
   /// 排序方式菜单(最近更新/手动排序;图标反映当前模式)。
   Widget _orderModeButton() {
     return PopupMenuButton<WorkspaceOrderMode>(
-      tooltip: '排序方式:${_orderMode.label}',
+      tooltip: tr.chat.orderModeTooltip(_orderMode.label),
       initialValue: _orderMode,
       position: PopupMenuPosition.under,
       icon: Icon(
@@ -1063,7 +1334,7 @@ class _SidebarState extends State<_Sidebar> {
   /// 分组方式菜单(按工作区/单列表;图标反映当前模式)。
   Widget _groupModeButton() {
     return PopupMenuButton<WorkspaceGroupMode>(
-      tooltip: '分组方式:${_groupMode.label}',
+      tooltip: tr.chat.groupModeTooltip(_groupMode.label),
       initialValue: _groupMode,
       position: PopupMenuPosition.under,
       icon: Icon(
@@ -1093,20 +1364,20 @@ class _SidebarState extends State<_Sidebar> {
         final title = await showDialog<String>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('重命名会话'),
+            title: Text(tr.chat.renameSessionTitle),
             content: TextField(
               controller: controller,
               autofocus: true,
-              decoration: const InputDecoration(hintText: '新标题', isDense: true),
+              decoration: InputDecoration(hintText: tr.chat.newTitleHint, isDense: true),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('取消'),
+                child: Text(tr.chat.cancelAction),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, controller.text),
-                child: const Text('确定'),
+                child: Text(tr.chat.confirmAction),
               ),
             ],
           ),
@@ -1151,7 +1422,7 @@ class _HostSwitcher extends StatelessWidget {
     final label = _labelOf(active);
     return PopupMenuButton<String>(
       key: const ValueKey('host-switcher'),
-      tooltip: '切换主机',
+      tooltip: tr.chat.switchHostTooltip,
       position: PopupMenuPosition.under,
       initialValue: active.id,
       onSelected: (value) {
@@ -1197,14 +1468,14 @@ class _HostSwitcher extends StatelessWidget {
           ),
         if (onOpenPairing != null) ...[
           const PopupMenuDivider(),
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _kAddHostAction,
             height: 48,
             child: Row(
               children: [
                 Icon(Icons.add, size: 18),
                 SizedBox(width: 8),
-                Text('添加主机(配对)'),
+                Text(tr.chat.addHostPairAction),
               ],
             ),
           ),
@@ -1360,7 +1631,7 @@ class _SidebarEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            hasQuery ? '没有找到匹配会话' : '还没有会话',
+            hasQuery ? tr.chat.noMatchingSessions : tr.chat.noSessionsYet,
             style: TextStyle(
               fontWeight: FontWeight.w700,
               color: colors.onSurface,
@@ -1368,7 +1639,7 @@ class _SidebarEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            hasQuery ? '换个关键词试试' : '点上方工具栏的 + 开始新的对话',
+            hasQuery ? tr.chat.tryAnotherKeyword : tr.chat.startWithPlusHint,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
@@ -1392,17 +1663,17 @@ class _PhaseBadge extends StatelessWidget {
         color = colors.tertiary;
         // 「gen N」对用户表意不明:ready 态改说「已连接」,
         // 诊断信息(第几代连接)收进 tooltip 悬停可见。
-        label = '已连接';
+        label = tr.chat.phaseConnected;
       case ConnectionPhase.connecting:
         color = colors.secondary;
-        label = '连接中';
+        label = tr.chat.phaseConnecting;
       case ConnectionPhase.down:
         color = colors.error;
-        label = '已断开 · 重试中';
+        label = tr.chat.phaseDisconnected;
     }
     return Tooltip(
       message: vm.phase == ConnectionPhase.ready
-          ? '已连接 · 第 ${vm.generation} 代连接'
+          ? tr.chat.connectedGeneration(vm.generation)
           : label,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: .86, end: 1),
@@ -1445,6 +1716,72 @@ class _PhaseBadge extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 对话区内可见的连接提示。输入始终可编辑，状态条只解释为何暂时不能发送，
+/// 避免移动端必须先打开抽屉才能发现断线。
+class _ConnectionNotice extends StatelessWidget {
+  const _ConnectionNotice({required this.vm, this.onReconnect});
+
+  final ChatViewModel vm;
+  final VoidCallback? onReconnect;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final down = vm.phase == ConnectionPhase.down;
+    final foreground = down
+        ? colors.onErrorContainer
+        : colors.onSecondaryContainer;
+    final background = down ? colors.errorContainer : colors.secondaryContainer;
+    final message = down
+        ? tr.chat.connectionDownNotice
+        : tr.chat.connectionConnectingNotice;
+    return Semantics(
+      liveRegion: true,
+      label: message,
+      child: Container(
+        key: const ValueKey('conversation-connection-notice'),
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+        padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
+        decoration: BoxDecoration(
+          color: background.withValues(alpha: .8),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            if (down)
+              Icon(Icons.cloud_off_rounded, size: 18, color: foreground)
+            else
+              SizedBox.square(
+                dimension: 17,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: foreground,
+                ),
+              ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: foreground,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (down && onReconnect != null)
+              TextButton(
+                onPressed: onReconnect,
+                style: TextButton.styleFrom(foregroundColor: foreground),
+                child: Text(tr.chat.reconnectNow),
+              ),
+          ],
         ),
       ),
     );
@@ -1519,32 +1856,43 @@ class _EmptyConversation extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.primary.withValues(alpha: .1),
-                border: Border.all(
-                  color: colors.primary.withValues(alpha: .16),
+            Semantics(
+              image: true,
+              label: tr.chat.emptyHeroImageLabel,
+              child: Container(
+                width: 172,
+                height: 132,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: .24),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.primary.withValues(alpha: .16),
+                      blurRadius: 28,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset(
+                  'assets/empty_conversation_hero.png',
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
                 ),
               ),
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                size: 34,
-                color: colors.primary,
-              ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Text(
-              '准备好开始了吗？',
+              tr.chat.readyToStartTitle,
               style: Theme.of(
                 context,
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
-              '选择一个会话，或从侧栏创建新的对话。\n你可以直接描述目标、粘贴代码，或使用 / 命令。',
+              tr.chat.emptyConversationGuide,
               textAlign: TextAlign.center,
               style: TextStyle(height: 1.55, color: colors.onSurfaceVariant),
             ),
@@ -1553,18 +1901,74 @@ class _EmptyConversation extends StatelessWidget {
               alignment: WrapAlignment.center,
               spacing: 8,
               runSpacing: 8,
-              children: const [
-                _HintPill(icon: Icons.code_rounded, label: '代码协作'),
-                _HintPill(icon: Icons.lightbulb_outline_rounded, label: '想法梳理'),
-                _HintPill(icon: Icons.task_alt_rounded, label: '任务执行'),
+              children: [
+                _HintPill(icon: Icons.code_rounded, label: tr.chat.hintPillCode),
+                _HintPill(
+                  icon: Icons.lightbulb_outline_rounded,
+                  label: tr.chat.hintPillIdeas,
+                ),
+                _HintPill(icon: Icons.task_alt_rounded, label: tr.chat.hintPillTasks),
               ],
             ),
             const SizedBox(height: 16),
             Text(
-              '选择或创建一个会话开始对话',
+              tr.chat.emptyConversationFooter,
               style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryLoadError extends StatelessWidget {
+  const _HistoryLoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      key: const ValueKey('history-error'),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: Semantics(
+          liveRegion: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: colors.errorContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Icon(
+                  Icons.history_toggle_off_rounded,
+                  color: colors.onErrorContainer,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(tr.chat.historyLoadFailedTitle, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(tr.chat.reloadAction),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1631,7 +2035,7 @@ List<Widget> _sessionTitleActions(
     if (jobs != null) JobsTrigger(store: jobs, sessionId: sid),
     // W3:轨迹视图入口(整页推入;零新 RPC,纯 SessionLog 视图)。
     IconButton(
-      tooltip: '轨迹',
+      tooltip: tr.chat.trajectoryTooltip,
       icon: const Icon(Icons.timeline),
       onPressed: () {
         final log = vm.logForSelected;
@@ -1666,6 +2070,7 @@ Future<void> _showCommandMenu(
   required CommandStoreView store,
   required void Function(CommandMenuItem item) onPick,
   List<CommandMenuItem> extraItems = const <CommandMenuItem>[],
+  List<CommandMenuItem> plugins = const <CommandMenuItem>[],
 }) {
   return showCommandMenu(
     context,
@@ -1673,6 +2078,7 @@ Future<void> _showCommandMenu(
     store: store,
     onPick: onPick,
     extraItems: extraItems,
+    plugins: plugins,
   );
 }
 
@@ -1688,7 +2094,7 @@ String? _workspaceLabelOf(ChatViewModel vm, WorkspaceStoreView? workspaces) {
       return segs.isEmpty ? ws.workspaceId : segs.last;
     }
   }
-  return '未分组';
+  return tr.chat.ungroupedLabel;
 }
 
 /// 工作区切换(web hero WorkspaceChip → picker):选中即在所选工作区新建会话
@@ -1708,9 +2114,9 @@ Future<void> _pickWorkspace(
       child: ListView(
         shrinkWrap: true,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text('切换工作区', style: TextStyle(fontWeight: FontWeight.w600)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(tr.chat.switchWorkspaceTitle, style: TextStyle(fontWeight: FontWeight.w600)),
           ),
           const Divider(height: 1),
           for (final ws in store.currentWorkspaces)
@@ -1732,7 +2138,7 @@ Future<void> _pickWorkspace(
             ),
           ListTile(
             leading: const Icon(Icons.folder_off_outlined),
-            title: const Text('未分组'),
+            title: Text(tr.chat.ungroupedLabel),
             trailing: current == null ? const Icon(Icons.check) : null,
             onTap: () {
               Navigator.pop(sheetContext);
@@ -1766,90 +2172,223 @@ Future<void> _pickWorkMode(
   try {
     roster = await store.list(force: true);
   } on Object catch (e) {
-    _toast(context, '预设目录加载失败: $e');
+    _toast(context, tr.chat.presetCatalogLoadFailed(agentPresetErrorDetail(e) ?? e.toString()));
     return;
   }
   if (!context.mounted) return;
   final current = currentId ?? _defaultPresetIdOf(roster);
-  await showModalBottomSheet<void>(
+  final changed = await showModalBottomSheet<bool>(
     context: context,
-    builder: (sheetContext) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text('工作模式', style: TextStyle(fontWeight: FontWeight.w600)),
-          ),
-          const Divider(height: 1),
-          for (final p in roster.presets)
-            ListTile(
-              leading: Icon(
-                p.broken != null ? Icons.error_outline : Icons.tune_outlined,
-              ),
-              title: Text(
-                presetDisplayName(p.id, trust: p.trust, name: p.name),
-              ),
-              subtitle:
-                  (presetDisplayDescription(
-                        p.id,
-                        trust: p.trust,
-                        description: p.description,
-                      ) ==
-                      null)
-                  ? null
-                  : Text(
-                      presetDisplayDescription(
-                        p.id,
-                        trust: p.trust,
-                        description: p.description,
-                      )!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (p.isDefault)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 6),
-                      child: Text(
-                        '默认',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  if (p.id == current) const Icon(Icons.check),
-                ],
-              ),
-              onTap: p.broken != null
-                  ? null
-                  : () async {
-                      final nav = Navigator.of(sheetContext);
-                      try {
-                        await store.select(sessionId, p.id);
-                        nav.pop();
-                        onChanged();
-                      } on Object catch (e) {
-                        nav.pop();
-                        _toast(sheetContext, '切换失败: $e');
-                      }
-                    },
-            ),
-        ],
-      ),
+    isScrollControlled: true,
+    enableDrag: false,
+    builder: (_) => _WorkModePickerSheet(
+      roster: roster,
+      currentId: current,
+      sessionId: sessionId,
+      store: store,
     ),
   );
+  if (changed == true && context.mounted) onChanged();
+}
+
+/// 工作模式选择事务。选择在途时整张 sheet 锁定，避免连续点击启动两次
+/// RPC；返回/背板也由 PopScope 拦住，慢回包不会误 pop 底层页面。
+class _WorkModePickerSheet extends StatefulWidget {
+  const _WorkModePickerSheet({
+    required this.roster,
+    required this.currentId,
+    required this.sessionId,
+    required this.store,
+  });
+
+  final AgentPresetListValue roster;
+  final String? currentId;
+  final String sessionId;
+  final AgentPresetStoreView store;
+
+  @override
+  State<_WorkModePickerSheet> createState() => _WorkModePickerSheetState();
+}
+
+class _WorkModePickerSheetState extends State<_WorkModePickerSheet> {
+  String? _busyId;
+  String? _error;
+  bool _allowPop = false;
+
+  Future<void> _select(String id) async {
+    if (_busyId != null) return;
+    setState(() {
+      _busyId = id;
+      _error = null;
+    });
+    try {
+      await widget.store.select(widget.sessionId, id);
+      if (!mounted) return;
+      // PopScope 的注册信息需要先随下一帧切到可退出，再执行 pop。
+      setState(() => _allowPop = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop(true);
+      });
+    } on Object catch (e) {
+      if (!mounted) return;
+      // 业务拒绝码 → 专用文案(promptErrorMessage 同款);非业务异常
+      // (CarrierError/ApiTimeout)保留原始 toString 便于排查传输层问题。
+      final code = agentPresetErrorCode(e);
+      setState(() {
+        _busyId = null;
+        _error = code == null
+            ? tr.chat.workModeSwitchFailed(e)
+            : agentPresetErrorMessage(
+                code,
+                serverMessage: agentPresetErrorDetail(e),
+              );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = _busyId != null;
+    return PopScope(
+      canPop: _allowPop || !busy,
+      child: SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .72,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 12, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr.chat.workModeSheetTitle,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: busy ? tr.chat.switchingNow : tr.chat.closeAction,
+                      onPressed: busy
+                          ? null
+                          : () => Navigator.of(context).pop(false),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              if (_error != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const Divider(height: 1),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+                  children: [
+                    if (widget.roster.presets.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(tr.chat.noWorkModesAvailable),
+                      ),
+                    for (final p in widget.roster.presets)
+                      ListTile(
+                        enabled: !busy && p.broken == null,
+                        leading: Icon(
+                          p.broken != null
+                              ? Icons.error_outline_rounded
+                              : Icons.tune_rounded,
+                        ),
+                        title: Text(
+                          presetDisplayName(p.id, trust: p.trust, name: p.name),
+                        ),
+                        subtitle:
+                            presetDisplayDescription(
+                                  p.id,
+                                  trust: p.trust,
+                                  description: p.description,
+                                ) ==
+                                null
+                            ? null
+                            : Text(
+                                presetDisplayDescription(
+                                  p.id,
+                                  trust: p.trust,
+                                  description: p.description,
+                                )!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                        trailing: _busyId == p.id
+                            ? const SizedBox.square(
+                                dimension: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                ),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (p.isDefault)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: Text(tr.chat.defaultLabel),
+                                    ),
+                                  if (p.id == widget.currentId)
+                                    const Icon(Icons.check_circle_rounded),
+                                ],
+                              ),
+                        onTap: p.broken != null ? null : () => _select(p.id),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 权限档位(web PermissionSelect options 对齐;'custom' 不提供切换入口)。
-const List<(String, String)> _permissionChoices = [
-  ('read-only', '只读'),
-  ('workspace-write', '工作区可写'),
-  ('danger-full-access', '完全访问'),
+const List<String> _permissionChoiceIds = [
+  'read-only',
+  'workspace-write',
+  'danger-full-access',
 ];
+
+/// 权限档 id → 显示名(文案在 chat 命名空间;与 composer 权限 chip 共用)。
+String _permissionChoiceLabel(String id) => switch (id) {
+  'read-only' => tr.chat.permissionReadOnly,
+  'workspace-write' => tr.chat.permissionWorkspaceWrite,
+  'danger-full-access' => tr.chat.permissionFullAccess,
+  _ => id,
+};
 
 /// 权限切换(web PermissionSelect 对齐):经 **commands/execute** 通道执行
 /// '/permission <id>'(web session.command(line) → remote.commands.execute;
@@ -1868,15 +2407,15 @@ Future<void> _pickPermission(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text('访问模式', style: TextStyle(fontWeight: FontWeight.w600)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(tr.chat.accessModeSheetTitle, style: TextStyle(fontWeight: FontWeight.w600)),
           ),
           const Divider(height: 1),
-          for (final (id, label) in _permissionChoices)
+          for (final id in _permissionChoiceIds)
             ListTile(
               leading: const Icon(Icons.shield_outlined),
-              title: Text(label),
+              title: Text(_permissionChoiceLabel(id)),
               trailing: id == current ? const Icon(Icons.check) : null,
               onTap: () async {
                 Navigator.pop(sheetContext);
@@ -1889,7 +2428,7 @@ Future<void> _pickPermission(
                   await commands.listCommands(sessionId);
                   await commands.execute(sessionId, '/permission $id');
                 } on Object catch (e) {
-                  _toast(context, '切换失败: $e');
+                  _toast(context, tr.chat.accessSwitchFailed(e));
                 }
               },
             ),
@@ -1905,22 +2444,22 @@ Future<bool?> _confirmFullAccess(BuildContext context) {
     context: context,
     barrierDismissible: false,
     builder: (context) => AlertDialog(
-      title: const Text('确认启用完全访问?'),
-      content: const Text(
-        '「完全访问」(danger-full-access)将授予工具不受限的文件系统与命令执行权限。',
+      title: Text(tr.chat.confirmFullAccessTitle),
+      content: Text(
+        tr.chat.fullAccessWarningBody,
         style: TextStyle(fontSize: 13),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('取消'),
+          child: Text(tr.chat.cancelAction),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('我已了解风险,继续'),
+          child: Text(tr.chat.riskAcceptContinue),
         ),
       ],
     ),
@@ -1952,9 +2491,9 @@ class _GoalDockState extends State<_GoalDock> {
       await op();
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text('目标操作失败: $e')),
-        );
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(SnackBar(content: Text(tr.chat.goalOperationFailed(e))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1971,13 +2510,16 @@ class _GoalDockState extends State<_GoalDock> {
           controller: controller,
           maxLines: 3,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '目标描述'),
+          decoration: InputDecoration(hintText: tr.chat.objectiveHint),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(tr.chat.cancelAction),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('确定'),
+            child: Text(tr.chat.confirmAction),
           ),
         ],
       ),
@@ -1995,7 +2537,7 @@ class _GoalDockState extends State<_GoalDock> {
         projection: widget.vm.selectedGoalProjection,
         busy: _busy,
         onCreate: () async {
-          final text = await _promptObjective('新建目标', '');
+          final text = await _promptObjective(tr.chat.createGoalTitle, '');
           if (text == null || text.isEmpty) return;
           await _run(() => store.create(text));
         },
@@ -2004,7 +2546,7 @@ class _GoalDockState extends State<_GoalDock> {
           final objective = current is Map && current['objective'] is String
               ? current['objective'] as String?
               : '';
-          final text = await _promptObjective('编辑目标', objective ?? '');
+          final text = await _promptObjective(tr.chat.editGoalTitle, objective ?? '');
           if (text == null || text.isEmpty) return;
           await _run(() => store.edit(ref, objective: text));
         },
@@ -2027,12 +2569,17 @@ class _MessagePane extends StatefulWidget {
     this.subagents,
     this.commands,
     this.attachments,
+    this.imageIntake,
+    this.imageLimits,
+    this.draftStore,
     this.onCancelSession,
     this.workspaces,
     this.actions,
     this.agentPresets,
     this.goals,
+    this.cordis,
     this.onNewSession,
+    this.onReconnect,
     this.showTitleRow = true,
   });
   final ChatViewModel vm;
@@ -2040,6 +2587,13 @@ class _MessagePane extends StatefulWidget {
   final SubagentStore? subagents;
   final CommandStoreView? commands;
   final AttachmentFetchView? attachments;
+
+  /// composer 图片拾取器与限额提供者(透传;null = 按钮不渲染)。
+  final ImageIntakeView? imageIntake;
+  final AttachmentLimits? Function(String? sessionId)? imageLimits;
+
+  /// 会话草稿域(null = 功能关闭,切会话清空输入保持旧行为)。
+  final DraftStore? draftStore;
 
   /// composer 上方行(web heroWorkspaceRow 对齐)所需域注入。
   final WorkspaceStoreView? workspaces;
@@ -2049,8 +2603,14 @@ class _MessagePane extends StatefulWidget {
   /// A8 goal 域(面板动作;缺席只读)。
   final GoalStore? goals;
 
+  /// 动态 Cordis 插件域(交互卡区内联审批卡 + 新审批 toast;缺省零渲染)。
+  final CordisStoreView? cordis;
+
   /// 新建会话(工作区切换选中即在目标工作区新建)。
   final void Function(String? workspaceId)? onNewSession;
+
+  /// 主对话区的显式重连入口；断线提示不再只藏在侧栏里。
+  final VoidCallback? onReconnect;
 
   /// pane 内 52dp 标题行是否渲染:窄屏(<600dp)标题栏由 Scaffold
   /// AppBar 承载(菜单 + 新建 icon + 同源动作簇),此处必须让位,
@@ -2090,6 +2650,10 @@ class _MessagePaneState extends State<_MessagePane> {
   @override
   void initState() {
     super.initState();
+    // 草稿写路径(web 每次输入即写 localStorage 的对应物):controller 是
+    // 唯一文本源 —— 手输/恢复回填/发送后 clear/命令菜单回填都经它,
+    // 单一 listener 覆盖全部(空串在 store 里规范为移除 = 发送即清草稿)。
+    _composerController.addListener(_onComposerChanged);
     _ensureLoaded();
   }
 
@@ -2106,8 +2670,8 @@ class _MessagePaneState extends State<_MessagePane> {
     _ensureLoaded();
   }
 
-  /// 会话切换 → 预设目录/模型名按需重拉(同会话不重复);composer 输入
-  /// 清空(原语义:换会话即空输入,controller 归 pane 后需显式延续)。
+  /// 会话切换 → 预设目录/模型名按需重拉(同会话不重复);composer 恢复
+  /// 该会话草稿(无草稿域/无草稿 = 清空,与旧语义一致)。
   void _ensureLoaded() {
     final sid = widget.vm.selectedId;
     if (sid == _loadedForSid) return;
@@ -2115,17 +2679,37 @@ class _MessagePaneState extends State<_MessagePane> {
     _presetNames = const <String, String>{};
     _defaultPresetId = null;
     _modelName = null;
-    _composerController.clear();
+    _composerController.text = (sid == null)
+        ? ''
+        : (widget.draftStore?.read(sid) ?? '');
     _loadRoster();
     _loadModelLabel();
   }
 
-  /// 回填命令 token 到输入框并聚焦(替换现有草稿 —— 菜单从工具行打开,
-  /// 草稿通常为空;光标置尾便于续输参数)。
+  /// 草稿写路径:composer 文本变化 → 写入当前会话草稿(未选会话忽略)。
+  /// 恢复回填也会触发,但值未变 no-op,不会误清/重复落盘。
+  void _onComposerChanged() {
+    final store = widget.draftStore;
+    if (store == null) return;
+    final sid = widget.vm.selectedId;
+    if (sid == null) return;
+    store.write(sid, _composerController.text);
+  }
+
+  /// 在当前选区插入命令/插件 token，保留已有草稿。此前直接覆盖全文会让
+  /// 用户在写到一半时因打开工具菜单而静默丢稿。
   void _insertComposerToken(String token) {
-    _composerController
-      ..text = token
-      ..selection = TextSelection.collapsed(offset: token.length);
+    final value = _composerController.value;
+    final selection = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: value.text.length);
+    final start = selection.start.clamp(0, value.text.length).toInt();
+    final end = selection.end.clamp(start, value.text.length).toInt();
+    final next = value.text.replaceRange(start, end, token);
+    _composerController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: start + token.length),
+    );
     _composerFocus.requestFocus();
   }
 
@@ -2134,20 +2718,47 @@ class _MessagePaneState extends State<_MessagePane> {
   /// 见 _showCommandMenu 文档。
   Future<void> _openCommandMenu(String sessionId, CommandStoreView store) {
     final vm = widget.vm;
+    // 插件组(web ui-cordis '@' inputTrigger 的菜单等价物):当前会话拥有
+    // 的动态插件,行 = @pluginId + 目标 Package purpose(next→current→最新,
+    // web candidates 同源);打开时快照 + warm 重拉(重开即新)。
+    final cordis = widget.cordis;
+    final pluginItems = cordis == null
+        ? const <CommandMenuItem>[]
+        : <CommandMenuItem>[
+            for (final row in cordis.snapshot.rows.where(
+              (r) => r.agentId == sessionId,
+            ))
+              CommandMenuItem.plugin(
+                pluginId: row.pluginId,
+                purpose: row.targetPackage()?.purpose ?? '',
+              ),
+          ];
+    if (cordis != null) {
+      unawaited(cordis.refresh()); // web warm():触发器打开即重拉
+    }
     return _showCommandMenu(
       context,
       sessionId: sessionId,
       store: store,
+      plugins: pluginItems,
       extraItems: (widget.actions?.onPickModel == null)
           ? const <CommandMenuItem>[]
           : <CommandMenuItem>[
               // web ui-model-selection 的 /model contribution 对齐:
               // 客户端注册的命令行,点击打开模型选择器。
               CommandMenuItem.command(
-                const CommandEntry(name: 'model', description: '切换此会话的模型'),
+                CommandEntry(name: 'model', description: tr.chat.modelCommandDescription),
               ),
             ],
       onPick: (item) async {
+        // 0) 插件引用(web ui-cordis onPick {text:'@id '} 同款):回填
+        //    '@pluginId ' 到输入框,不直接发送 —— 发送走 prompt,host
+        //    pre-step 扫描 @pluginId 注入 reference(tool-cordis),客户端
+        //    不仲裁('@' 不是命令前缀,commandNameOf 天然放行)。
+        if (item.isPlugin) {
+          _insertComposerToken('@${item.name} ');
+          return;
+        }
         // 1) 客户端 contribution:model → 模型选择器(web popupSelect)。
         if (item.name == 'model' && widget.actions?.onPickModel != null) {
           widget.actions!.onPickModel!();
@@ -2181,7 +2792,7 @@ class _MessagePaneState extends State<_MessagePane> {
               widget.actions!.onExport!(sessionId);
             }
           } on Object catch (e) {
-            _toast(context, '命令执行失败: $e');
+            _toast(context, tr.chat.commandExecuteFailed(e));
           }
           return;
         }
@@ -2234,7 +2845,7 @@ class _MessagePaneState extends State<_MessagePane> {
     }
     final def = _defaultPresetId;
     if (def != null) return _presetNames[def] ?? presetDisplayName(def);
-    return '标准';
+    return tr.chat.standardModeLabel;
   }
 
   @override
@@ -2244,6 +2855,8 @@ class _MessagePaneState extends State<_MessagePane> {
     final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
+        // 新审批 toast 挂件(零尺寸;_MessagePane 每布局恰一份 = 全局单例)。
+        if (widget.cordis != null) CordisApprovalToasts(store: widget.cordis!),
         // 标题栏:当前会话标题 + 动作簇(subagent 目录/后台任务/轨迹;命令与
         // 技能入口已按用户诉求移到 composer 工具行,此处不再承载)。
         // 仅宽屏渲染(showTitleRow):窄屏 AppBar 已承载同款标题 + 动作簇。
@@ -2304,80 +2917,99 @@ class _MessagePaneState extends State<_MessagePane> {
                       // 消息操作区「分叉」:fork 当前会话 → 切换到子会话
                       //(对齐 web sessions.fork → open(childId))。
                       onFork: (seq) => vm.forkSelectedAt(seq),
+                      // 顶部「加载更早」(web ChatView 顶部手动按钮对齐):
+                      // hasOlder 门控、loading 防重入、列表侧锚定补偿。
+                      hasOlder: vm.hasOlderSelected,
+                      loadingOlder: vm.loadingOlderSelected,
+                      onLoadOlder: () => vm.loadOlderSelected(),
                     )
                   : (vm.bubbles.isEmpty
-                      ? (vm.historyLoading && !vm.selectedBlank
-                            // 非空会话装载历史中:加载态,不闪「准备好开始了吗」
-                            // 的空白会话 UI(blank 会话才配那个空态)。
-                            ? const Center(
-                                key: ValueKey('history-loading'),
-                                child: Padding(
-                                  padding: EdgeInsets.all(24),
-                                  child: CircularProgressIndicator(),
-                                ),
-                              )
-                            : const _EmptyConversation(
-                                key: ValueKey('empty-conversation'),
-                              ))
-                      : ListView.builder(
-                          key: const ValueKey('legacy-bubbles'),
-                          padding: const EdgeInsets.all(12),
-                          // 拖动列表即收键盘(iOS 标准交互;键盘挡屏实报)。
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          itemCount: vm.bubbles.length,
-                          itemBuilder: (context, i) {
-                            final b = vm.bubbles[i];
-                            final isUser = b.role == 'user';
-                            return Align(
-                              alignment: isUser
-                                  ? Alignment.centerRight
-                                  : Alignment.centerLeft,
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(vertical: 4),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                constraints: BoxConstraints(
-                                  maxWidth:
-                                      MediaQuery.of(context).size.width * 0.78,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isUser
-                                      ? Theme.of(
-                                          context,
-                                        ).colorScheme.primaryContainer
-                                      : Theme.of(
-                                          context,
-                                        ).colorScheme.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: b.role == 'assistant'
-                                    ? MarkdownBody(
-                                        data: b.text,
-                                        styleSheet:
-                                            MarkdownStyleSheet.fromTheme(
-                                              Theme.of(context),
-                                            ),
+                        ? (vm.historyLoading && !vm.selectedBlank
+                              // 非空会话装载历史中:加载态,不闪「准备好开始了吗」
+                              // 的空白会话 UI(blank 会话才配那个空态)。
+                              ? const Center(
+                                  key: ValueKey('history-loading'),
+                                  child: Padding(
+                                    padding: EdgeInsets.all(24),
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                )
+                              : (!vm.selectedBlank && vm.canRetryLastError
+                                    ? _HistoryLoadError(
+                                        message: vm.lastError!,
+                                        onRetry: vm.retryHistory,
                                       )
-                                    : Text(
-                                        b.text,
-                                        style: TextStyle(
-                                          color: b.ephemeral
-                                              ? Theme.of(context).disabledColor
-                                              : null,
+                                    : const _EmptyConversation(
+                                        key: ValueKey('empty-conversation'),
+                                      )))
+                        : ListView.builder(
+                            key: const ValueKey('legacy-bubbles'),
+                            padding: const EdgeInsets.all(12),
+                            // 拖动列表即收键盘(iOS 标准交互;键盘挡屏实报)。
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            itemCount: vm.bubbles.length,
+                            itemBuilder: (context, i) {
+                              final b = vm.bubbles[i];
+                              final isUser = b.role == 'user';
+                              return Align(
+                                alignment: isUser
+                                    ? Alignment.centerRight
+                                    : Alignment.centerLeft,
+                                child: Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  constraints: BoxConstraints(
+                                    maxWidth:
+                                        MediaQuery.of(context).size.width *
+                                        0.78,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isUser
+                                        ? Theme.of(
+                                            context,
+                                          ).colorScheme.primaryContainer
+                                        : Theme.of(
+                                            context,
+                                          ).colorScheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: b.role == 'assistant'
+                                      ? MarkdownBody(
+                                          data: b.text,
+                                          // 链接外开同 node 路径(白名单+降级)。
+                                          onTapLink: (_, href, __) =>
+                                              openMarkdownLink(context, href),
+                                          styleSheet:
+                                              MarkdownStyleSheet.fromTheme(
+                                                Theme.of(context),
+                                              ),
+                                        )
+                                      : Text(
+                                          b.text,
+                                          style: TextStyle(
+                                            color: b.ephemeral
+                                                ? Theme.of(
+                                                    context,
+                                                  ).disabledColor
+                                                : null,
+                                          ),
                                         ),
-                                      ),
-                              ),
-                            );
-                          },
-                        )),
+                                ),
+                              );
+                            },
+                          )),
             ),
           ),
         ),
         _InteractorPane(
           vm: vm,
+          cordis: widget.cordis,
           onApproval: widget.onApproval,
           onQuestion: widget.onQuestion,
           onQueueRemove: widget.onQueueRemove,
@@ -2390,33 +3022,42 @@ class _MessagePaneState extends State<_MessagePane> {
         _GoalDock(vm: vm, goals: widget.goals),
         // A3 统计条(web StatsLine:composer dock;空会话零渲染)。
         SessionStatsBar(stats: vm.stats),
-        if (vm.lastError != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.error_outline,
-                  size: 14,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    vm.lastError!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                      fontSize: 12,
+        if (sid != null && vm.phase != ConnectionPhase.ready)
+          _ConnectionNotice(vm: vm, onReconnect: widget.onReconnect),
+        if (vm.lastError != null && !vm.canRetryLastError)
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+              padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+              decoration: BoxDecoration(
+                color: colors.errorContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 18,
+                    color: colors.onErrorContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      vm.lastError!,
+                      style: TextStyle(
+                        color: colors.onErrorContainer,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
-                ),
-                // 常显「重试」:自动重试耗尽后错误不再无限赖着,用户可手动再拉。
-                TextButton.icon(
-                  onPressed: vm.retryHistory,
-                  icon: const Icon(Icons.refresh, size: 14),
-                  label: const Text('重试', style: TextStyle(fontSize: 12)),
-                ),
-              ],
+                  IconButton(
+                    tooltip: tr.chat.dismissErrorTooltip,
+                    onPressed: vm.dismissLastError,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+                ],
+              ),
             ),
           ),
         SafeArea(
@@ -2426,6 +3067,7 @@ class _MessagePaneState extends State<_MessagePane> {
               key: ValueKey('composer-${sid ?? 'none'}'),
               running: vm.selectedRunning,
               canSend: vm.canSend,
+              canCompose: vm.canCompose,
               // 输入归属 pane:命令菜单回填 '/name ' + 聚焦续输(会话切换清空)。
               controller: _composerController,
               focusNode: _composerFocus,
@@ -2492,7 +3134,11 @@ class _MessagePaneState extends State<_MessagePane> {
                         _loadModelLabel,
                       );
                     },
-              onSend: (text, {required steer}) async {
+              imageIntake: widget.imageIntake,
+              imageLimits: widget.imageLimits != null
+                  ? () => widget.imageLimits!(vm.selectedId)
+                  : null,
+              onSend: (text, images, {required steer}) async {
                 final sid = vm.selectedId;
                 if (sid == null) return;
                 // 斜杠仲裁(web matchEnter 对齐):首 token 命中宿主命令目录 →
@@ -2506,23 +3152,40 @@ class _MessagePaneState extends State<_MessagePane> {
                   // 放行走 prompt;其余失败强拒绝(web ensureReady 拒绝提交)。
                   if (dir.isDegraded && !dir.isAgentBusy) {
                     throw CommandExecuteException(
-                      '命令目录未就绪,无法判断 /$name;请稍后重试',
+                      tr.chat.commandDirectoryNotReady(name),
                     );
                   }
-                  final hit = !dir.isDegraded &&
+                  final hit =
+                      !dir.isDegraded &&
                       dir.commands.any((c) => c.name == name);
                   if (hit) {
                     // execute 目录内预校验(缓存已被上面的 listCommands 填好);
-                    // 失败抛 → composer 内联错误,输入保留可重试。
-                    await store.execute(sid, text.trim());
+                    // 失败抛 → composer 内联错误,输入保留可重试。带图时
+                    // images 随命令上行(宿主侧仅 input.images 命令接受,
+                    // 如 /goal /plan;其余命令宿主会拒绝并回流错误)。
+                    await store.execute(
+                      sid,
+                      text.trim(),
+                      images: images.isNotEmpty ? images : null,
+                    );
                     return; // 成功 → composer 清空输入
                   }
+                }
+                // 带图消息:走 imageSender(promptWithImages,base64 上行 +
+                // 本地预拒);不做乐观占位 —— 图片节点的真帧(user/message
+                // 携带 refs)很快回流,占位文本泡会闪一下错误形态。
+                if (images.isNotEmpty) {
+                  final senderWithImages = ChatSenderBinding.imageSenderOf(
+                    context,
+                  );
+                  await senderWithImages(sid, text, images, steer);
+                  return;
                 }
                 // 发送/插话同一回调;错误由组件内联映射展示。
                 final senderWithSteer = ChatSenderBinding.senderWithSteerOf(
                   context,
                 );
-                vm.send(text, (id, t) => senderWithSteer(id, t, steer));
+                await vm.send(text, (id, t) => senderWithSteer(id, t, steer));
               },
               onCancel:
                   (widget.onCancelSession != null && vm.selectedId != null)
@@ -2562,12 +3225,17 @@ void _toast(BuildContext context, String message) {
 class _InteractorPane extends StatefulWidget {
   const _InteractorPane({
     required this.vm,
+    this.cordis,
     this.onApproval,
     this.onQuestion,
     this.onQueueRemove,
     this.onQueueSteer,
   });
   final ChatViewModel vm;
+
+  /// 动态 Cordis 插件域:当前会话的待审批请求 → 内联审批卡
+  /// (与工具审批卡同区;跨会话审批走侧栏插件面板)。
+  final CordisStoreView? cordis;
   final Future<void> Function(PendingApproval a, bool allow)? onApproval;
   final Future<String?> Function(
     PendingQuestion q,
@@ -2591,11 +3259,18 @@ class _InteractorPaneState extends State<_InteractorPane> {
   final _subs = <StreamSubscription<dynamic>>[];
   String? _selectedId;
 
+  // ── Cordis 插件审批(独立于 InteractorStore 的另一通道)──
+  CordisStoreView? _cordisSubscribedTo;
+  StreamSubscription<CordisSnapshot>? _cordisSub;
+  List<CordisApprovalRequest> _cordisApprovals = const [];
+  final Set<String> _cordisBusy = {};
+
   @override
   void initState() {
     super.initState();
     widget.vm.addListener(_onVmChanged);
     _connect();
+    _connectCordis();
   }
 
   void _onVmChanged() {
@@ -2603,6 +3278,10 @@ class _InteractorPaneState extends State<_InteractorPane> {
     // interactor 换引用(测试注入/未来重装)→ 重挂订阅。
     if (widget.vm.interactor != _subscribedTo) {
       _connect();
+    }
+    // cordis 域换引用 → 重挂订阅(同上)。
+    if (!identical(widget.cordis, _cordisSubscribedTo)) {
+      _connectCordis();
     }
     // 会话切换 → 交互卡/队列按新选中会话从快照重读(跨会话的卡不在
     // 当前会话渲染 —— 用户进入该会话时才见,M5 门控语义)。
@@ -2620,6 +3299,7 @@ class _InteractorPaneState extends State<_InteractorPane> {
         _queue = (sid != null)
             ? (it?.currentQueues[sid] ?? const [])
             : const [];
+        _refilterCordis();
       });
     }
   }
@@ -2641,12 +3321,8 @@ class _InteractorPaneState extends State<_InteractorPane> {
     // 只保留当前选中会话的卡(M5:跨会话交互不在别人的会话里弹)。
     _selectedId = widget.vm.selectedId;
     final sid0 = _selectedId;
-    _approvals = it.currentApprovals
-        .where((a) => a.sessionId == sid0)
-        .toList();
-    _questions = it.currentQuestions
-        .where((q) => q.sessionId == sid0)
-        .toList();
+    _approvals = it.currentApprovals.where((a) => a.sessionId == sid0).toList();
+    _questions = it.currentQuestions.where((q) => q.sessionId == sid0).toList();
     _queue = sid0 == null ? const [] : (it.currentQueues[sid0] ?? const []);
     _subs.add(
       it.approvals.listen((l) {
@@ -2687,7 +3363,79 @@ class _InteractorPaneState extends State<_InteractorPane> {
       s.cancel();
     }
     _subs.clear();
+    _cordisSub?.cancel();
     super.dispose();
+  }
+
+  // ── Cordis 插件审批:播种 + 订阅(与 interactor 同款刷新安全纪律)──
+
+  void _connectCordis() {
+    final cordis = widget.cordis;
+    if (identical(cordis, _cordisSubscribedTo)) return;
+    _cordisSub?.cancel();
+    _cordisSubscribedTo = cordis;
+    if (cordis == null) {
+      _cordisApprovals = const [];
+      return;
+    }
+    _selectedId = widget.vm.selectedId;
+    _refilterCordis();
+    _cordisSub = cordis.snapshots.listen((_) {
+      if (mounted) {
+        setState(() => _refilterCordis());
+      }
+    });
+  }
+
+  /// 当前选中会话拥有的待审批请求(M5 门控:跨会话审批不在此渲染)。
+  void _refilterCordis() {
+    final cordis = _cordisSubscribedTo;
+    final sid = widget.vm.selectedId;
+    _cordisApprovals = (cordis?.snapshot.approvals ?? const [])
+        .where((a) => sid != null && a.agentId == sid)
+        .toList();
+  }
+
+  Future<void> _onCordisApprove(
+    String requestId, {
+    bool approveFutureVersions = false,
+  }) async {
+    final cordis = _cordisSubscribedTo;
+    if (cordis == null) return;
+    if (_cordisBusy.contains(requestId)) return;
+    setState(() => _cordisBusy.add(requestId));
+    try {
+      final result = await cordis.approve(
+        requestId,
+        approveFutureVersions: approveFutureVersions,
+      );
+      if (!mounted) return;
+      if (!result.ok && result.message != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(result.message!)));
+      }
+    } finally {
+      if (mounted) setState(() => _cordisBusy.remove(requestId));
+    }
+  }
+
+  Future<void> _onCordisDecline(String requestId) async {
+    final cordis = _cordisSubscribedTo;
+    if (cordis == null) return;
+    if (_cordisBusy.contains(requestId)) return;
+    setState(() => _cordisBusy.add(requestId));
+    try {
+      final result = await cordis.decline(requestId);
+      if (!mounted) return;
+      if (!result.ok && result.message != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(result.message!)));
+      }
+    } finally {
+      if (mounted) setState(() => _cordisBusy.remove(requestId));
+    }
   }
 
   @override
@@ -2701,9 +3449,24 @@ class _InteractorPaneState extends State<_InteractorPane> {
       child: SingleChildScrollView(
         child: Column(
           children: [
+            // Cordis 插件审批卡(当前会话 = 拥有者才渲染;批准 = 启动
+            // Host 半,带 client 半的包之后在插件面板显示「网页待挂」)。
+            for (final a in _cordisApprovals)
+              CordisApprovalCard(
+                key: ValueKey('cordis-inline-${a.requestId}'),
+                approval: a,
+                busy: _cordisBusy.contains(a.requestId),
+                onApprove: (requestId, {approveFutureVersions = false}) =>
+                    _onCordisApprove(
+                      requestId,
+                      approveFutureVersions: approveFutureVersions,
+                    ),
+                onDecline: _onCordisDecline,
+              ),
             ApprovalCards(
               approvals: _approvals,
-              onRespond: (a, allow) => widget.onApproval?.call(a, allow),
+              onRespond: (a, allow) =>
+                  widget.onApproval?.call(a, allow) ?? Future<void>.value(),
             ),
             for (final q in _questions)
               QuestionForm(
@@ -2732,12 +3495,34 @@ class ChatSenderBinding extends InheritedWidget {
     super.key,
     required this.sender,
     this.steerSender,
+    this.imageSender,
     required super.child,
   });
 
   final Future<void> Function(String sessionId, String text) sender;
   final Future<void> Function(String sessionId, String text, bool steer)?
   steerSender;
+
+  /// 带图发送(M4):null = 集成方未提供,图路径报错而非静默丢图。
+  final Future<void> Function(
+    String sessionId,
+    String text,
+    List<PendingImage> images,
+    bool steer,
+  )? imageSender;
+
+  /// 带图入口:缺省时抛错(composer 内联展示),不退化为纯文本发送 ——
+  /// 静默丢图比报错更糟。
+  static Future<void> Function(
+      String sessionId, String text, List<PendingImage> images, bool steer)
+  imageSenderOf(BuildContext context) {
+    final w = context.dependOnInheritedWidgetOfExactType<ChatSenderBinding>();
+    assert(w != null, 'ChatSenderBinding missing in tree');
+    final withImages = w!.imageSender;
+    if (withImages != null) return withImages;
+    return (id, text, images, steer) =>
+        throw StateError(tr.chat.imagesNotSupported);
+  }
 
   /// 便捷取用:普通发送(命令/skill/权限切换等 prompt 语义,无插话)。
   static Future<void> Function(String sessionId, String text) of(

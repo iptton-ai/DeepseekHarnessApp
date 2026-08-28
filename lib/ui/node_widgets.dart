@@ -16,18 +16,22 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter/services.dart';
+import 'package:markdown/markdown.dart' as md;
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
 import 'package:singleman/sessions/event_nodes.dart';
 import 'package:singleman/ui/attachment_views.dart';
 import 'package:singleman/ui/deliverables_row.dart';
+import 'package:singleman/ui/link_launcher.dart';
+import 'package:singleman/ui/markdown_image.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// 常显触控高度下限(移动可用性硬性要求)。
 const double kNodeTapHeight = 44;
 
 /// 会话流节点列表:输入 [nodes],渲染整条消息流。
-/// 折叠状态由各节点自持,节点以 seq 稳定 key 挂载 —— 列表前插/重排
-/// (加载更早历史)不会张冠李戴;重放/重建时按 key 保持展开态。
+/// 折叠状态由各节点自持,节点以 sessionId + seq + type 稳定 key 挂载 ——
+/// 列表前插/重排(加载更早历史)不会张冠李戴;会话切换也不会串用旧状态。
 class ChatNodeList extends StatefulWidget {
   const ChatNodeList({
     super.key,
@@ -37,12 +41,25 @@ class ChatNodeList extends StatefulWidget {
     this.attachmentFetcher,
     this.onFork,
     this.onOpenSubagent,
+    this.hasOlder = false,
+    this.loadingOlder = false,
+    this.onLoadOlder,
   });
   final List<ChatNode> nodes;
 
   /// 图片附件渲染(W2-C):会话 id + 共享 fetcher;缺席时图片引用不渲染。
   final String? sessionId;
   final AttachmentFetchView? attachmentFetcher;
+
+  /// 是否还有更早历史:顶部「加载更早」按钮的显示门控
+  ///(对齐 web ChatView 顶部手动按钮,非滚动自动触发)。
+  final bool hasOlder;
+
+  /// 加载进行中:按钮禁用 + 「加载中…」文案(防重入)。
+  final bool loadingOlder;
+
+  /// 点击「加载更早」:由调用方拉上一页并前插;列表侧负责锚定补偿。
+  final Future<void> Function()? onLoadOlder;
 
   /// 消息操作区「分叉」回调(对齐 web MessageIconActions 的 branch):
   /// 参数 = 锚定消息 seq;缺席时分叉按钮不渲染(复制按钮始终可用)。
@@ -60,6 +77,16 @@ class _ChatNodeListState extends State<ChatNodeList> {
   final _controller = ScrollController();
   int _lastCount = 0;
   int _lastBottomSeq = 0;
+
+  /// 「加载更早」锚定补偿:点击时快照(session、当时头部 seq、
+  /// maxScrollExtent、offset)。前插帧落地(nodes.first.seq 下降且
+  /// session 未变)时按「保持距底距离」补偿 offset,视觉零跳动
+  /// (web ChatView prepend 锚定的近似);否则作废(会话切换/尾部
+  /// 追加/装载失败都不补偿)。
+  String? _anchorSession;
+  int? _anchorFirstSeq;
+  double? _anchorExtent;
+  double? _anchorOffset;
 
   /// 是否自动跟随底部。**只有真正贴底才保持 true**:
   /// 用户做过任何离开底部的滚动(拖拽或 fling)即置 false,并且
@@ -107,8 +134,7 @@ class _ChatNodeListState extends State<ChatNodeList> {
     }
     // 半屏阈值跨越:只在跨界时 setState(每 tick 重算但不重复刷新)。
     final viewport = pos.viewportDimension;
-    final past =
-        viewport > 0 && (max - pos.pixels) > viewport / 2;
+    final past = viewport > 0 && (max - pos.pixels) > viewport / 2;
     if (past != _pastThreshold) {
       _pastThreshold = past;
       _refreshJumpButton();
@@ -125,6 +151,7 @@ class _ChatNodeListState extends State<ChatNodeList> {
     if (widget.nodes.isEmpty) {
       _lastCount = 0;
       _lastBottomSeq = 0;
+      _clearAnchor();
       if (!_follow || _pastThreshold) {
         _follow = true;
         _pastThreshold = false;
@@ -143,13 +170,86 @@ class _ChatNodeListState extends State<ChatNodeList> {
       _pastThreshold = false;
       _refreshJumpButton();
     }
-    final grew = widget.nodes.length > _lastCount ||
+    // 锚定补偿触发判定:pending 快照存在 + 同会话 + 头部 seq 下降
+    //= 更早页前插帧。此帧禁用贴底跟随 snap(补偿与 snap 互斥),
+    // 下一帧起按距底距离收敛。
+    var anchoring = false;
+    final anchorSeq = _anchorFirstSeq;
+    if (anchorSeq != null) {
+      final sessionOk = _anchorSession == widget.sessionId;
+      final prepended =
+          sessionOk &&
+          widget.nodes.isNotEmpty &&
+          widget.nodes.first.seq < anchorSeq;
+      if (prepended) {
+        anchoring = true;
+        final distance = (_anchorExtent! - _anchorOffset!).clamp(
+          0.0,
+          double.infinity,
+        );
+        _clearAnchor();
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _anchorScroll(distance, 6),
+        );
+      } else if (!sessionOk) {
+        // 会话切换:快照作废,无残留补偿。
+        _clearAnchor();
+      }
+    }
+    final grew =
+        widget.nodes.length > _lastCount ||
         widget.nodes.last.seq != _lastBottomSeq;
     _lastCount = widget.nodes.length;
     _lastBottomSeq = widget.nodes.last.seq;
-    if ((grew || sessionChanged) && _follow && !_userDrag) {
+    if ((grew || sessionChanged) && _follow && !_userDrag && !anchoring) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _snapToEnd());
     }
+  }
+
+  void _clearAnchor() {
+    _anchorSession = null;
+    _anchorFirstSeq = null;
+    _anchorExtent = null;
+    _anchorOffset = null;
+  }
+
+  /// 「加载更早」点击:快照锚定指标 → 交调用方拉页。前插帧由
+  /// [didUpdateWidget] 识别并调度 [_anchorScroll];失败/空页无前插帧,
+  /// 快照自然闲置(下次点击覆盖)。
+  Future<void> _handleLoadOlder() async {
+    final cb = widget.onLoadOlder;
+    if (cb == null || widget.loadingOlder) return;
+    if (_controller.hasClients) {
+      _anchorSession = widget.sessionId;
+      _anchorFirstSeq = widget.nodes.isEmpty ? null : widget.nodes.first.seq;
+      _anchorExtent = _controller.position.maxScrollExtent;
+      _anchorOffset = _controller.position.pixels;
+    }
+    try {
+      await cb();
+    } on Object {
+      // 静默(对齐 web):无前插帧,锚定快照作废,按钮恢复可点。
+      _clearAnchor();
+    }
+  }
+
+  /// 锚定收敛:保持距底距离(= 点击时的 extent - offset)不变。
+  /// ListView 惰性物化:一次 jumpTo 后 extent 可能继续长,需要逐帧
+  /// 追;有界(passes)防活内容下无限追。用户拖拽即让位。
+  void _anchorScroll(double distanceFromBottom, int passes) {
+    if (!mounted || !_controller.hasClients || passes <= 0 || _userDrag) {
+      return;
+    }
+    final pos = _controller.position;
+    final target = (pos.maxScrollExtent - distanceFromBottom).clamp(
+      0.0,
+      pos.maxScrollExtent,
+    );
+    if ((target - pos.pixels).abs() <= _kAtBottomEpsilon) return;
+    _controller.jumpTo(target);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _anchorScroll(distanceFromBottom, passes - 1),
+    );
   }
 
   /// 贴底收敛。ListView 惰性构建:一次 jumpTo 后新条目才物化,
@@ -168,8 +268,9 @@ class _ChatNodeListState extends State<ChatNodeList> {
     final pos = _controller.position;
     if (pos.maxScrollExtent - pos.pixels <= _kAtBottomEpsilon) return;
     _controller.jumpTo(pos.maxScrollExtent);
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _convergeToBottom(passes - 1));
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _convergeToBottom(passes - 1),
+    );
   }
 
   void _snapToEnd() => _convergeToBottom(48);
@@ -197,10 +298,11 @@ class _ChatNodeListState extends State<ChatNodeList> {
     }
     // 用户朝更早内容方向滚 → 立即停跟随并亮出「回到底部」。
     final userUp =
-        (n is UserScrollNotification && n.direction == ScrollDirection.reverse) ||
-            (n is ScrollUpdateNotification &&
-                n.dragDetails != null &&
-                (n.scrollDelta ?? 0) < 0);
+        (n is UserScrollNotification &&
+            n.direction == ScrollDirection.forward) ||
+        (n is ScrollUpdateNotification &&
+            n.dragDetails != null &&
+            (n.scrollDelta ?? 0) < 0);
     if (userUp && _follow) {
       _follow = false;
       _refreshJumpButton();
@@ -223,14 +325,30 @@ class _ChatNodeListState extends State<ChatNodeList> {
           onNotification: _onScrollNotification,
           child: ListView.builder(
             controller: _controller,
-            padding: widget.padding ?? const EdgeInsets.fromLTRB(12, 12, 12, 18),
+            padding:
+                widget.padding ?? const EdgeInsets.fromLTRB(12, 12, 12, 18),
             // 拖动列表即收键盘(iOS 标准交互;键盘挡屏实报)。
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            itemCount: widget.nodes.length,
+            // 顶部「加载更早」行占 index 0(有更早历史且带回调时),
+            // 节点整体下移一位(web ChatView 顶部手动按钮同款)。
+            itemCount:
+                widget.nodes.length +
+                (widget.hasOlder && widget.onLoadOlder != null ? 1 : 0),
             itemBuilder: (context, i) {
-              final node = widget.nodes[i];
+              if (widget.hasOlder && widget.onLoadOlder != null && i == 0) {
+                return KeyedSubtree(
+                  key: const ValueKey('load-older'),
+                  child: _loadOlderButton(),
+                );
+              }
+              final nodeIndex = (widget.hasOlder && widget.onLoadOlder != null)
+                  ? i - 1
+                  : i;
+              final node = widget.nodes[nodeIndex];
               return KeyedSubtree(
-                key: ValueKey('node-${node.seq}-${node.type}-${i == widget.nodes.length - 1 ? 'tail' : 'body'}'),
+                key: ValueKey(
+                  'node-${widget.sessionId ?? 'no-session'}-${node.seq}-${node.type}',
+                ),
                 child: _nodeWidget(context, node),
               );
             },
@@ -251,15 +369,41 @@ class _ChatNodeListState extends State<ChatNodeList> {
             child: _showJumpButton
                 ? FloatingActionButton(
                     key: const ValueKey('scroll-to-bottom'),
-                    tooltip: '滚动到底部',
+                    tooltip: tr.chat.scrollToBottomTooltip,
                     onPressed: _animateToBottom,
                     elevation: 3,
                     child: const Icon(Icons.arrow_downward_rounded),
                   )
-                : const SizedBox.shrink(key: ValueKey('scroll-to-bottom-hidden')),
+                : const SizedBox.shrink(
+                    key: ValueKey('scroll-to-bottom-hidden'),
+                  ),
           ),
         ),
       ],
+    );
+  }
+
+  /// 顶部「加载更早」行(样式与轨迹页 _loadOlderButton 同款):
+  /// 全宽 44dp OutlinedButton;loading 时禁用 + spinner + 「加载中…」。
+  Widget _loadOlderButton() {
+    final loading = widget.loadingOlder;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SizedBox(
+        height: 44,
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: loading ? null : _handleLoadOlder,
+          icon: loading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.history, size: 18),
+          label: Text(loading ? tr.chat.loadingEarlierLabel : tr.chat.loadEarlierLabel),
+        ),
+      ),
     );
   }
 
@@ -303,7 +447,10 @@ class _ChatNodeListState extends State<ChatNodeList> {
             ),
         ],
       ),
-      ChatNodeThink() => _ThinkBlock(text: node.text, streaming: node.streaming),
+      ChatNodeThink() => _ThinkBlock(
+        text: node.text,
+        streaming: node.streaming,
+      ),
       ChatNodeTool() => _ToolCard(node: node),
       ChatNodeTodo() => _TodoCard(node: node),
       ChatNodeCompaction() => _CompactionRow(node: node),
@@ -393,7 +540,7 @@ class _UserBubble extends StatelessWidget {
                     ),
                     const SizedBox(width: 3),
                     Text(
-                      '插话',
+                      tr.chat.steeringBadge,
                       key: const ValueKey('steering-badge'),
                       style: TextStyle(
                         fontSize: 10,
@@ -431,7 +578,61 @@ class _UserBubble extends StatelessWidget {
                   ),
                 ),
               ),
+            // 一键复制(web MessageIconActions copy 的移动常显版;
+            // 长按选择在长消息上体验差)。视觉轻量,不抢正文。
+            _UserCopyButton(
+              text: text,
+              color: colors.onPrimaryContainer.withValues(alpha: .6),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 用户气泡内的一键复制按钮(✓ 反馈 800ms,与 _AssistantActions 同模式)。
+class _UserCopyButton extends StatefulWidget {
+  const _UserCopyButton({required this.text, required this.color});
+  final String text;
+  final Color color;
+
+  @override
+  State<_UserCopyButton> createState() => _UserCopyButtonState();
+}
+
+class _UserCopyButtonState extends State<_UserCopyButton> {
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.text));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    Future<void>.delayed(const Duration(milliseconds: 800), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: kNodeTapHeight,
+      height: kNodeTapHeight,
+      child: IconButton(
+        key: const ValueKey('user-copy'),
+        tooltip: tr.chat.copyMessageTooltip,
+        onPressed: _copy,
+        iconSize: 14,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(
+          width: kNodeTapHeight,
+          height: kNodeTapHeight,
+        ),
+        icon: Icon(
+          _copied ? Icons.check : Icons.content_copy,
+          key: ValueKey(_copied ? 'user-copy-done' : 'user-copy-idle'),
+          size: 14,
+          color: _copied ? Theme.of(context).colorScheme.primary : widget.color,
         ),
       ),
     );
@@ -500,14 +701,24 @@ class _AssistantBubble extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              if (streaming)
-                const _LiveBadge(label: '生成中'),
+              if (streaming) _LiveBadge(label: tr.chat.generatingBadge),
             ],
           ),
           const SizedBox(height: 4),
           if (text.isNotEmpty)
             MarkdownBody(
               data: streaming ? text + ' ▍' : text,
+              // 链接外开(协议白名单 http/https/mailto;失败复制降级,
+              // 镜像 web render.tsx sanitizeUrl)。
+              onTapLink: (_, href, __) => openMarkdownLink(context, href),
+              // 内嵌图片(web renderImage 对应物):宿主 origin 重放经
+              // ApiClient(远程手机形态唯一能取回 127.0.0.1 URL 的路),
+              // 真外网直连;协议白名单外渲染 alt 占位。见 markdown_image.dart。
+              imageBuilder: (uri, _, alt) =>
+                  MarkdownHostImage(url: uri.toString(), alt: alt),
+              // 代码块自定义渲染(web CodeBlock.tsx 等价):语言 banner +
+              // 复制按钮,等宽横向滚动。
+              builders: _markdownCodeBuilders,
               styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
                   .copyWith(
                     p: const TextStyle(fontSize: 14, height: 1.5),
@@ -665,8 +876,7 @@ class _AssistantActionsState extends State<_AssistantActions> {
   String _metricsText() {
     final parts = <String>[
       if (widget.runMs != null) formatDurationMs(widget.runMs!),
-      if (widget.ttftMs != null)
-        'TTFT ${widget.ttftMs!.round()}ms',
+      if (widget.ttftMs != null) 'TTFT ${widget.ttftMs!.round()}ms',
       if (widget.tokensPerSecond != null)
         widget.tokensPerSecond! >= 100
             ? '${widget.tokensPerSecond!.round()}/s'
@@ -710,8 +920,12 @@ class _AssistantActionsState extends State<_AssistantActions> {
             ),
           ],
           IconButton(
-            tooltip: _copied ? '已复制' : '复制全文',
-            visualDensity: VisualDensity.compact,
+            tooltip: _copied ? tr.chat.copiedTooltip : tr.chat.copyFullTextTooltip,
+            constraints: const BoxConstraints.tightFor(
+              width: kNodeTapHeight,
+              height: kNodeTapHeight,
+            ),
+            padding: EdgeInsets.zero,
             onPressed: _copy,
             icon: Icon(
               _copied ? Icons.check : Icons.copy,
@@ -723,8 +937,12 @@ class _AssistantActionsState extends State<_AssistantActions> {
           ),
           if (onFork != null)
             IconButton(
-              tooltip: '从此处分叉新会话',
-              visualDensity: VisualDensity.compact,
+              tooltip: tr.chat.forkFromHereTooltip,
+              constraints: const BoxConstraints.tightFor(
+                width: kNodeTapHeight,
+                height: kNodeTapHeight,
+              ),
+              padding: EdgeInsets.zero,
               onPressed: () => onFork(widget.seq),
               icon: Icon(
                 Icons.call_split,
@@ -758,7 +976,7 @@ class _ThinkBlockState extends State<_ThinkBlock> {
   static const int _kThinkCap = 6000;
   bool get _truncated => widget.text.length > _kThinkCap;
   String get _cappedText => _truncated
-      ? '${widget.text.substring(0, _kThinkCap)}\n…(共 ${widget.text.length} 字符,已截断)'
+      ? '${widget.text.substring(0, _kThinkCap)}\n${tr.chat.thinkTruncatedSuffix(widget.text.length)}'
       : widget.text;
 
   /// 收起态标题行文本:直播中 = 正文最后一个非空行(跑马灯滚动);
@@ -766,7 +984,7 @@ class _ThinkBlockState extends State<_ThinkBlock> {
   /// 长思考(几十 KB)在高频重建下是明确的卡顿源。
   static const int _kHeadlineWindow = 800;
   String get _headline {
-    if (!widget.streaming) return '思考过程';
+    if (!widget.streaming) return tr.chat.thinkingTitle;
     final t = widget.text;
     final window = t.length > _kHeadlineWindow
         ? t.substring(t.length - _kHeadlineWindow)
@@ -776,7 +994,7 @@ class _ThinkBlockState extends State<_ThinkBlock> {
       final s = lines[i].trim();
       if (s.isNotEmpty) return s;
     }
-    return '思考中…';
+    return tr.chat.thinkingEllipsis;
   }
 
   @override
@@ -804,7 +1022,10 @@ class _ThinkBlockState extends State<_ThinkBlock> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: kNodeTapHeight),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -853,11 +1074,12 @@ class _ThinkBlockState extends State<_ThinkBlock> {
                     ),
                     if (widget.streaming && !expanded) ...[
                       Text(
-                        '思考中',
+                        tr.chat.thinkingBadge,
                         style: TextStyle(
                           fontSize: 11,
-                          color: theme.colorScheme.tertiary
-                              .withValues(alpha: .9),
+                          color: theme.colorScheme.tertiary.withValues(
+                            alpha: .9,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -903,12 +1125,14 @@ class _ThinkBlockState extends State<_ThinkBlock> {
                   child: TextButton.icon(
                     onPressed: () => showChunkedTextDialog(
                       context,
-                      title: '思考全文',
+                      title: tr.chat.thinkFullTextTitle,
                       text: widget.text,
                     ),
                     icon: const Icon(Icons.fullscreen, size: 15),
-                    label: const Text('全屏查看完整思考',
-                        style: TextStyle(fontSize: 12)),
+                    label: Text(
+                      tr.chat.viewFullThinkingLabel,
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ),
                 ),
               ),
@@ -964,8 +1188,10 @@ class _TailScrollTextState extends State<_TailScrollText>
   static const double _kSnap = 0.25; // 收敛阈值(px):小于即贴齐停表。
 
   void _onTick(Duration elapsed) {
-    final dt =
-        ((elapsed - _lastElapsed).inMicroseconds / 1e6).clamp(0.001, 0.05);
+    final dt = ((elapsed - _lastElapsed).inMicroseconds / 1e6).clamp(
+      0.001,
+      0.05,
+    );
     _lastElapsed = elapsed;
     final gap = _targetDx - _dx;
     if (gap.abs() <= _kSnap) {
@@ -1028,23 +1254,25 @@ class _TailScrollTextState extends State<_TailScrollText>
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    return LayoutBuilder(builder: (context, constraints) {
-      _viewportWidth = constraints.maxWidth;
-      _measure(scaler);
-      _retarget(); // 幂等:文本/视口/缩放任一变化后重新锚定。
-      return ClipRect(
-        child: Transform.translate(
-          offset: Offset(_dx, 0),
-          child: Text(
-            widget.text,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: widget.style,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _viewportWidth = constraints.maxWidth;
+        _measure(scaler);
+        _retarget(); // 幂等:文本/视口/缩放任一变化后重新锚定。
+        return ClipRect(
+          child: Transform.translate(
+            offset: Offset(_dx, 0),
+            child: Text(
+              widget.text,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
+              style: widget.style,
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -1074,7 +1302,9 @@ class _ToolCardState extends State<_ToolCard> {
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: .4)),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: .4),
+        ),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
@@ -1098,7 +1328,9 @@ class _ToolCardState extends State<_ToolCard> {
                   InkWell(
                     onTap: () => setState(() => _expanded = !_expanded),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: kNodeTapHeight),
+                      constraints: const BoxConstraints(
+                        minHeight: kNodeTapHeight,
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -1116,7 +1348,11 @@ class _ToolCardState extends State<_ToolCard> {
                                 ),
                               )
                             else
-                              Icon(_toolIcon(node.toolName), size: 18, color: color),
+                              Icon(
+                                _toolIcon(node.toolName),
+                                size: 18,
+                                color: color,
+                              ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Column(
@@ -1139,7 +1375,9 @@ class _ToolCardState extends State<_ToolCard> {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: theme.colorScheme.onSurfaceVariant
+                                        color: theme
+                                            .colorScheme
+                                            .onSurfaceVariant
                                             .withValues(alpha: .85),
                                       ),
                                     ),
@@ -1156,7 +1394,9 @@ class _ToolCardState extends State<_ToolCard> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: theme.colorScheme.outline,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -1172,7 +1412,12 @@ class _ToolCardState extends State<_ToolCard> {
                     ),
                   ),
                   if (_expanded) ...[
-                    Divider(height: 1, color: theme.colorScheme.outlineVariant.withValues(alpha: .35)),
+                    Divider(
+                      height: 1,
+                      color: theme.colorScheme.outlineVariant.withValues(
+                        alpha: .35,
+                      ),
+                    ),
                     _ToolDetail(node: node),
                   ],
                 ],
@@ -1207,22 +1452,27 @@ class _ToolDetail extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.errorContainer.withValues(alpha: .55),
+                  color: theme.colorScheme.errorContainer.withValues(
+                    alpha: .55,
+                  ),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  '错误: ${node.error!}',
-                  style: TextStyle(color: theme.colorScheme.error, fontSize: 12),
+                  tr.chat.toolErrorLine(node.error!),
+                  style: TextStyle(
+                    color: theme.colorScheme.error,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ),
           if (inputText.isNotEmpty) ...[
-            _detailLabel(context, '输入'),
+            _detailLabel(context, tr.chat.toolInputLabel),
             _MonoScroll(text: inputText),
           ],
           if (outputText.isNotEmpty) ...[
             const SizedBox(height: 8),
-            _detailLabel(context, '输出'),
+            _detailLabel(context, tr.chat.toolOutputLabel),
             _MonoScroll(text: outputText),
           ],
           const SizedBox(height: 6),
@@ -1231,22 +1481,24 @@ class _ToolDetail extends StatelessWidget {
             children: [
               TextButton.icon(
                 onPressed: () {
-                  Clipboard.setData(ClipboardData(text: node.output?.toString() ?? outputText));
+                  Clipboard.setData(
+                    ClipboardData(text: node.output?.toString() ?? outputText),
+                  );
                   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    const SnackBar(
-                      duration: Duration(milliseconds: 1200),
-                      content: Text('已复制到剪贴板'),
+                    SnackBar(
+                      duration: const Duration(milliseconds: 1200),
+                      content: Text(tr.chat.clipboardCopiedToast),
                     ),
                   );
                 },
                 icon: const Icon(Icons.copy, size: 16),
-                label: const Text('复制'),
+                label: Text(tr.chat.copyButtonLabel),
               ),
               TextButton.icon(
                 // hover 语义改常显按钮:全屏 dialog(移动友好)。
                 onPressed: () => _openFullscreen(context),
                 icon: const Icon(Icons.fullscreen, size: 16),
-                label: const Text('全屏查看'),
+                label: Text(tr.chat.viewFullscreenButtonLabel),
               ),
             ],
           ),
@@ -1256,43 +1508,47 @@ class _ToolDetail extends StatelessWidget {
   }
 
   Widget _detailLabel(BuildContext context, String text) => Row(
-        children: [
-          Container(
-            width: 3,
-            height: 12,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: .6),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            text,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-          ),
-        ],
-      );
+    children: [
+      Container(
+        width: 3,
+        height: 12,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: .6),
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+      const SizedBox(width: 6),
+      Text(
+        text,
+        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+      ),
+    ],
+  );
 
   void _openFullscreen(BuildContext context) {
     // 分块虚拟化:巨型输出(百 KB 级)单个 SelectableText 会卡布局。
-    showChunkedTextDialog(context, title: node.toolName, text: _fullscreenText());
+    showChunkedTextDialog(
+      context,
+      title: node.toolName,
+      text: _fullscreenText(),
+    );
   }
 
   String _fullscreenText() {
-    final parts = <String>['工具: ${node.toolName}'];
+    final parts = <String>[tr.chat.toolHeaderLine(node.toolName)];
     if (node.callId != null) {
-      parts.add('调用号: ${node.callId!}');
+      parts.add(tr.chat.callIdLine(node.callId!));
     }
     final input = _formatValue(node.input);
     if (input.isNotEmpty) {
-      parts.add('\n输入:\n$input');
+      parts.add(tr.chat.toolInputBlock(input));
     }
     final output = _formatValue(node.output);
     if (output.isNotEmpty) {
-      parts.add('\n输出:\n$output');
+      parts.add(tr.chat.toolOutputBlock(output));
     }
     if (node.error != null && node.error!.isNotEmpty) {
-      parts.add('\n错误:\n${node.error!}');
+      parts.add(tr.chat.toolErrorBlock(node.error!));
     }
     return parts.join('\n');
   }
@@ -1333,7 +1589,7 @@ const int _kInlineCap = 4000;
 
 String _capForDisplay(String text) {
   if (text.length <= _kInlineCap) return text;
-  return '${text.substring(0, _kInlineCap)}\n…(共 ${text.length} 字符,已截断 —— 「全屏查看」看完整内容)';
+  return '${text.substring(0, _kInlineCap)}\n${tr.chat.displayTruncatedSuffix(text.length)}';
 }
 
 /// 分块文本查看器:按 [_kChunkChars] 切片进 ListView.builder,只构建可视块;
@@ -1356,10 +1612,12 @@ class ChunkedTextViewer extends StatelessWidget {
   Widget build(BuildContext context) {
     final chunks = <String>[];
     for (var i = 0; i < text.length; i += _kChunkChars) {
-      chunks.add(text.substring(
-        i,
-        (i + _kChunkChars) < text.length ? i + _kChunkChars : text.length,
-      ));
+      chunks.add(
+        text.substring(
+          i,
+          (i + _kChunkChars) < text.length ? i + _kChunkChars : text.length,
+        ),
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -1391,20 +1649,20 @@ void showChunkedTextDialog(
           title: Text(title, overflow: TextOverflow.ellipsis),
           actions: [
             IconButton(
-              tooltip: '复制全部',
+              tooltip: tr.chat.copyAllTooltip,
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: text));
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    duration: Duration(milliseconds: 1200),
-                    content: Text('已复制到剪贴板'),
+                  SnackBar(
+                    duration: const Duration(milliseconds: 1200),
+                    content: Text(tr.chat.clipboardCopiedToast),
                   ),
                 );
               },
               icon: const Icon(Icons.copy),
             ),
             IconButton(
-              tooltip: '关闭',
+              tooltip: tr.chat.fullscreenCloseTooltip,
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),
@@ -1460,30 +1718,31 @@ Color _statusColor(BuildContext context, ToolStatus status) {
 }
 
 String _statusLabel(ToolStatus status) => switch (status) {
-  ToolStatus.running => '运行中',
-  ToolStatus.success => '成功',
-  ToolStatus.failed => '失败',
-  ToolStatus.interrupted => '中断',
+  ToolStatus.running => tr.chat.statusRunning,
+  ToolStatus.success => tr.chat.statusSuccess,
+  ToolStatus.failed => tr.chat.statusFailed,
+  ToolStatus.interrupted => tr.chat.statusInterrupted,
 };
 
 /// 常用工具 → 人类可读名称。
 String _toolLabel(String toolName) {
   final n = toolName.toLowerCase();
   final mapped = switch (n) {
-    'bash' || 'shell' => '终端命令',
-    'read' => '读取文件',
-    'write' => '写入文件',
-    'edit' => '编辑文件',
-    'glob' => '查找文件',
-    'grep' => '搜索内容',
-    'todo_write' || 'todo' => '更新任务清单',
-    'web_search' || 'websearch' => '联网搜索',
-    'run_code' => '运行代码',
-    'ask_user_question' || 'ask' => '向你提问',
-    _ when n.contains('goal') => '目标管理',
-    _ when n.contains('skill') => '技能调用',
-    _ when n.contains('workflow') => '工作流',
-    _ when n.contains('subagent') || n.contains('agent') => '子代理',
+    'bash' || 'shell' => tr.chat.toolNameTerminal,
+    'read' => tr.chat.toolNameReadFile,
+    'write' => tr.chat.toolNameWriteFile,
+    'edit' => tr.chat.toolNameEditFile,
+    'glob' => tr.chat.toolNameFindFiles,
+    'grep' => tr.chat.toolNameSearchContent,
+    'todo_write' || 'todo' => tr.chat.toolNameUpdateTodos,
+    'web_search' || 'websearch' => tr.chat.toolNameWebSearch,
+    'run_code' => tr.chat.toolNameRunCode,
+    'ask_user_question' || 'ask' => tr.chat.toolNameAskUser,
+    _ when n.contains('goal') => tr.chat.toolNameManageGoals,
+    _ when n.contains('skill') => tr.chat.toolNameInvokeSkill,
+    _ when n.contains('workflow') => tr.chat.toolNameWorkflowCard,
+    _ when n.contains('subagent') || n.contains('agent') =>
+      tr.chat.toolNameSubagent,
     _ => toolName,
   };
   return mapped == toolName ? toolName : '$mapped · $toolName';
@@ -1546,7 +1805,9 @@ class _TodoCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: .4)),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: .4),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1563,8 +1824,13 @@ class _TodoCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    allDone ? '计划已全部完成(${node.total} 项)' : '计划 ${node.total} 项 · 完成 ${node.done} 项',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    allDone
+                        ? tr.chat.todoAllDone(node.total)
+                        : tr.chat.todoProgress(node.total, node.done),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -1603,21 +1869,25 @@ class _CompactionRowState extends State<_CompactionRow> {
     final theme = Theme.of(context);
     final node = widget.node;
     final kindLabel = switch (node.kind) {
-      'start' => '压缩开始',
-      'end' => '压缩结束',
-      'summary' => '压缩摘要',
-      'prune' => '压缩清理',
-      _ => '压缩',
+      'start' => tr.chat.compactionStartLabel,
+      'end' => tr.chat.compactionEndLabel,
+      'summary' => tr.chat.compactionSummaryLabel,
+      'prune' => tr.chat.compactionPruneLabel,
+      _ => tr.chat.compactionGenericLabel,
     };
     final detail =
         node.summary ??
-        (node.messages != null ? '压缩 ${node.messages} 条消息' : null);
+        (node.messages != null
+            ? tr.chat.compactionMessagesDetail(node.messages!)
+            : null);
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow.withValues(alpha: .6),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: .35)),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: .35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1628,7 +1898,10 @@ class _CompactionRowState extends State<_CompactionRow> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -1708,9 +1981,9 @@ String _retryText(ChatNodeRetry node) {
   final attempt = node.attempt == null
       ? ''
       : (node.maxRetries != null
-          ? '(第 ${node.attempt}/${node.maxRetries} 次)'
-          : '(第 ${node.attempt} 次)');
-  final head = '重试$attempt';
+            ? tr.chat.retryAttemptRange(node.attempt!, node.maxRetries!)
+            : tr.chat.retryAttemptSingle(node.attempt!));
+  final head = tr.chat.retryTitle(attempt);
   final reason = node.reason;
   return reason == null || reason.isEmpty ? head : '$head: $reason';
 }
@@ -1760,7 +2033,7 @@ class _ContextRowState extends State<_ContextRow> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final node = widget.node;
-    final title = node.recall ? '上下文召回' : '上下文注入';
+    final title = node.recall ? tr.chat.contextRecallLabel : tr.chat.contextInjectLabel;
     final label = node.provenanceLabel;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
@@ -1773,7 +2046,10 @@ class _ContextRowState extends State<_ContextRow> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: kNodeTapHeight),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -1860,12 +2136,12 @@ class _CommandCard extends StatelessWidget {
     final color = failed
         ? theme.colorScheme.error
         : ok
-             ? Colors.green.shade700
-             : theme.colorScheme.primary;
-    final title = node.name == null ? '命令' : '/${node.name!}';
+        ? Colors.green.shade700
+        : theme.colorScheme.primary;
+    final title = node.name == null ? tr.chat.commandCardTitle : '/${node.name!}';
     final detail = node.done
         ? (node.outcomeText ?? (node.outcomeKind ?? ''))
-        : '执行中…';
+        : tr.chat.commandRunningStatus;
     return Container(
       key: ValueKey('command-card-${node.seq}'),
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -1923,11 +2199,11 @@ class _WorkflowRunCard extends StatelessWidget {
       _ => theme.colorScheme.primary,
     };
     final statusLabel = switch (node.status) {
-      'running' => '运行中',
-      'completed' => '已完成',
-      'failed' => '失败',
-      'cancelled' => '已取消',
-      _ => '已中断',
+      'running' => tr.chat.statusRunning,
+      'completed' => tr.chat.workflowCompletedStatus,
+      'failed' => tr.chat.statusFailed,
+      'cancelled' => tr.chat.workflowCancelledStatus,
+      _ => tr.chat.workflowInterruptedStatus,
     };
     return Container(
       key: ValueKey('workflow-card-${node.seq}'),
@@ -1956,7 +2232,9 @@ class _WorkflowRunCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: kNodeTapHeight),
+                    constraints: const BoxConstraints(
+                      minHeight: kNodeTapHeight,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -1982,7 +2260,7 @@ class _WorkflowRunCard extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '工作流 · ${node.name}',
+                              tr.chat.workflowTitled(node.name),
                               key: const ValueKey('workflow-card-title'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -2010,7 +2288,9 @@ class _WorkflowRunCard extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
                       child: Text(
-                        phase.phase == null ? '默认阶段' : '阶段 ${phase.phase}',
+                        phase.phase == null
+                            ? tr.chat.workflowDefaultPhase
+                            : tr.chat.workflowPhaseHeader(phase.phase!),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -2033,10 +2313,7 @@ class _WorkflowRunCard extends StatelessWidget {
                               Icon(
                                 _workflowMemberIcon(m.status),
                                 size: 14,
-                                color: _workflowMemberColor(
-                                  context,
-                                  m.status,
-                                ),
+                                color: _workflowMemberColor(context, m.status),
                               ),
                               const SizedBox(width: 7),
                               Expanded(
@@ -2077,11 +2354,11 @@ class _WorkflowRunCard extends StatelessWidget {
 }
 
 IconData _workflowMemberIcon(String status) => switch (status) {
-      'completed' => Icons.check_circle_outline,
-      'failed' => Icons.error_outline,
-      'cancelled' || 'interrupted' => Icons.remove_circle_outline,
-      _ => Icons.smart_toy_outlined,
-    };
+  'completed' => Icons.check_circle_outline,
+  'failed' => Icons.error_outline,
+  'cancelled' || 'interrupted' => Icons.remove_circle_outline,
+  _ => Icons.smart_toy_outlined,
+};
 
 Color _workflowMemberColor(BuildContext context, String status) {
   final scheme = Theme.of(context).colorScheme;
@@ -2094,12 +2371,12 @@ Color _workflowMemberColor(BuildContext context, String status) {
 }
 
 String _workflowMemberLabel(String status) => switch (status) {
-      'running' => '运行中',
-      'completed' => '完成',
-      'failed' => '失败',
-      'cancelled' => '取消',
-      _ => '中断',
-    };
+  'running' => tr.chat.statusRunning,
+  'completed' => tr.chat.workflowMemberDone,
+  'failed' => tr.chat.statusFailed,
+  'cancelled' => tr.chat.workflowMemberCancelled,
+  _ => tr.chat.statusInterrupted,
+};
 
 class _NoticeRow extends StatelessWidget {
   const _NoticeRow({required this.node});
@@ -2198,7 +2475,10 @@ class _UnknownRowState extends State<_UnknownRow> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: kNodeTapHeight),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -2209,7 +2489,7 @@ class _UnknownRowState extends State<_UnknownRow> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '未知事件: ${widget.node.type}',
+                        tr.chat.unknownEventLine(widget.node.type),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -2248,5 +2528,142 @@ String _formatValue(dynamic v) {
     return const JsonEncoder.withIndent('  ').convert(v);
   } catch (_) {
     return v.toString();
+  }
+}
+
+/// markdown code block(fence)的自定义渲染注册表:语言 banner(等宽
+/// 小字)+ 复制按钮(对齐 web ui-primitives CodeBlock.tsx:26-73)。
+/// markdown 包把 fence 解析为 tag 'pre',language 藏在
+/// element.attributes['class'] = 'language-<lang>'。
+final Map<String, MarkdownElementBuilder> _markdownCodeBuilders = {
+  'pre': _PreWithCopyBuilder(),
+};
+
+class _PreWithCopyBuilder extends MarkdownElementBuilder {
+  @override
+  bool isBlockElement() => true;
+
+  /// pre 的文本子节点:吞掉交给 visitElementAfterWithContext 统一渲染
+  ///(返回占位空盒;flutter_markdown 对有 builder 的 tag 走
+  /// visitText→默认 inline 断言路径会炸,必须覆写)。
+  @override
+  Widget? visitText(md.Text text, TextStyle? preferredStyle) {
+    return const SizedBox.shrink();
+  }
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    // fence AST:pre > code(class=language-<lang>) > Text(尾部带 \n)。
+    // 无语言 fence:code 无 class。
+    final child = element.children?.firstOrNull;
+    final klass = child is md.Element ? child.attributes['class'] : null;
+    final lang = klass != null && klass.startsWith('language-')
+        ? klass.substring('language-'.length)
+        : null;
+    final code = element.textContent.trimRight();
+    if (code.isEmpty) return const SizedBox.shrink();
+    return _CodeBlockWithCopy(language: lang, code: code);
+  }
+}
+
+/// 代码块:banner(语言标签 + 复制按钮)+ 等宽横向滚动体。
+/// 复制反馈沿用 _AssistantActions 的 ✓ 800ms 模式。
+class _CodeBlockWithCopy extends StatefulWidget {
+  const _CodeBlockWithCopy({required this.code, this.language});
+  final String code;
+  final String? language;
+
+  @override
+  State<_CodeBlockWithCopy> createState() => _CodeBlockWithCopyState();
+}
+
+class _CodeBlockWithCopyState extends State<_CodeBlockWithCopy> {
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.code));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    Future<void>.delayed(const Duration(milliseconds: 800), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final lang = widget.language;
+    return Container(
+      key: const ValueKey('markdown-code-block'),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 2, 2),
+            child: Row(
+              children: [
+                if (lang != null && lang.isNotEmpty)
+                  Text(
+                    lang,
+                    key: const ValueKey('code-block-lang'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                const Spacer(),
+                SizedBox(
+                  width: kNodeTapHeight,
+                  height: kNodeTapHeight,
+                  child: IconButton(
+                    key: const ValueKey('code-block-copy'),
+                    tooltip: tr.chat.codeCopyTooltip,
+                    onPressed: _copy,
+                    iconSize: 15,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: kNodeTapHeight,
+                      height: kNodeTapHeight,
+                    ),
+                    icon: Icon(
+                      _copied ? Icons.check : Icons.content_copy,
+                      key: ValueKey(
+                        _copied ? 'code-copy-done' : 'code-copy-idle',
+                      ),
+                      size: 15,
+                      color: _copied ? colors.primary : colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            child: Text(
+              widget.code,
+              style: TextStyle(
+                fontSize: 13,
+                fontFamily: 'monospace',
+                height: 1.45,
+                color: colors.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

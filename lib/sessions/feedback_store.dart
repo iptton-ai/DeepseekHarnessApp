@@ -20,6 +20,7 @@ import 'dart:async';
 
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// 远程端点方法名(斜杠命名,不在生成 RpcMethods 里)。
@@ -93,7 +94,7 @@ class FeedbackItem {
 
 /// 域异常基类:code = 服务端/本地错误码(UI 文案按 code 区分)。
 class FeedbackStoreException implements Exception {
-  const FeedbackStoreException(this.code, this.message);
+  const FeedbackStoreException(this.code, [this.message]);
   final String code;
   final String? message;
   @override
@@ -107,14 +108,21 @@ class FeedbackStoreException implements Exception {
 /// [authoritative] 为重读后的权威条目(并发删除后可能为 null → 视为未评)。
 class FeedbackVersionConflictException extends FeedbackStoreException {
   const FeedbackVersionConflictException(this.authoritative)
-      : super('version-conflict', '评分已过期,请重试');
+      : super('version-conflict');
   final FeedbackItem? authoritative;
+
+  // message 覆盖为文案注册表取值(const 构造期不能调 tr;异常抛出即展示,
+  // 整树重挂语义下不会跨语言存活)。
+  @override
+  String? get message => tr.connection.ratingStale;
 }
 
 /// 备注超长(服务端 note-too-large;UI 本地预拒同值文案)。
 class FeedbackNoteTooLargeException extends FeedbackStoreException {
-  const FeedbackNoteTooLargeException()
-      : super('note-too-large', '备注过长(上限 $kFeedbackNoteMaxBytes 字符)');
+  const FeedbackNoteTooLargeException() : super('note-too-large');
+
+  @override
+  String? get message => tr.connection.noteTooLarge(kFeedbackNoteMaxBytes);
 }
 
 /// UI 依赖的窄视图(widget 测试注入假实现,不碰 socket/HTTP)。
@@ -206,7 +214,8 @@ class FeedbackStore implements FeedbackStoreView {
     } on RpcBusinessError catch (e) {
       throw FeedbackStoreException(_rpcErrorCode(e.error), null);
     } on ApiTimeout {
-      throw const FeedbackStoreException('timeout', '反馈读取超时');
+      throw FeedbackStoreException(
+          'timeout', tr.connection.feedbackReadTimeout);
     } on CarrierError catch (e) {
       throw FeedbackStoreException('transport', e.toString());
     }
@@ -254,7 +263,8 @@ class FeedbackStore implements FeedbackStoreView {
     } on RpcBusinessError catch (e) {
       throw FeedbackStoreException(_rpcErrorCode(e.error), null);
     } on ApiTimeout {
-      throw const FeedbackStoreException('timeout', '评分请求超时');
+      throw FeedbackStoreException(
+          'timeout', tr.connection.ratingSubmitTimeout);
     } on CarrierError catch (e) {
       throw FeedbackStoreException('transport', e.toString());
     }
@@ -286,7 +296,8 @@ class FeedbackStore implements FeedbackStoreView {
     } on RpcBusinessError catch (e) {
       throw FeedbackStoreException(_rpcErrorCode(e.error), null);
     } on ApiTimeout {
-      throw const FeedbackStoreException('timeout', '评分撤回超时');
+      throw FeedbackStoreException(
+          'timeout', tr.connection.ratingWithdrawTimeout);
     } on CarrierError catch (e) {
       throw FeedbackStoreException('transport', e.toString());
     }

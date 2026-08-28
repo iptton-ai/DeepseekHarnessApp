@@ -9,11 +9,19 @@
 // rgb(245,158,11)、error 明 rgb(236,19,19)/暗 rgb(242,90,90)。
 import 'package:flutter/material.dart';
 
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/session_attention_store.dart';
 
 /// 追逐动画的 8 个外圈格(10 单位坐标系,自左上角顺时针)。
 const List<(double, double)> _kMatrixCells = [
-  (0, 0), (4, 0), (8, 0), (8, 4), (8, 8), (4, 8), (0, 8), (0, 4),
+  (0, 0),
+  (4, 0),
+  (8, 0),
+  (8, 4),
+  (8, 8),
+  (4, 8),
+  (0, 8),
+  (0, 4),
 ];
 
 /// web ongoing 蓝(static-deepseek-450)。
@@ -32,41 +40,68 @@ Color kDotErrorColor(Brightness brightness) => brightness == Brightness.dark
 
 /// 会话行 18dp 前置槽的状态点;idle 不渲染(保持标题左缘对齐)。
 class SessionStateDot extends StatelessWidget {
-  const SessionStateDot({
-    super.key,
-    required this.status,
-    this.size = 14,
-  });
+  const SessionStateDot({super.key, required this.status, this.size = 14});
 
   final SessionRowStatus status;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    late final String label;
+    late final Widget visual;
     switch (status) {
       case SessionRowStatus.idle:
-        return const SizedBox.shrink();
+        label = tr.chat.sessionDotIdle;
+        visual = const SizedBox.shrink();
+        break;
       case SessionRowStatus.running:
-        return SessionPixelChaseDot(size: size, color: kDotRunningColor);
+        label = tr.chat.sessionDotRunning;
+        visual = SessionPixelChaseDot(size: size, color: kDotRunningColor);
+        break;
       case SessionRowStatus.unread:
-        return _HaloDot(size: size, color: kDotUnreadColor);
+        label = tr.chat.sessionDotUnread;
+        visual = _HaloDot(size: size, color: kDotUnreadColor);
+        break;
       case SessionRowStatus.needsInput:
-        return _HaloDot(size: size, color: kDotNeedsInputColor);
+        label = tr.chat.sessionDotNeedsInput;
+        visual = _HaloDot(
+          size: size,
+          color: kDotNeedsInputColor,
+          icon: Icons.question_mark_rounded,
+          iconColor: Colors.black,
+        );
+        break;
       case SessionRowStatus.error:
-        return _HaloDot(
+        label = tr.chat.sessionDotError;
+        visual = _HaloDot(
           size: size,
           color: kDotErrorColor(Theme.of(context).brightness),
+          icon: Icons.priority_high_rounded,
+          iconColor: Colors.white,
         );
+        break;
     }
+    return Semantics(
+      container: true,
+      label: label,
+      child: ExcludeSemantics(child: visual),
+    );
   }
 }
 
 /// 实心态:10% 同色 halo + 60% 直径实心核(web .dot ::before/::after)。
 class _HaloDot extends StatelessWidget {
-  const _HaloDot({required this.size, required this.color});
+  const _HaloDot({
+    required this.size,
+    required this.color,
+    this.icon,
+    this.iconColor,
+  });
 
   final double size;
   final Color color;
+  final IconData? icon;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -78,11 +113,18 @@ class _HaloDot extends StatelessWidget {
         shape: BoxShape.circle,
       ),
       child: Center(
-        child: Container(
-          width: size * 0.6,
-          height: size * 0.6,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
+        child: icon == null
+            ? Container(
+                width: size * 0.6,
+                height: size * 0.6,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              )
+            : Container(
+                width: size * 0.78,
+                height: size * 0.78,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                child: Icon(icon, size: size * 0.68, color: iconColor),
+              ),
       ),
     );
   }
@@ -92,7 +134,11 @@ class _HaloDot extends StatelessWidget {
 /// 每格按「自峰值起算的相位」查阶梯亮度表(web keyframes 的等价闭式)。
 /// 公开类型:测试用它精确断言「running 行渲染追逐动画」。
 class SessionPixelChaseDot extends StatefulWidget {
-  const SessionPixelChaseDot({super.key, required this.size, required this.color});
+  const SessionPixelChaseDot({
+    super.key,
+    required this.size,
+    required this.color,
+  });
 
   final double size;
   final Color color;
@@ -131,7 +177,7 @@ class _SessionPixelChaseDotState extends State<SessionPixelChaseDot>
 
 class _ChasePainter extends CustomPainter {
   _ChasePainter({required this.animation, required this.color})
-      : super(repaint: animation);
+    : super(repaint: animation);
 
   final Animation<double> animation;
   final Color color;

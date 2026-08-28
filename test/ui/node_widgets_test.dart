@@ -8,12 +8,10 @@ import 'package:singleman/ui/node_widgets.dart';
 
 /// 360dp 宽度的移动视口包装(硬性移动形态验收)。
 Widget _wrap(Widget child) => MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: SizedBox(width: 360, height: 640, child: child),
-        ),
-      ),
-    );
+  home: Scaffold(
+    body: Center(child: SizedBox(width: 360, height: 640, child: child)),
+  ),
+);
 
 void main() {
   testWidgets('think 块默认收起,点击整行展开/再点收起', (tester) async {
@@ -26,7 +24,8 @@ void main() {
     expect(find.text('思考过程'), findsOneWidget);
     // 触控行 ≥44dp 硬性下限(量可点击行高度而非文本本身)。
     final rowSize = tester.getSize(
-        find.ancestor(of: find.text('思考过程'), matching: find.byType(InkWell)));
+      find.ancestor(of: find.text('思考过程'), matching: find.byType(InkWell)),
+    );
     expect(rowSize.height, greaterThanOrEqualTo(44));
     // 点击展开:全文可见。
     await tester.tap(find.text('思考过程'));
@@ -40,14 +39,18 @@ void main() {
 
   testWidgets('think 直播标题:先打字,满行后窗口锚定行尾向左滑(最右字符永远是最新字符)', (tester) async {
     const style = TextStyle(fontWeight: FontWeight.w600, fontSize: 13);
-    Widget build(String text) => _wrap(ChatNodeList(nodes: <ChatNode>[
+    Widget build(String text) => _wrap(
+      ChatNodeList(
+        nodes: <ChatNode>[
           ChatNodeThink(
             seq: 1,
             type: 'assistant/chunk/reasoning',
             text: text,
             streaming: true,
           ),
-        ]));
+        ],
+      ),
+    );
 
     double measure(String s) {
       final p = TextPainter(
@@ -83,11 +86,16 @@ void main() {
     final long = '短思考行' + '持续输出的超长思考行' * 12;
     await tester.pumpWidget(build(long));
     await tester.pumpAndSettle();
-    final clip = tester.renderObject(
-      find
-          .ancestor(of: find.text(long), matching: find.byType(ClipRect))
-          .first,
-    ) as RenderBox;
+    final clip =
+        tester.renderObject(
+              find
+                  .ancestor(
+                    of: find.text(long),
+                    matching: find.byType(ClipRect),
+                  )
+                  .first,
+            )
+            as RenderBox;
     final overflow1 = measure(long) - clip.size.width;
     expect(overflow1, greaterThan(0));
     expect(dxOf(long), moreOrLessEquals(-overflow1, epsilon: 0.5));
@@ -118,8 +126,12 @@ void main() {
         return null;
       },
     );
-    addTearDown(() => tester.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, null));
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
     final nodes = <ChatNode>[
       const ChatNodeAssistant(
         seq: 7,
@@ -128,20 +140,31 @@ void main() {
       ),
     ];
     int? forkedSeq;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: SizedBox(
-            width: 360,
-            height: 640,
-            child: ChatNodeList(nodes: nodes, onFork: (seq) => forkedSeq = seq),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 360,
+              height: 640,
+              child: ChatNodeList(
+                nodes: nodes,
+                onFork: (seq) => forkedSeq = seq,
+              ),
+            ),
           ),
         ),
       ),
-    ));
+    );
     // 常显操作区:复制 + 分叉;流式结束(定稿)才出现。
     expect(find.byTooltip('复制全文'), findsOneWidget);
     expect(find.byTooltip('从此处分叉新会话'), findsOneWidget);
+    final copySize = tester.getSize(find.byTooltip('复制全文'));
+    final forkSize = tester.getSize(find.byTooltip('从此处分叉新会话'));
+    expect(copySize.width, greaterThanOrEqualTo(44));
+    expect(copySize.height, greaterThanOrEqualTo(44));
+    expect(forkSize.width, greaterThanOrEqualTo(44));
+    expect(forkSize.height, greaterThanOrEqualTo(44));
     await tester.tap(find.byTooltip('复制全文'));
     await tester.pump();
     expect(copied, '复制我,全文进剪贴板');
@@ -153,27 +176,37 @@ void main() {
     await tester.pump();
     expect(forkedSeq, 7);
     // 流式消息不出现操作区(定稿才挂)。
-    await tester.pumpWidget(_wrap(ChatNodeList(nodes: <ChatNode>[
-      ChatNodeAssistant(
-        seq: 8,
-        type: 'assistant/chunk',
-        text: '生成中',
-        streaming: true,
+    await tester.pumpWidget(
+      _wrap(
+        ChatNodeList(
+          nodes: <ChatNode>[
+            ChatNodeAssistant(
+              seq: 8,
+              type: 'assistant/chunk',
+              text: '生成中',
+              streaming: true,
+            ),
+          ],
+        ),
       ),
-    ])));
+    );
     await tester.pump();
     expect(find.byTooltip('复制全文'), findsNothing);
   });
 
   testWidgets('think 生成中可展开且展开态在后续流式更新下保持', (tester) async {
-    Widget build(String text) => _wrap(ChatNodeList(nodes: <ChatNode>[
+    Widget build(String text) => _wrap(
+      ChatNodeList(
+        nodes: <ChatNode>[
           ChatNodeThink(
             seq: 2, // firstSeq 稳定:key 不随 delta 漂移
             type: 'assistant/chunk/reasoning',
             text: text,
             streaming: true,
           ),
-        ]));
+        ],
+      ),
+    );
     // 两行文本:标题=最后行「第二行」,正文是整段多行 Text ——
     // 正文断言用 textContaining(子串),标题断言用 text(全等)。
     await tester.pumpWidget(build('第一行\n第二行'));
@@ -255,7 +288,9 @@ void main() {
     // intrinsic 按卡宽折行(高 ~1900px)、实际布局横向不折行(~360px),
     // 卡片撑出 ~1.6k px 空白。Stack 化后卡片高度必须贴合实际内容。
     final output = List.generate(
-        20, (i) => 'line $i ' + List.filled(5, 'a b c d e f g h i j ').join()).join('\n');
+      20,
+      (i) => 'line $i ' + List.filled(5, 'a b c d e f g h i j ').join(),
+    ).join('\n');
     final nodes = <ChatNode>[
       ChatNodeTool(
         seq: 7,
@@ -283,7 +318,11 @@ void main() {
 
   testWidgets('assistant markdown 气泡渲染加粗与行内代码', (tester) async {
     final nodes = <ChatNode>[
-      ChatNodeAssistant(seq: 1, type: 'assistant/message', text: '**加粗结论** 与 `code` 片段'),
+      ChatNodeAssistant(
+        seq: 1,
+        type: 'assistant/message',
+        text: '**加粗结论** 与 `code` 片段',
+      ),
     ];
     await tester.pumpWidget(_wrap(ChatNodeList(nodes: nodes)));
     expect(find.textContaining('加粗结论'), findsOneWidget);
@@ -292,11 +331,15 @@ void main() {
 
   testWidgets('todo 计数卡 + 错误行 + 重试行渲染', (tester) async {
     final nodes = <ChatNode>[
-      ChatNodeTodo(seq: 4, type: 'todo/write', items: const [
-        TodoItem(title: '调研', done: true),
-        TodoItem(title: '编码'),
-        TodoItem(title: '测试'),
-      ]),
+      ChatNodeTodo(
+        seq: 4,
+        type: 'todo/write',
+        items: const [
+          TodoItem(title: '调研', done: true),
+          TodoItem(title: '编码'),
+          TodoItem(title: '测试'),
+        ],
+      ),
       ChatNodeError(seq: 5, type: 'turn/error', message: '模型调用失败'),
       ChatNodeRetry(seq: 6, type: 'llm/retry', reason: '速率限制', attempt: 2),
     ];

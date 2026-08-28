@@ -13,6 +13,7 @@
 // pending 虚线环)+ 内容文本。触控目标 ≥44dp。
 import 'package:flutter/material.dart';
 
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// 单条任务(host TodoItem:content + status 三态)。
@@ -57,11 +58,11 @@ String todoProgressLabel(List<SessionTodoItem> todos) {
   final active = todos.where((t) => t.inProgress).length;
   final pending = todos.length - done - active;
   final segments = <String>[
-    if (done > 0) '$done 已完成',
-    if (active > 0) '$active 进行中',
-    if (pending > 0) '$pending 待处理',
+    if (done > 0) tr.settings.todoDone(done),
+    if (active > 0) tr.settings.todoInProgress(active),
+    if (pending > 0) tr.settings.todoPending(pending),
   ];
-  return segments.isEmpty ? '0 项' : segments.join(' · ');
+  return segments.isEmpty ? tr.settings.todoSummaryEmpty : segments.join(' · ');
 }
 
 /// 任务面板:默认折叠,点击头行展开/收起;空清单不渲染。
@@ -83,7 +84,7 @@ class _TodoPanelState extends State<TodoPanel> {
     if (todos.isEmpty) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
     return Semantics(
-      label: '任务',
+      label: tr.settings.todoPanelTitle,
       child: Container(
         key: const ValueKey('todo-panel'),
         margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
@@ -110,7 +111,7 @@ class _TodoPanelState extends State<TodoPanel> {
                       Icon(Icons.checklist, size: 16, color: colors.primary),
                       const SizedBox(width: 8),
                       Text(
-                        '任务',
+                        tr.settings.todoPanelTitle,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,

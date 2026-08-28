@@ -6,6 +6,8 @@
 //   (方法级 403 由服务端把关,客户端只做 UI 隐藏 —— DSH-PROTOCOL §6:可达性策略不是认证)
 import 'package:flutter/material.dart';
 
+import 'package:singleman/l10n/tr.dart';
+
 /// 特权面可见性:loopback 或「经网关鉴权的远程」连接可见。
 class PrivilegeScope {
   const PrivilegeScope({required this.isLoopback, this.authenticatedRemote = false});
@@ -34,18 +36,21 @@ Future<Uri?> showConnectDialog(BuildContext context, {String? initial}) {
   return showDialog<Uri>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('连接 DSH 主机'),
+      title: Text(tr.settings.connectHostTitle),
       content: TextField(
         controller: controller,
         autofocus: true,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           hintText: 'http://192.168.1.10:3080',
-          helperText: 'LAN 主机需 dsh web --host <IP> --trusted-host <authority>',
+          helperText: tr.settings.connectLanHelper,
           isDense: true,
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr.settings.cancel),
+        ),
         FilledButton(
           onPressed: () {
             final parsed = Uri.tryParse(controller.text.trim());
@@ -53,7 +58,7 @@ Future<Uri?> showConnectDialog(BuildContext context, {String? initial}) {
               Navigator.pop(context, parsed);
             }
           },
-          child: const Text('连接'),
+          child: Text(tr.settings.connectAction),
         ),
       ],
     ),
@@ -64,12 +69,15 @@ Future<Uri?> showConnectDialog(BuildContext context, {String? initial}) {
 class PrivilegeHidden extends StatelessWidget {
   const PrivilegeHidden({super.key});
   @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.all(12),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(12),
         child: Row(children: [
-          Icon(Icons.lock_outline, size: 16),
-          SizedBox(width: 6),
-          Text('此功能仅在桌面同机(loopback)形态可用', style: TextStyle(fontSize: 12)),
+          const Icon(Icons.lock_outline, size: 16),
+          const SizedBox(width: 6),
+          Text(
+            tr.settings.privilegeHiddenNote,
+            style: const TextStyle(fontSize: 12),
+          ),
         ]),
       );
 }

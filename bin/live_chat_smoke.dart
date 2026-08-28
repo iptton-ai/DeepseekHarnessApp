@@ -14,7 +14,6 @@ import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/sessions/session_store.dart';
 import 'package:singleman/sessions/event_text.dart';
-import 'package:singleman/wire/generated/wire_generated.dart';
 
 const base = 'http://127.0.0.1:3080';
 const promptText =

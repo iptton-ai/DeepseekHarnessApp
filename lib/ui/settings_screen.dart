@@ -25,28 +25,14 @@ import 'package:flutter/material.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/credentials.dart';
 import 'package:singleman/connection/host_info.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/ui/device_name_dialog.dart';
 import 'package:singleman/sessions/settings_store.dart';
 import 'package:singleman/sessions/theme_store.dart';
 import 'package:singleman/ui/connect_config.dart';
+import 'package:singleman/ui/language_row.dart';
 import 'package:singleman/ui/theme_mode_row.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
-
-/// CAS 冲突的固定提示(web 同款恢复语义)。
-const kSettingsConflictMessage = '配置已在别处修改,已重新加载';
-
-String _hostConnectionTitle({
-  required bool connected,
-  required String machine,
-  required String disconnectedFallback,
-}) {
-  if (connected) {
-    if (machine.isEmpty) return '已连接';
-    return '已连接 · $machine';
-  }
-  if (machine.isEmpty) return disconnectedFallback;
-  return '$machine · 未连接';
-}
 
 /// 设置入口构件:集成方放侧栏底部,常驻不门控 —— 发起配对
 /// 是手机形态的必备入口,特权分区(提供方/通用)在页内按 scope 隐藏。
@@ -97,7 +83,7 @@ class SettingsEntryButton extends StatelessWidget {
     return ListTile(
       // 触控区 ≥44dp(ListTile 默认 56)。
       leading: const Icon(Icons.settings_outlined, size: 20),
-      title: const Text('设置', style: TextStyle(fontSize: 14)),
+      title: Text(tr.settings.settingsTitle, style: const TextStyle(fontSize: 14)),
       trailing: const Icon(Icons.chevron_right, size: 18),
       onTap: () => showSettingsHub(
         context,
@@ -199,15 +185,28 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   StreamSubscription<SettingsSnapshot>? _sub;
+  bool _settingsLoading = false;
+  bool _settingsLoaded = false;
+  String? _settingsError;
 
   @override
   void initState() {
     super.initState();
+    final seed = widget.store.current;
+    _settingsLoaded = seed.providers.isNotEmpty || seed.namespaces.isNotEmpty;
     _sub = widget.store.snapshots.listen((_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {
+        _settingsLoaded = true;
+        _settingsLoading = false;
+        _settingsError = null;
+      });
     });
     widget.hostStatus?.addListener(_onHostStatus);
     widget.hosts?.addListener(_onHosts);
+    if (widget.scope.showPrivilegedPanels && !_settingsLoaded) {
+      unawaited(_reload(announceError: false));
+    }
   }
 
   void _onHostStatus() {
@@ -226,12 +225,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  Future<void> _reload() async {
+  Future<void> _reload({bool announceError = true}) async {
+    if (_settingsLoading) return;
+    setState(() {
+      _settingsLoading = true;
+      _settingsError = null;
+    });
     try {
       await widget.store.refresh();
+      if (!mounted) return;
+      setState(() {
+        // 空 provider/namespace 也是合法的已加载快照。
+        _settingsLoaded = true;
+        _settingsLoading = false;
+      });
     } on Object catch (e) {
       if (!mounted) return;
-      _showError(context, '刷新失败: ${_errorText(e)}');
+      final message = tr.settings.reloadFailed(_errorText(e));
+      setState(() {
+        _settingsLoading = false;
+        _settingsError = message;
+      });
+      if (announceError) _showError(context, message);
     }
   }
 
@@ -243,59 +258,95 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final presetOptions = privileged
         ? widget.store.permissionPresetOptions
         : null;
-    final loaded = snap.providers.isNotEmpty || snap.namespaces.isNotEmpty;
+    final loaded =
+        _settingsLoaded ||
+        snap.providers.isNotEmpty ||
+        snap.namespaces.isNotEmpty;
     final hasConnection = widget.onOpenPairing != null;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('设置'),
+        title: Text(tr.settings.settingsTitle),
         actions: [
           // 刷新只作用于特权分区(settings.* 读取);非特权形态点了必 403。
           if (privileged)
             IconButton(
-              tooltip: '刷新',
-              icon: const Icon(Icons.refresh),
-              onPressed: _reload,
+              tooltip: _settingsLoading
+                  ? tr.settings.refreshing
+                  : tr.settings.refreshTooltip,
+              icon: _settingsLoading
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh),
+              onPressed: _settingsLoading ? null : _reload,
             ),
         ],
       ),
-      body: ListView(
-        children: [
-          const _SectionHeader('会话'),
-          _modelTile(context),
-          if (hasConnection) ...[
-            const Divider(height: 24),
-            const _SectionHeader('连接'),
-            ..._connectionSection(context),
-          ],
-          if (widget.theme != null) ...[
-            const Divider(height: 24),
-            const _SectionHeader('外观'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: ThemeModeRow(store: widget.theme!),
-            ),
-          ],
-          const Divider(height: 24),
-          if (privileged) ...[
-            const _SectionHeader('模型提供方'),
-            if (!loaded)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (snap.providers.isEmpty)
-              const ListTile(title: Text('无可用提供方'))
-            else
-              for (final p in snap.providers) _providerTile(context, p),
-            const Divider(height: 24),
-            const _SectionHeader('通用'),
-            if (presetOptions != null)
-              _permissionPresetTile(context, presetOptions),
-            _openDocumentTile(context),
-          ] else
-            const _PrivilegeNote(),
-          const SizedBox(height: 24),
-        ],
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              _SectionHeader(tr.settings.sectionSession),
+              _SettingsCard(children: [_modelTile(context)]),
+              if (hasConnection) ...[
+                _SectionHeader(tr.settings.sectionConnection),
+                _SettingsCard(children: _connectionSection(context)),
+              ],
+              if (widget.theme != null) ...[
+                _SectionHeader(tr.settings.sectionAppearance),
+                _SettingsCard(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                      child: ThemeModeRow(
+                        store: widget.theme!,
+                        showTitle: false,
+                      ),
+                    ),
+                    // 语言切换(紧邻主题行;选择即生效,根壳整树重挂)。
+                    const LanguageRow(),
+                  ],
+                ),
+              ],
+              if (privileged) ...[
+                _SectionHeader(tr.settings.sectionProviders),
+                _SettingsCard(
+                  children: [
+                    if (_settingsError != null && !loaded)
+                      _SettingsLoadError(
+                        message: _settingsError!,
+                        onRetry: _reload,
+                      )
+                    else if (!loaded)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (snap.providers.isEmpty)
+                      ListTile(title: Text(tr.settings.noProviders))
+                    else
+                      for (final p in snap.providers) _providerTile(context, p),
+                  ],
+                ),
+                _SectionHeader(tr.settings.sectionGeneral),
+                _SettingsCard(
+                  children: [
+                    if (presetOptions != null)
+                      _permissionPresetTile(context, presetOptions),
+                    _openDocumentTile(context),
+                  ],
+                ),
+              ] else ...[
+                const SizedBox(height: 12),
+                const _SettingsCard(children: [_PrivilegeNote()]),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -305,8 +356,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListTile(
       // ≥44dp 触控区(ListTile 默认 56)。
       leading: const Icon(Icons.tune, size: 20),
-      title: const Text('模型选择'),
-      subtitle: const Text('为当前会话选择模型与推理力度', style: TextStyle(fontSize: 12)),
+      title: Text(tr.settings.pickModel),
+      subtitle: Text(
+        tr.settings.pickModelSubtitle,
+        style: const TextStyle(fontSize: 12),
+      ),
       trailing: const Icon(Icons.chevron_right, size: 18),
       onTap: widget.onPickModel,
     );
@@ -316,10 +370,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _pairingTile(BuildContext context) {
     return ListTile(
       leading: const Icon(Icons.phonelink_ring_outlined, size: 20),
-      title: const Text('发起配对'),
-      subtitle: const Text(
-        '生成配对码,与运行 DSH 的电脑配对',
-        style: TextStyle(fontSize: 12),
+      title: Text(tr.settings.startPairing),
+      subtitle: Text(
+        tr.settings.startPairingSubtitle,
+        style: const TextStyle(fontSize: 12),
       ),
       trailing: const Icon(Icons.chevron_right, size: 18),
       onTap: widget.onOpenPairing,
@@ -370,11 +424,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context, value, _) => ListTile(
         leading: const Icon(Icons.smartphone, size: 20),
         title: Text(
-          value == null || value.isEmpty ? '本机名称' : '本机名称 · $value',
+          value == null || value.isEmpty
+              ? tr.settings.deviceNameTitle
+              : tr.settings.deviceNameWithValue(value),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        subtitle: const Text('配对时展示给电脑的设备名', style: TextStyle(fontSize: 12)),
+        subtitle: Text(
+          tr.settings.deviceNameSubtitle,
+          style: const TextStyle(fontSize: 12),
+        ),
         trailing: const Icon(Icons.edit_outlined, size: 18),
         onTap: () =>
             showDeviceNameDialog(context, current: value ?? '', onSet: onSet),
@@ -402,10 +461,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final String subtitle;
     if (isActive) {
       subtitle = up
-          ? (machine.isEmpty ? '已连接 · 会话可用' : '已连接 · $machine')
-          : '连接中断,自动重连中';
+          ? (machine.isEmpty
+                ? tr.settings.connectedSessionsAvailable
+                : tr.settings.connectedWith(machine))
+          : tr.settings.reconnectingLost;
     } else {
-      subtitle = host.hostLabel.isEmpty ? '点击切换到此主机' : host.baseUri.authority;
+      subtitle = host.hostLabel.isEmpty
+          ? tr.settings.tapToSwitchHost
+          : host.baseUri.authority;
     }
     return ListTile(
       leading: Icon(
@@ -420,13 +483,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           if (isActive && !up && widget.onReconnect != null)
             IconButton(
-              tooltip: '重连',
+              tooltip: tr.settings.reconnect,
               icon: const Icon(Icons.refresh, size: 20),
               onPressed: widget.onReconnect,
             ),
           if (widget.onRemoveHost != null)
             IconButton(
-              tooltip: '删除主机',
+              tooltip: tr.settings.removeHost,
               icon: Icon(
                 Icons.delete_outline,
                 size: 20,
@@ -447,10 +510,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _addHostTile(BuildContext context) {
     return ListTile(
       leading: const Icon(Icons.add, size: 20),
-      title: const Text('添加主机(配对)'),
-      subtitle: const Text(
-        '生成配对码,与另一台运行 DSH 的电脑配对',
-        style: TextStyle(fontSize: 12),
+      title: Text(tr.settings.addHost),
+      subtitle: Text(
+        tr.settings.addHostSubtitle,
+        style: const TextStyle(fontSize: 12),
       ),
       onTap: widget.onOpenPairing,
     );
@@ -468,17 +531,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除主机'),
+        title: Text(tr.settings.removeHost),
         content: Text(
           isActive
-              ? '将移除「$name」的配对凭证,当前连接会切换到其他已配对主机。此操作不可撤销。'
-              : '将移除「$name」的配对凭证。此操作不可撤销。',
+              ? tr.settings.removeHostActiveBody(name)
+              : tr.settings.removeHostInactiveBody(name),
           style: const TextStyle(fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(tr.settings.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -486,7 +549,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               minimumSize: const Size(96, 44),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: Text(tr.settings.delete),
           ),
         ],
       ),
@@ -495,30 +558,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await widget.onRemoveHost?.call(host.id);
   }
 
-  /// 旧形态(hosts 未注入)的状态行,语义同 _activeHostTile 但无操作按钮。
+  /// 旧形态(hosts 未注入)的状态行,语义同主机行但无操作按钮。
   Widget _connectedTile(BuildContext context) {
     final status = widget.hostStatus!.value;
     final machine = status.machine;
-    final title = _hostConnectionTitle(
-      connected: status.up,
-      machine: machine,
-      disconnectedFallback: '未连接',
-    );
+    final title;
+    if (status.up) {
+      title = machine.isEmpty
+          ? tr.settings.connected
+          : tr.settings.connectedWith(machine);
+    } else {
+      title = machine.isEmpty
+          ? tr.settings.disconnected
+          : tr.settings.disconnectedWith(machine);
+    }
     return ListTile(
       leading: Icon(
         Icons.dns_outlined,
         size: 20,
-        color: status.up ? Colors.green : Theme.of(context).colorScheme.outline,
+        color: status.up
+            ? Theme.of(context).colorScheme.tertiary
+            : Theme.of(context).colorScheme.outline,
       ),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        status.up ? 'DSH 服务在线,会话可用' : '连接中断,自动重连中',
+        status.up ? tr.settings.dshOnline : tr.settings.reconnectingLost,
         style: const TextStyle(fontSize: 12),
       ),
       trailing: Icon(
         status.up ? Icons.check_circle : Icons.sync,
         size: 18,
-        color: status.up ? Colors.green : null,
+        color: status.up ? Theme.of(context).colorScheme.tertiary : null,
       ),
     );
   }
@@ -528,9 +598,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (p.credentialRef != null) {
       subtitle = p.credentialRef!;
     } else if (p.routable) {
-      subtitle = '可路由';
+      subtitle = tr.settings.routableBadge;
     } else {
-      subtitle = '未配置';
+      subtitle = tr.settings.notConfigured;
     }
 
     return ListTile(
@@ -553,7 +623,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: Theme.of(context).colorScheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Text('自定义', style: TextStyle(fontSize: 10)),
+              child: Text(tr.settings.customBadge, style: const TextStyle(fontSize: 10)),
             ),
           ],
         ],
@@ -562,7 +632,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       trailing: Icon(
         p.routable ? Icons.bolt : Icons.chevron_right,
         size: 18,
-        color: p.routable ? Colors.green : null,
+        color: p.routable ? Theme.of(context).colorScheme.tertiary : null,
       ),
       onTap: () {
         Navigator.of(context).push(
@@ -584,11 +654,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.all(12),
+            Padding(
+              padding: const EdgeInsets.all(12),
               child: Text(
-                '默认权限预设',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                tr.settings.defaultPermissionPreset,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
             for (final o in options)
@@ -613,30 +683,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _runSafe(
       context,
       () => widget.store.scope(ns).setField(['defaultPreset'], picked),
-      success: '默认权限已更新为 ${_titleCase(picked)}',
+      success: tr.settings.permissionUpdatedTo(_titleCase(picked)),
     );
   }
 
   Widget _permissionPresetTile(BuildContext context, List<String> options) {
     final current = widget.store.currentPermissionPreset;
+    final writable = widget.store.current.writable;
     return ListTile(
       leading: const Icon(Icons.lock_outline, size: 20),
-      title: const Text('默认权限预设'),
-      subtitle: Text(current == null ? '未设置' : _titleCase(current)),
+      title: Text(tr.settings.defaultPermissionPreset),
+      subtitle: Text(current == null ? tr.settings.notSet : _titleCase(current)),
       trailing: const Icon(Icons.expand_more),
-      onTap: () => _pickPreset(context, options),
+      enabled: writable,
+      onTap: writable ? () => _pickPreset(context, options) : null,
     );
   }
 
   Widget _openDocumentTile(BuildContext context) {
+    final available = widget.store.current.hasDocument;
     return ListTile(
       leading: const Icon(Icons.description_outlined, size: 20),
-      title: const Text('打开配置文件'),
-      subtitle: const Text('settings.yaml(桌面原生编辑器打开)'),
+      title: Text(tr.settings.openConfigFile),
+      subtitle: Text(
+        available
+            ? tr.settings.openConfigAvailableSubtitle
+            : tr.settings.openConfigMissingSubtitle,
+      ),
       trailing: const Icon(Icons.chevron_right, size: 18),
-      onTap: () => _runSafe(context, () async {
-        await widget.store.openDocument();
-      }, success: '已请求打开配置文件'),
+      enabled: available,
+      onTap: available
+          ? () => _runSafe(context, () async {
+              await widget.store.openDocument();
+            }, success: tr.settings.openConfigRequested)
+          : null,
     );
   }
 
@@ -646,16 +726,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('风险确认:完全访问'),
-        content: const Text(
-          '「完全访问」(danger-full-access)将授予工具不受限的文件系统与命令执行权限,'
-          '影响之后创建的所有会话。请确认你理解并接受此风险。',
-          style: TextStyle(fontSize: 13),
+        title: Text(tr.settings.dangerConfirmTitle),
+        content: Text(
+          tr.settings.dangerConfirmBody,
+          style: const TextStyle(fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(tr.settings.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -663,7 +742,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               minimumSize: const Size(96, 44),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('我了解风险,继续'),
+            child: Text(tr.settings.dangerConfirmAccept),
           ),
         ],
       ),
@@ -687,6 +766,13 @@ class _ProviderEditPage extends StatefulWidget {
 class _ProviderEditPageState extends State<_ProviderEditPage> {
   final _keyController = TextEditingController();
   final _baseURLController = TextEditingController();
+  bool _obscureKey = true;
+  bool _savingKey = false;
+  bool _savingBaseURL = false;
+  bool _applyingModels = false;
+  bool _deleting = false;
+  String? _keyError;
+  String? _baseURLError;
   bool _discovering = false;
   List<DiscoveredModelView>? _discovered;
   final Set<int> _selectedModels = <int>{};
@@ -705,38 +791,62 @@ class _ProviderEditPageState extends State<_ProviderEditPage> {
   }
 
   Future<void> _saveKey() async {
+    if (_savingKey || !widget.store.current.writable) return;
     final value = _keyController.text.trim();
     if (value.isEmpty) {
-      _showError(context, '请输入 API 密钥');
+      setState(() => _keyError = tr.settings.apiKeyRequired);
       return;
     }
     final ref = widget.entry.credentialRef;
     if (ref == null) {
-      _showError(context, '该提供方没有关联凭据引用(apiKeyEnv),无法写入密钥');
+      setState(() => _keyError = tr.settings.credentialRefMissing);
       return;
     }
-    final ok = await _runSafe(
-      context,
-      () => widget.store.setCredential(ref, value),
-      success: '密钥已保存',
-    );
-    if (ok && mounted) _keyController.clear();
+    setState(() {
+      _savingKey = true;
+      _keyError = null;
+    });
+    try {
+      final ok = await _runSafe(
+        context,
+        () => widget.store.setCredential(ref, value),
+        success: tr.settings.keySaved,
+      );
+      // 请求期间用户若已输入下一份密钥，不得把新草稿一起清掉。
+      if (ok && mounted && _keyController.text.trim() == value) {
+        _keyController.clear();
+      }
+    } finally {
+      if (mounted) setState(() => _savingKey = false);
+    }
   }
 
   Future<void> _saveBaseURL() async {
+    if (_savingBaseURL || !widget.store.current.writable) return;
     final value = _baseURLController.text.trim();
-    if (value.isEmpty) {
-      _showError(context, '请输入 Base URL');
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      setState(() => _baseURLError = tr.settings.invalidBaseUrl);
       return;
     }
-    await _runSafe(
-      context,
-      () => widget.store.scope(widget.entry.namespace).setField([
-        ...widget.entry.settingsPath,
-        'baseURL',
-      ], value),
-      success: 'Base URL 已保存',
-    );
+    setState(() {
+      _savingBaseURL = true;
+      _baseURLError = null;
+    });
+    try {
+      await _runSafe(
+        context,
+        () => widget.store.scope(widget.entry.namespace).setField([
+          ...widget.entry.settingsPath,
+          'baseURL',
+        ], value),
+        success: tr.settings.baseUrlSaved,
+      );
+    } finally {
+      if (mounted) setState(() => _savingBaseURL = false);
+    }
   }
 
   /// 获取可用模型:按当前草稿(未保存的 baseURL/密钥)询问主机。
@@ -767,35 +877,42 @@ class _ProviderEditPageState extends State<_ProviderEditPage> {
 
   /// 应用勾选的可用模型(整体替换 models 数组,web 同款语义)。
   Future<void> _applyDiscovered() async {
+    if (_applyingModels || !widget.store.current.writable) return;
     final selected = [
       for (final i in _selectedModels) _discovered![i].toJson(),
     ];
-    await _runSafe(
-      context,
-      () => widget.store.scope(widget.entry.namespace).setField([
-        ...widget.entry.settingsPath,
-        'models',
-      ], selected),
-      success: '模型列表已更新',
-    );
+    setState(() => _applyingModels = true);
+    try {
+      await _runSafe(
+        context,
+        () => widget.store.scope(widget.entry.namespace).setField([
+          ...widget.entry.settingsPath,
+          'models',
+        ], selected),
+        success: tr.settings.modelsUpdated,
+      );
+    } finally {
+      if (mounted) setState(() => _applyingModels = false);
+    }
   }
 
   Future<void> _confirmDelete() async {
-    final refNote = widget.entry.credentialRef != null
-        ? ',并清除其关联凭据 ${widget.entry.credentialRef}'
-        : '';
+    if (_deleting || !widget.store.current.writable) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除提供方'),
+        title: Text(tr.settings.deleteProvider),
         content: Text(
-          '将删除「${widget.entry.displayName}」的配置$refNote。此操作不可撤销。',
+          tr.settings.deleteProviderBody(
+            widget.entry.displayName,
+            widget.entry.credentialRef,
+          ),
           style: const TextStyle(fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(tr.settings.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -803,143 +920,193 @@ class _ProviderEditPageState extends State<_ProviderEditPage> {
               minimumSize: const Size(96, 44),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: Text(tr.settings.delete),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
-    final ok = await _runSafe(context, () async {
-      await widget.store
-          .scope(widget.entry.namespace)
-          .unsetField(widget.entry.settingsPath);
-      final ref = widget.entry.credentialRef;
-      if (ref != null) await widget.store.unsetCredential(ref);
-    }, success: '已删除');
-    if (ok && mounted) Navigator.of(context).pop();
+    setState(() => _deleting = true);
+    try {
+      final ok = await _runSafe(context, () async {
+        await widget.store
+            .scope(widget.entry.namespace)
+            .unsetField(widget.entry.settingsPath);
+        final ref = widget.entry.credentialRef;
+        if (ref != null) await widget.store.unsetCredential(ref);
+      }, success: tr.settings.deleted);
+      if (ok && mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
-    return Scaffold(
-      appBar: AppBar(title: Text(entry.displayName)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _statusRow(context, entry),
-          const SizedBox(height: 16),
-          _fieldLabel(
-            context,
-            'API 密钥',
-            badge: entry.configured ? '已配置' : null,
-          ),
-          TextField(
-            controller: _keyController,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: const InputDecoration(
-              hintText: '输入密钥以覆盖(值只写,不清显)',
-              border: OutlineInputBorder(),
-              isDense: true,
+    final writable = widget.store.current.writable;
+    final transactionBusy =
+        _savingKey || _savingBaseURL || _applyingModels || _deleting;
+    return PopScope(
+      canPop: !transactionBusy,
+      child: Scaffold(
+        appBar: AppBar(title: Text(entry.displayName)),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _statusRow(context, entry),
+            if (!writable) ...[
+              const SizedBox(height: 12),
+              const _ReadOnlySettingsNotice(),
+            ],
+            const SizedBox(height: 16),
+            _fieldLabel(
+              context,
+              tr.settings.apiKeyLabel,
+              badge: entry.configured ? tr.settings.configuredBadge : null,
             ),
-            style: const TextStyle(fontSize: 13),
-          ),
-          const SizedBox(height: 8),
-          _fullButton(onPressed: _saveKey, label: '保存密钥'),
-          const SizedBox(height: 20),
-          _fieldLabel(context, 'Base URL'),
-          TextField(
-            controller: _baseURLController,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              hintText: 'https://api.example.com/v1',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            style: const TextStyle(fontSize: 13),
-          ),
-          const SizedBox(height: 8),
-          _fullButton(onPressed: _saveBaseURL, label: '保存 Base URL'),
-          const SizedBox(height: 20),
-          _fieldLabel(context, '模型'),
-          if (entry.models.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 4),
-              child: Text('暂无模型', style: TextStyle(fontSize: 12)),
-            )
-          else
-            for (final m in entry.models) _modelRow(m),
-          const SizedBox(height: 12),
-          _fullButton(
-            onPressed: _discovering ? null : _discover,
-            label: _discovering ? '获取中…' : '获取可用模型',
-            icon: Icons.cloud_download_outlined,
-          ),
-          if (_discovering) const LinearProgressIndicator(minHeight: 2),
-          if (_discoverError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                '获取失败: ${_discoverError!}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.error,
+            TextField(
+              controller: _keyController,
+              obscureText: _obscureKey,
+              autocorrect: false,
+              enableSuggestions: false,
+              onChanged: (_) {
+                if (_keyError != null) setState(() => _keyError = null);
+              },
+              decoration: InputDecoration(
+                hintText: tr.settings.apiKeyHint,
+                errorText: _keyError,
+                suffixIcon: IconButton(
+                  tooltip: _obscureKey
+                      ? tr.settings.showKeyTooltip
+                      : tr.settings.hideKeyTooltip,
+                  onPressed: () => setState(() => _obscureKey = !_obscureKey),
+                  icon: Icon(
+                    _obscureKey
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
                 ),
               ),
+              style: const TextStyle(fontSize: 13),
             ),
-          if (_discovered != null && _discovered!.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _fieldLabel(context, '可用模型(勾选后应用)'),
-            for (var i = 0; i < _discovered!.length; i++)
-              CheckboxListTile(
-                dense: true,
-                value: _selectedModels.contains(i),
-                title: Text(
-                  _discovered![i].name ?? _discovered![i].id,
-                  style: const TextStyle(fontSize: 13),
-                ),
-                subtitle: Text(
-                  _discovered![i].id +
-                      (_discovered![i].contextWindow != null
-                          ? ' · ctx ${_formatCapacity(_discovered![i].contextWindow)}'
-                          : ''),
-                  style: const TextStyle(fontSize: 11),
-                ),
-                onChanged: (v) {
-                  setState(() {
-                    if (v == true) {
-                      _selectedModels.add(i);
-                    } else {
-                      _selectedModels.remove(i);
-                    }
-                  });
-                },
-              ),
             const SizedBox(height: 8),
             _fullButton(
-              onPressed: _selectedModels.isEmpty ? null : _applyDiscovered,
-              label: '应用所选模型',
+              onPressed: !writable || _savingKey ? null : _saveKey,
+              label: _savingKey ? tr.settings.saving : tr.settings.saveKey,
+            ),
+            const SizedBox(height: 20),
+            _fieldLabel(context, tr.settings.baseUrlLabel),
+            TextField(
+              controller: _baseURLController,
+              keyboardType: TextInputType.url,
+              onChanged: (_) {
+                if (_baseURLError != null) {
+                  setState(() => _baseURLError = null);
+                }
+              },
+              decoration: InputDecoration(
+                hintText: 'https://api.example.com/v1',
+                errorText: _baseURLError,
+              ),
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            _fullButton(
+              onPressed: !writable || _savingBaseURL ? null : _saveBaseURL,
+              label: _savingBaseURL ? tr.settings.saving : tr.settings.saveBaseUrl,
+            ),
+            const SizedBox(height: 20),
+            _fieldLabel(context, tr.settings.modelsLabel),
+            if (entry.models.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(tr.settings.noModels, style: const TextStyle(fontSize: 12)),
+              )
+            else
+              for (final m in entry.models) _modelRow(m),
+            const SizedBox(height: 12),
+            _fullButton(
+              onPressed: _discovering ? null : _discover,
+              label: _discovering
+                  ? tr.settings.discovering
+                  : tr.settings.discoverModelsAction,
+              icon: Icons.cloud_download_outlined,
+            ),
+            if (_discovering) const LinearProgressIndicator(minHeight: 2),
+            if (_discoverError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  tr.settings.discoverFailed(_discoverError!),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
+            if (_discovered != null && _discovered!.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(tr.settings.discoveredEmpty),
+              ),
+            if (_discovered != null && _discovered!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _fieldLabel(context, tr.settings.availableModelsLabel),
+              for (var i = 0; i < _discovered!.length; i++)
+                CheckboxListTile(
+                  dense: true,
+                  value: _selectedModels.contains(i),
+                  title: Text(
+                    _discovered![i].name ?? _discovered![i].id,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  subtitle: Text(
+                    _discovered![i].id +
+                        (_discovered![i].contextWindow != null
+                            ? ' · ctx ${_formatCapacity(_discovered![i].contextWindow)}'
+                            : ''),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  onChanged: (v) {
+                    setState(() {
+                      if (v == true) {
+                        _selectedModels.add(i);
+                      } else {
+                        _selectedModels.remove(i);
+                      }
+                    });
+                  },
+                ),
+              const SizedBox(height: 8),
+              _fullButton(
+                onPressed:
+                    !writable || _selectedModels.isEmpty || _applyingModels
+                    ? null
+                    : _applyDiscovered,
+                label: _applyingModels
+                    ? tr.settings.applying
+                    : tr.settings.applySelectedModels,
+              ),
+            ],
+            const Divider(height: 32),
+            _fullButton(
+              onPressed: !writable || _deleting ? null : _confirmDelete,
+              label: _deleting ? tr.settings.deleting : tr.settings.deleteProvider,
+              icon: Icons.delete_outline,
+              destructive: true,
             ),
           ],
-          const Divider(height: 32),
-          _fullButton(
-            onPressed: _confirmDelete,
-            label: '删除提供方',
-            icon: Icons.delete_outline,
-            destructive: true,
-          ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _statusRow(BuildContext context, ProviderEntry entry) {
     final (dot, label) = switch (entry.credentialStatus) {
-      CredentialStatus.configured => (Colors.green, '密钥已配置'),
-      CredentialStatus.missing => (Colors.red, '凭据缺失'),
-      CredentialStatus.none => (Colors.grey, '无凭据引用'),
+      CredentialStatus.configured => (Colors.green, tr.settings.providerKeyConfigured),
+      CredentialStatus.missing => (Colors.red, tr.settings.credentialsMissing),
+      CredentialStatus.none => (Colors.grey, tr.settings.credentialsNoRef),
     };
     return Row(
       children: [
@@ -952,9 +1119,9 @@ class _ProviderEditPageState extends State<_ProviderEditPage> {
         Text(label, style: const TextStyle(fontSize: 13)),
         if (entry.routable) ...[
           const SizedBox(width: 8),
-          const Text(
-            '可路由',
-            style: TextStyle(fontSize: 12, color: Colors.green),
+          Text(
+            tr.settings.routableBadge,
+            style: const TextStyle(fontSize: 12, color: Colors.green),
           ),
         ],
       ],
@@ -1031,23 +1198,101 @@ class _ProviderEditPageState extends State<_ProviderEditPage> {
 
 // ---- 小组件与工具 ----
 
+class _SettingsLoadError extends StatelessWidget {
+  const _SettingsLoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          Icon(
+            Icons.cloud_off_rounded,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          const SizedBox(height: 8),
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(tr.settings.retry),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ReadOnlySettingsNotice extends StatelessWidget {
+  const _ReadOnlySettingsNotice();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.secondaryContainer,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.lock_outline_rounded, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            tr.settings.readOnlyNotice,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// 非特权形态的特权分区占位说明(入口本身常驻,只有特权段隐藏)。
 class _PrivilegeNote extends StatelessWidget {
   const _PrivilegeNote();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(12),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(12),
     child: Row(
       children: [
-        Icon(Icons.lock_outline, size: 16),
-        SizedBox(width: 6),
+        const Icon(Icons.lock_outline, size: 16),
+        const SizedBox(width: 6),
         Expanded(
           child: Text(
-            '模型提供方与通用配置仅在桌面同机(loopback)或已鉴权远程形态可用',
-            style: TextStyle(fontSize: 12),
+            tr.settings.privilegeNote,
+            style: const TextStyle(fontSize: 12),
           ),
         ),
+      ],
+    ),
+  );
+}
+
+/// 设置分区统一使用有边界的 surface card；内容仍是标准 ListTile，保持
+/// 键盘、读屏和 48dp 触控行为。
+class _SettingsCard extends StatelessWidget {
+  const _SettingsCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+          children[i],
+        ],
       ],
     ),
   );
@@ -1057,14 +1302,17 @@ class _SectionHeader extends StatelessWidget {
   const _SectionHeader(this.title);
   final String title;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-    child: Text(
-      title,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: Theme.of(context).colorScheme.primary,
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: Theme.of(context).colorScheme.primary,
+        ),
       ),
     ),
   );
@@ -1077,15 +1325,27 @@ class _StatusDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (status) {
-      CredentialStatus.configured => Colors.green,
-      CredentialStatus.missing => Colors.red,
-      CredentialStatus.none => Colors.grey,
+    final colors = Theme.of(context).colorScheme;
+    final (IconData, Color, String) presentation = switch (status) {
+      CredentialStatus.configured => (
+        Icons.check_circle_rounded,
+        colors.tertiary,
+        tr.settings.semanticCredentialsConfigured,
+      ),
+      CredentialStatus.missing => (
+        Icons.error_rounded,
+        colors.error,
+        tr.settings.credentialsMissing,
+      ),
+      CredentialStatus.none => (
+        Icons.remove_circle_outline_rounded,
+        colors.onSurfaceVariant,
+        tr.settings.semanticCredentialsNone,
+      ),
     };
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    return Semantics(
+      label: presentation.$3,
+      child: Icon(presentation.$1, size: 20, color: presentation.$2),
     );
   }
 }
@@ -1145,12 +1405,12 @@ Future<bool> _runSafe(
     }
     return true;
   } on SettingsConflictError {
-    messenger.showSnackBar(
-      const SnackBar(content: Text(kSettingsConflictMessage)),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(tr.settings.conflictReloaded)));
     return false;
   } on Object catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('操作失败: ${_errorText(e)}')));
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr.settings.operationFailed(_errorText(e)))),
+    );
     return false;
   }
 }

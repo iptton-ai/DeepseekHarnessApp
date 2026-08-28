@@ -1,0 +1,17 @@
+{
+  "kind": "task",
+  "id": "impl-draft",
+  "title": "实现:草稿保存与blank复用",
+  "owner": "D",
+  "status": "done",
+  "note": "DraftStore(内存Map+600ms防抖整体落盘 ~/.singleman/drafts.json,上限500按最后写入淘汰,overridePath→HOME→path_provider,读写失败静默)顶层全局单例 main() boot 前 load;经 main→SinglemanApp→ChatScreen→_MessagePane 参数线程注入(null=旧行为);_MessagePane initState 加 controller listener 单一写路径(空串=移除,发送成功即清),_ensureLoaded 恢复草稿替代 clear();onNewSession 抽 _makeOnNewSession 工厂:workspace 非空先 reusableBlankId 四条件扫描(blank/cwd===path/sessionIds包含/未归档)复用,命中直接 select(草稿跟回),inflight map 并发合并防双击;workspaceId null 保持直接 create。flutter test 632 全绿(新增11),analyze 0 error/warning。",
+  "files": [
+    "lib/sessions/draft_store.dart",
+    "lib/sessions/session_store.dart",
+    "lib/ui/chat_screen.dart",
+    "lib/main.dart",
+    "test/sessions/draft_store_test.dart",
+    "test/sessions/blank_reuse_test.dart",
+    "test/ui/draft_restore_test.dart"
+  ]
+}

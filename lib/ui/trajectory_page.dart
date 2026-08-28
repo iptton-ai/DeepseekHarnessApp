@@ -25,6 +25,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/trajectory_model.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
@@ -252,13 +253,16 @@ class _TrajectoryPageState extends State<TrajectoryPage> {
     final items = _ensureFiltered(view);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('轨迹'),
+        title: Text(tr.trajectory.pageTitle),
         actions: [
           Center(
             child: Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Text(
-                '${view.turns.length} 轮 · ${view.between.length} 轮外',
+                tr.trajectory.turnsSummary(
+                  view.turns.length,
+                  view.between.length,
+                ),
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -278,7 +282,7 @@ class _TrajectoryPageState extends State<TrajectoryPage> {
       floatingActionButton: _showTailFab
           ? FloatingActionButton.small(
               key: const ValueKey('trajectory-scroll-to-tail'),
-              tooltip: '回到尾部',
+              tooltip: tr.trajectory.scrollToTail,
               onPressed: _jumpToTail,
               child: const Icon(Icons.vertical_align_bottom),
             )
@@ -292,7 +296,7 @@ class _TrajectoryPageState extends State<TrajectoryPage> {
       child: Row(
         children: [
           IconButton(
-            tooltip: '全部折叠',
+            tooltip: tr.trajectory.collapseAll,
             onPressed: () => setState(() {
               _collapsed
                 ..clear()
@@ -301,7 +305,7 @@ class _TrajectoryPageState extends State<TrajectoryPage> {
             icon: const Icon(Icons.unfold_less),
           ),
           IconButton(
-            tooltip: '全部展开',
+            tooltip: tr.trajectory.expandAll,
             onPressed: () => setState(_collapsed.clear),
             icon: const Icon(Icons.unfold_more),
           ),
@@ -311,13 +315,13 @@ class _TrajectoryPageState extends State<TrajectoryPage> {
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
               decoration: InputDecoration(
-                hintText: '搜索(类型/摘要)',
+                hintText: tr.trajectory.searchHint,
                 isDense: true,
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: '清空',
+                        tooltip: tr.trajectory.clearFilter,
                         icon: const Icon(Icons.close, size: 18),
                         onPressed: () {
                           _searchCtrl.clear();
@@ -448,7 +452,9 @@ class _TrajectoryPageState extends State<TrajectoryPage> {
     if (items.isEmpty && !widget.hasOlder) {
       return Center(
         child: Text(
-          _query.isEmpty ? '暂无轨迹事件' : '无匹配轨迹',
+          _query.isEmpty
+              ? tr.trajectory.emptyEvents
+              : tr.trajectory.noMatchingEvents,
           style: const TextStyle(color: Colors.grey),
         ),
       );
@@ -508,7 +514,11 @@ class _TrajectoryPageState extends State<TrajectoryPage> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.history, size: 18),
-          label: Text(_loadingOlder ? '加载中…' : '加载更早'),
+          label: Text(
+            _loadingOlder
+                ? tr.trajectory.loadingOlder
+                : tr.trajectory.loadOlder,
+          ),
         ),
       ),
     );
@@ -570,7 +580,9 @@ class _TurnHeaderCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                index > 0 ? '第 $index 轮' : '轮次',
+                index > 0
+                    ? tr.trajectory.turnAt(index)
+                    : tr.trajectory.turnFallback,
                 style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
@@ -579,7 +591,9 @@ class _TurnHeaderCard extends StatelessWidget {
               const SizedBox(width: 8),
               _chip(
                 theme,
-                turn.inProgress ? '进行中' : '已结束',
+                turn.inProgress
+                    ? tr.trajectory.statusInProgress
+                    : tr.trajectory.statusEnded,
                 turn.inProgress
                     ? Colors.blue.shade700
                     : theme.colorScheme.outline,
@@ -595,7 +609,7 @@ class _TurnHeaderCard extends StatelessWidget {
                 ),
               const SizedBox(width: 8),
               Text(
-                '${turn.rows.length} 行',
+                tr.trajectory.rowCount(turn.rows.length),
                 style: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -636,7 +650,7 @@ class _BetweenHeaderCard extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            '轮外事件($count)',
+            tr.trajectory.betweenEvents(count),
             style: TextStyle(
               fontSize: 12,
               color: theme.colorScheme.onSurfaceVariant,
@@ -765,7 +779,7 @@ class _InspectorSheet extends StatelessWidget {
     final truncated = json.length > _kJsonPreviewCap;
     final preview = truncated
         ? '${json.substring(0, _kJsonPreviewCap)}\n'
-            '…(共 ${json.length} 字符,已截断 —— 「复制全部」取完整 JSON)'
+            '${tr.trajectory.jsonTruncated(json.length)}'
         : json;
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.72,
@@ -805,14 +819,16 @@ class _InspectorSheet extends StatelessWidget {
               runSpacing: 4,
               children: [
                 _kv('seq', '${row.seq}'),
-                _kv('时间', _fmtClock(row.time)),
-                _kv('耗时', _fmtDuration(row.durationMs)),
-                if (turnNumber != null) _kv('轮次', '第 $turnNumber 轮'),
+                _kv(tr.trajectory.timeLabel, _fmtClock(row.time)),
+                _kv(tr.trajectory.elapsedLabel, _fmtDuration(row.durationMs)),
+                if (turnNumber != null)
+                  _kv(tr.trajectory.turnFallback,
+                      tr.trajectory.turnAt(turnNumber!)),
               ],
             ),
             const SizedBox(height: 14),
             Text(
-              '摘要',
+              tr.trajectory.summaryLabel,
               style: TextStyle(
                 fontSize: 12,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -830,7 +846,10 @@ class _InspectorSheet extends StatelessWidget {
             const SizedBox(height: 8),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text('原始 JSON', style: TextStyle(fontSize: 13)),
+              title: Text(
+                tr.trajectory.rawJsonLabel,
+                style: const TextStyle(fontSize: 13),
+              ),
               children: [
                 if (truncated)
                   Padding(
@@ -841,16 +860,16 @@ class _InspectorSheet extends StatelessWidget {
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: json));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              duration: Duration(milliseconds: 1200),
-                              content: Text('已复制完整 JSON'),
+                            SnackBar(
+                              duration: const Duration(milliseconds: 1200),
+                              content: Text(tr.trajectory.copiedFullJson),
                             ),
                           );
                         },
                         icon: const Icon(Icons.copy, size: 14),
-                        label: const Text(
-                          '复制全部',
-                          style: TextStyle(fontSize: 12),
+                        label: Text(
+                          tr.trajectory.copyAllLabel,
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ),
@@ -899,13 +918,33 @@ Widget _chip(ThemeData theme, String label, Color color) {
 ) {
   final scheme = Theme.of(context).colorScheme;
   return switch (role) {
-    TrajectoryRole.user => (Colors.blue.shade700, '用户', Icons.person),
-    TrajectoryRole.assistant => (Colors.teal.shade700, '助手', Icons.smart_toy),
-    TrajectoryRole.tool => (Colors.purple.shade700, '工具', Icons.construction),
-    TrajectoryRole.compaction => (Colors.brown.shade700, '压缩', Icons.compress),
-    TrajectoryRole.retry => (Colors.orange.shade800, '重试', Icons.refresh),
-    TrajectoryRole.error => (scheme.error, '错误', Icons.error_outline),
-    TrajectoryRole.other => (scheme.outline, '其他', Icons.more_horiz),
+    TrajectoryRole.user => (
+      Colors.blue.shade700,
+      tr.trajectory.roleUser,
+      Icons.person,
+    ),
+    TrajectoryRole.assistant => (
+      Colors.teal.shade700,
+      tr.trajectory.roleAssistant,
+      Icons.smart_toy,
+    ),
+    TrajectoryRole.tool => (
+      Colors.purple.shade700,
+      tr.trajectory.roleTool,
+      Icons.construction,
+    ),
+    TrajectoryRole.compaction => (
+      Colors.brown.shade700,
+      tr.trajectory.roleCompaction,
+      Icons.compress,
+    ),
+    TrajectoryRole.retry => (
+      Colors.orange.shade800,
+      tr.trajectory.roleRetry,
+      Icons.refresh,
+    ),
+    TrajectoryRole.error => (scheme.error, tr.trajectory.roleError, Icons.error_outline),
+    TrajectoryRole.other => (scheme.outline, tr.trajectory.roleOther, Icons.more_horiz),
   };
 }
 

@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'package:singleman/l10n/tr.dart';
+
 class QrScanPage extends StatefulWidget {
   const QrScanPage({super.key});
 
@@ -57,7 +59,7 @@ class _QrScanPageState extends State<QrScanPage> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text('扫码配对'),
+        title: Text(tr.pairing.qrScanTitle),
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
       ),
@@ -79,7 +81,7 @@ class _QrScanPageState extends State<QrScanPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    '对准 Mac 上 dsh web「移动接入」的二维码',
+                    tr.pairing.aimAtQrHint,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white.withValues(alpha: .9)),
                   ),
@@ -91,7 +93,9 @@ class _QrScanPageState extends State<QrScanPage> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton(
-                        tooltip: _torchOn ? '关闭手电' : '打开手电',
+                        tooltip: _torchOn
+                            ? tr.pairing.torchOffTooltip
+                            : tr.pairing.torchOnTooltip,
                         icon: Icon(
                           _torchOn ? Icons.flash_on : Icons.flash_off,
                           color: Colors.white,
@@ -104,7 +108,7 @@ class _QrScanPageState extends State<QrScanPage> {
                       const SizedBox(width: 12),
                       TextButton.icon(
                         icon: const Icon(Icons.content_paste, size: 18),
-                        label: const Text('从剪贴板粘贴'),
+                        label: Text(tr.pairing.pasteFromClipboard),
                         style: TextButton.styleFrom(
                           foregroundColor: scheme.primary,
                           backgroundColor: Colors.white.withValues(alpha: .12),
@@ -139,9 +143,8 @@ class _ErrorFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
     final message = denied
-        ? '相机权限被拒绝。\n到系统设置放开 DshAPP 的相机权限后重试,'
-            '或用系统相机扫码后在落地页点「复制」,回到这里粘贴。'
-        : '相机不可用(${error.errorCode.name})。\n可重试,或改用剪贴板粘贴邀请。';
+        ? tr.pairing.cameraDeniedMessage
+        : tr.pairing.cameraUnavailable(error.errorCode.name);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -161,12 +164,12 @@ class _ErrorFallback extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: onRetry,
-                  child: const Text('重试'),
+                  child: Text(tr.pairing.retryAction),
                 ),
                 const SizedBox(width: 12),
                 FilledButton(
                   onPressed: onPaste,
-                  child: const Text('从剪贴板粘贴'),
+                  child: Text(tr.pairing.pasteFromClipboard),
                 ),
               ],
             ),

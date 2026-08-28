@@ -3,6 +3,7 @@
 // 模式:假 CommandStoreView(不碰 socket/HTTP)。
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/sessions/command_store.dart';
 import 'package:singleman/ui/command_menu_sheet.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
@@ -29,7 +30,8 @@ class _FakeCommandStore implements CommandStoreView {
   }
 
   @override
-  Future<void> execute(String sessionId, String line) async {}
+  Future<void> execute(String sessionId, String line,
+      {List<PendingImage>? images}) async {}
 }
 
 CommandMenu _menu(List<CommandEntry> commands, List<SkillEntry> skills) =>
@@ -315,5 +317,94 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('command-item-model')));
     await tester.pumpAndSettle();
     expect(picked, ['/model']);
+  });
+
+  group('插件组(@pluginId,web ui-cordis inputTrigger 等价物)', () {
+    Future<void> _openWithPlugins(WidgetTester tester,
+        _FakeCommandStore store, List<CommandMenuItem> plugins,
+        void Function(CommandMenuItem item) onPick) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () => showCommandMenu(
+                  context,
+                  sessionId: 'session-s1',
+                  store: store,
+                  plugins: plugins,
+                  onPick: onPick,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('插件组渲染:@pluginId + purpose;标题/提示含「插件」', (tester) async {
+      final picked = <String>[];
+      final store = _FakeCommandStore();
+      store.menu = _menu([_cmd('compact', '紧凑显示')], []);
+      await _openWithPlugins(
+        tester,
+        store,
+        [
+          CommandMenuItem.plugin(pluginId: 'clock-1', purpose: '整点报时'),
+          CommandMenuItem.plugin(pluginId: 'weather-2', purpose: '天气卡片'),
+        ],
+        (item) => picked.add(item.token),
+      );
+
+      // 标题随插件组存在升级;组头独立。
+      expect(find.text('命令、技能与插件'), findsOneWidget);
+      expect(find.text('命令'), findsOneWidget);
+      expect(find.text('插件'), findsOneWidget);
+      expect(find.text('技能'), findsNothing, reason: '无 skill 时技能组不渲染');
+
+      // 行:@token + purpose + extension 图标。
+      expect(find.text('@clock-1'), findsOneWidget);
+      expect(find.text('整点报时'), findsOneWidget);
+      expect(find.text('@weather-2'), findsOneWidget);
+      expect(find.byIcon(Icons.extension_outlined), findsNWidgets(2));
+
+      // 点击 → onPick 收到 '@clock-1'(token,非 slash)。
+      await tester.tap(find.byKey(const ValueKey('command-item-clock-1')));
+      await tester.pumpAndSettle();
+      expect(picked, ['@clock-1']);
+    });
+
+    testWidgets('搜索过滤插件行;无插件时标题保持「命令与技能」', (tester) async {
+      final picked = <String>[];
+      final store = _FakeCommandStore();
+      store.menu = _menu([_cmd('compact', '紧凑显示')], []);
+      await _openWithPlugins(
+        tester,
+        store,
+        [
+          CommandMenuItem.plugin(pluginId: 'clock-1', purpose: '整点报时'),
+          CommandMenuItem.plugin(pluginId: 'weather-2', purpose: '天气卡片'),
+        ],
+        (item) => picked.add(item.token),
+      );
+
+      // 搜索 'wea':前缀命中 weather-2,子序列不命中 clock-1。
+      await tester.enterText(
+          find.byKey(const ValueKey('command-menu-search')), 'wea');
+      await tester.pump();
+      expect(find.text('@weather-2'), findsOneWidget);
+      expect(find.text('@clock-1'), findsNothing);
+      expect(find.text('/compact'), findsNothing);
+
+      // 关闭重开(无插件):标题回退,搜索提示回退,插件组不渲染。
+      await tester.tap(find.byKey(const ValueKey('command-menu-close')));
+      await tester.pumpAndSettle();
+      await _openWithPlugins(tester, store, const [], (item) {});
+      expect(find.text('命令与技能'), findsOneWidget);
+      expect(find.text('插件'), findsNothing);
+    });
   });
 }

@@ -26,6 +26,11 @@ void main() {
     // CF 形态网关域名族(zone pan2017.cn);2026-08-16 泄漏审计补
     'pan' + '2017',
   ];
+  // 公开 apps 站豁免:apps.<域> 承载隐私政策页,地址本身面向全体用户
+  // 公开(AGC 清单/隐私门页直接展示),不算内部基础设施。先摘除该子串
+  // 再匹配,其余 <域> 形态(网关/面板等)仍全部命中。2026-08-19 隐私门
+  // URL 转正式地址时开。
+  const publicAppsSite = 'apps.' + 'yltech' + '.store';
   // 防自伤自检:模式若被批量替换腐化成占位符本身,必须炸,不许静默通过。
   final neutralized = {'dsh.' + 'example' + '.com', 'example' + '.com'};
   final corrupted = patterns.where(neutralized.contains).toList();
@@ -59,8 +64,9 @@ void main() {
       continue;
     }
     for (var i = 0; i < lines.length; i++) {
+      final line = lines[i].replaceAll(publicAppsSite, '');
       for (final p in patterns) {
-        if (lines[i].contains(p)) offenders.add('$rel:${i + 1} 命中敏感模式');
+        if (line.contains(p)) offenders.add('$rel:${i + 1} 命中敏感模式');
       }
     }
   }

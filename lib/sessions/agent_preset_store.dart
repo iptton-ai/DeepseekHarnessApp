@@ -15,6 +15,7 @@ import 'dart:async';
 
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// UI 依赖的窄视图(widget 测试可注入假实现,不碰 socket)。
@@ -28,12 +29,84 @@ abstract class AgentPresetStoreView {
 
 /// 内置预设的本地显示文案(web ui-agent-preset 的 BUILT_IN_PRESET_KEYS +
 /// zh locale 对齐;注意内置 id `code` 的中文显示名是「PTC 模式」)。
-const Map<String, (String, String)> builtinPresetCopy = {
-  'standard': ('标准模式', '功能完整的编码 Agent,支持文件编辑、Shell、文件与网页检索、Skills、计划、目标、子代理和工作流。'),
-  'code': ('PTC 模式', '具备标准模式的全部能力,并通过 Code Mode SDK 呈现工具,让模型用一个 TypeScript 程序组合多步操作。'),
-  'minimal': ('极简模式', '仅提供持久 bash 与 str_replace_editor 的双工具编码 Agent。'),
-  'cordis': ('创造模式', '用于创建自定义 Agent preset:具备标准模式的全部能力,并提供运行时检查、插件实验和 preset 创作指导。'),
-};
+/// 取当前界面语言,故为 getter 而非常量表。
+Map<String, (String, String)> get builtinPresetCopy => {
+      'standard': (
+        tr.connection.presetStandardName,
+        tr.connection.presetStandardDescription,
+      ),
+      'code': (
+        tr.connection.presetCodeName,
+        tr.connection.presetCodeDescription,
+      ),
+      'minimal': (
+        tr.connection.presetMinimalName,
+        tr.connection.presetMinimalDescription,
+      ),
+      'cordis': (
+        tr.connection.presetCordisName,
+        tr.connection.presetCordisDescription,
+      ),
+    };
+
+/// 从预设切换/目录异常提取业务错误码(非业务异常返回 null)。
+///
+/// 与 composer_pro.promptErrorCode 同款胶水:code 经 toJson 读,对 codegen
+/// 变化稳健。select 的 host 拒绝面:agent-preset-locked / -not-found /
+/// -conflict / -invalid(组合挂载失败)。
+String? agentPresetErrorCode(Object error) {
+  if (error is RpcBusinessError) {
+    final code = error.error.toJson()['code'];
+    if (code is String) return code;
+  }
+  return null;
+}
+
+/// 从预设业务异常提取最可读的服务端明细(details.reason 优先,退 message)。
+///
+/// agent-preset-invalid 的 details.reason 是挂载失败的根因(如 inspect
+/// provider 占用),比 message 更可定位;非业务异常返回 null。
+String? agentPresetErrorDetail(Object error) {
+  if (error is! RpcBusinessError) return null;
+  final json = error.error.toJson();
+  final details = json['details'];
+  if (details is Map) {
+    final reason = details['reason'];
+    if (reason is String && reason.isNotEmpty) return reason;
+  }
+  final message = json['message'];
+  if (message is String && message.isNotEmpty) return message;
+  return null;
+}
+
+/// 工作模式切换业务错误码 → 用户可读文案(promptErrorMessage 同款)。
+///
+/// [serverMessage](host 的 reason/message)拼在末尾 —— 挂载失败的具体根因
+/// 常是唯一可定位的线索。agent-preset-invalid 且根因为 "is already
+/// registered" 时追加提示:常设挂载新旧代冲突 —— 组合文件在宿主运行期间
+/// 被改过(典型:dsh 升级覆写 agent.cordis.yml 而宿主未重启),旧代不
+/// 回收、重试无效,重启 dsh 主机即恢复(2026-08-22 双轮活体实验证实:
+/// 同代之下多会话共享挂载,正常使用无需重启)。
+String agentPresetErrorMessage(String? code, {String? serverMessage}) {
+  var base = switch (code) {
+    'agent-preset-invalid' => tr.connection.presetErrInvalid,
+    'agent-preset-locked' => tr.connection.presetErrLocked,
+    'agent-preset-not-found' => tr.connection.presetErrNotFound,
+    'agent-preset-conflict' => tr.connection.presetErrConflict,
+    'agent-preset-read-only' => tr.connection.presetErrReadOnly,
+    'agent-busy' => tr.connection.presetErrBusy,
+    'session-not-found' => tr.connection.presetErrSessionNotFound,
+    null => tr.connection.presetSwitchFailedFallback,
+    _ => tr.connection.presetSwitchFailedCode(code),
+  };
+  if (code == 'agent-preset-invalid' &&
+      serverMessage != null &&
+      serverMessage.contains('is already registered')) {
+    base += '\n${tr.connection.presetStaleMountHint}';
+  }
+  if (serverMessage == null || serverMessage.isEmpty) return base;
+  return '$base\n$serverMessage';
+}
 
 /// 预设显示名(web presetDisplayText 对齐):内置(trust=='system' 且 id 命中)
 /// → 本地文案;否则取 name;再退内置映射(目录未拉到时凭 id 也能出名);

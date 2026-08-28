@@ -12,20 +12,27 @@
 // - 空目录/加载失败:内联提示 + 重试(搜索词保留)
 // - 键盘弹起时 sheet 上移(MediaQuery.viewInsets)
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/command_store.dart';
 
 /// 打开斜杠命令菜单(底部 sheet)。
 ///
-/// [onPick] 收到点击项([CommandMenuItem],含 command/skill 类型);
+/// [onPick] 收到点击项([CommandMenuItem],含 command/skill/plugin 类型);
 /// 集成方自行决定派发:命令走 [CommandStoreView.execute],
 /// skill 走 prompt 文本(session.prompt,dsh-tool-skill 在 pre-step 识别
-/// '/name' token,DSH-PROTOCOL §5)。
+/// '/name' token,DSH-PROTOCOL §5);plugin 回填 '@pluginId '(web
+/// ui-cordis inputTrigger onPick 同源,发送走 prompt —— host pre-step
+/// 扫描 @pluginId 注入 reference 上下文,客户端不拦截)。
+///
+/// [plugins] 为动态 Cordis 插件行(当前会话拥有;打开时快照,不随拉取
+/// 热更 —— web lexicon 订阅的简化,重开菜单即新)。
 Future<void> showCommandMenu(
   BuildContext context, {
   required String sessionId,
   required CommandStoreView store,
   required void Function(CommandMenuItem item) onPick,
   List<CommandMenuItem> extraItems = const <CommandMenuItem>[],
+  List<CommandMenuItem> plugins = const <CommandMenuItem>[],
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -36,6 +43,7 @@ Future<void> showCommandMenu(
       store: store,
       onPick: onPick,
       extraItems: extraItems,
+      plugins: plugins,
     ),
   );
 }
@@ -46,6 +54,7 @@ class _CommandMenuSheet extends StatefulWidget {
     required this.store,
     required this.onPick,
     this.extraItems = const <CommandMenuItem>[],
+    this.plugins = const <CommandMenuItem>[],
   });
 
   final String sessionId;
@@ -55,6 +64,9 @@ class _CommandMenuSheet extends StatefulWidget {
   /// 客户端 contribution 行(web 对齐:如 /model 由客户端注册,非宿主目录),
   /// 合并进「命令」组;与宿主目录重名的项静默跳过(宿主行优先)。
   final List<CommandMenuItem> extraItems;
+
+  /// 动态 Cordis 插件行(「插件」组;@pluginId 引用)。
+  final List<CommandMenuItem> plugins;
 
   @override
   State<_CommandMenuSheet> createState() => _CommandMenuSheetState();
@@ -138,7 +150,9 @@ class _CommandMenuSheetState extends State<_CommandMenuSheet> {
         children: [
           Expanded(
             child: Text(
-              '命令与技能',
+              widget.plugins.isEmpty
+                  ? tr.cordis.menuTitleCommandsSkills
+                  : tr.cordis.menuTitleAll,
               style: Theme.of(context)
                   .textTheme
                   .titleSmall
@@ -148,7 +162,7 @@ class _CommandMenuSheetState extends State<_CommandMenuSheet> {
           // 常显关闭钮(移动端无键盘 Escape 依赖,audit §1.4)。
           IconButton(
             key: const ValueKey('command-menu-close'),
-            tooltip: '关闭',
+            tooltip: tr.cordis.closeTooltip,
             icon: const Icon(Icons.close, size: 20),
             onPressed: () => Navigator.pop(context),
           ),
@@ -164,8 +178,11 @@ class _CommandMenuSheetState extends State<_CommandMenuSheet> {
         key: const ValueKey('command-menu-search'),
         controller: _searchController,
         onChanged: (v) => setState(() => _query = v),
-        decoration: const InputDecoration(
-          hintText: '搜索命令或技能',
+        decoration: InputDecoration(
+          hintText:
+              widget.plugins.isEmpty
+                  ? tr.cordis.searchCommandsSkillsHint
+                  : tr.cordis.searchAllHint,
           prefixIcon: Icon(Icons.search, size: 18),
           isDense: true,
           border: OutlineInputBorder(),
@@ -186,7 +203,7 @@ class _CommandMenuSheetState extends State<_CommandMenuSheet> {
     final error = _loadError;
     if (error != null || menu == null) {
       return _ErrorPane(
-        message: '加载失败: ' + (error?.toString() ?? '未知错误'),
+        message: tr.cordis.loadFailedMessage(error?.toString()),
         onRetry: () => _load(force: true),
       );
     }
@@ -200,17 +217,22 @@ class _CommandMenuSheetState extends State<_CommandMenuSheet> {
     ];
     final filteredCommands = filterMenu(allCommands, _query);
     final filteredSkills = filterMenu(menu.skills, _query);
-    final hasAny = filteredCommands.isNotEmpty || filteredSkills.isNotEmpty;
+    final filteredPlugins = filterMenu(widget.plugins, _query);
+    final hasAny = filteredCommands.isNotEmpty ||
+        filteredSkills.isNotEmpty ||
+        filteredPlugins.isNotEmpty;
 
     // 扁平描述符 + ListView.builder 虚拟化:插件清单可达百级,一次性
     // children(shrinkWrap 全量测高)会卡滚动;widget 在 itemBuilder 懒构建。
     final entries = <_MenuEntry>[
       // 命令组错误位(agent-busy/失败)→ 内联提示 + 重试,菜单降级 skill-only。
       if (menu.degraded) const _MenuEntry.degraded(),
-      if (filteredCommands.isNotEmpty) const _MenuEntry.header('命令'),
+      if (filteredCommands.isNotEmpty) _MenuEntry.header(tr.cordis.groupCommandsHeader),
       for (final item in filteredCommands) _MenuEntry.item(item),
-      if (filteredSkills.isNotEmpty) const _MenuEntry.header('技能'),
+      if (filteredSkills.isNotEmpty) _MenuEntry.header(tr.cordis.groupSkillsHeader),
       for (final item in filteredSkills) _MenuEntry.item(item),
+      if (filteredPlugins.isNotEmpty) _MenuEntry.header(tr.cordis.groupPluginsHeader),
+      for (final item in filteredPlugins) _MenuEntry.item(item),
       if (!hasAny) const _MenuEntry.empty(),
     ];
     return ListView.builder(
@@ -232,7 +254,9 @@ class _CommandMenuSheetState extends State<_CommandMenuSheet> {
               padding: const EdgeInsets.all(24),
               child: Center(
                 child: Text(
-                  _query.isEmpty ? '没有可用命令或技能' : '没有匹配项',
+                  _query.isEmpty
+                      ? tr.cordis.emptyNoCommands
+                      : tr.cordis.emptyNoMatches,
                   style: TextStyle(
                       fontSize: 13, color: Theme.of(context).disabledColor),
                 ),
@@ -255,11 +279,13 @@ class _CommandMenuSheetState extends State<_CommandMenuSheet> {
         child: Row(
           children: [
             Icon(
-              item.isCommand
-                  ? Icons.terminal
-                  : (item.skillModelInvocable == false
-                      ? Icons.lock_outline
-                      : Icons.auto_awesome),
+              switch (item.kind) {
+                CommandMenuItemKind.command => Icons.terminal,
+                CommandMenuItemKind.skill => (item.skillModelInvocable == false
+                    ? Icons.lock_outline
+                    : Icons.auto_awesome),
+                CommandMenuItemKind.plugin => Icons.extension_outlined,
+              },
               size: 18,
               color: theme.colorScheme.primary,
             ),
@@ -270,7 +296,7 @@ class _CommandMenuSheetState extends State<_CommandMenuSheet> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    item.slash,
+                    item.token,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -300,7 +326,7 @@ class _CommandMenuSheetState extends State<_CommandMenuSheet> {
     final parts = <String>[];
     if (item.description.isNotEmpty) parts.add(item.description);
     if (item.hint != null && item.hint!.isNotEmpty) {
-      parts.add('输入: ' + item.hint!);
+      parts.add(tr.cordis.inputHintSuffix(item.hint!));
     }
     return parts.join(' · ');
   }
@@ -364,8 +390,8 @@ class _DegradedBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final reason = errorCode == 'agent-busy'
-        ? '该会话不提供命令(子代理会话)'
-        : ('命令目录加载失败'
+        ? tr.cordis.degradedAgentBusy
+        : (tr.cordis.degradedCatalogPrefix
             + (errorCode == null ? '' : ' (' + errorCode! + ')'));
     return Container(
       key: const ValueKey('command-menu-degraded'),
@@ -386,7 +412,7 @@ class _DegradedBanner extends StatelessWidget {
           TextButton(
             key: const ValueKey('command-menu-retry'),
             onPressed: onRetry,
-            child: const Text('重试', style: TextStyle(fontSize: 12)),
+            child: Text(tr.cordis.retryAction, style: const TextStyle(fontSize: 12)),
           ),
         ],
       ),
@@ -412,7 +438,7 @@ class _ErrorPane extends StatelessWidget {
           const SizedBox(height: 12),
           FilledButton.tonal(
             onPressed: onRetry,
-            child: const Text('重试'),
+            child: Text(tr.cordis.retryAction),
           ),
         ],
       ),

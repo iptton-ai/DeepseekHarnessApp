@@ -15,11 +15,11 @@ import 'package:path_provider/path_provider.dart';
 const String kPrivacyPolicyVersion = '2026-08-16.2';
 
 /// 完整隐私政策网页(与应用市场「隐私政策」栏同源)。
-/// 仓库内只放占位符(防泄漏围栏禁真实域名);发布/上架构建注入
-/// --dart-define=DSHAPP_PRIVACY_POLICY_URL=<真实政策页地址>(见本地发布文档)。
+/// 默认值是公开 apps 站(对全体用户可见,非内部基础设施,围栏放行);
+/// 特殊环境可用 --dart-define=DSHAPP_PRIVACY_POLICY_URL=<地址> 覆盖。
 const String kPrivacyPolicyUrl = String.fromEnvironment(
   'DSHAPP_PRIVACY_POLICY_URL',
-  defaultValue: 'https://dsh.example.com/dshapp/privacy.html',
+  defaultValue: 'https://apps.yltech.store/dshapp/privacy.html',
 );
 
 /// 同意文件内容判定:版本等于 [version] → true;缺失/损坏/陈旧 → false。

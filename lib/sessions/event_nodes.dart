@@ -1,9 +1,11 @@
-// session/event → 会话流节点提取(纯 Dart;不 import flutter)。
+// session/event → 会话流节点提取(Dart 域函数;不依赖 flutter widget 层)。
 //
 // 职责(DSH-PROTOCOL §4 + audit/conversation + 本机真实日志普查):
 // 把原始事件日志升级为 web 同款节点流 —— 用户气泡 / 助手消息(markdown)/
 // think 折叠块 / 工具卡(call+result 经 ToolEventView 配对)/ todo 计划快照 /
 // 压缩检查点 / 重试行 / 错误行 / 系统短提示 / 未知类型兜底。
+// 节点合成的人类可读引导语(固定短提示,如轮终态标题)经全局 tr 取当前语言;
+// 透传的宿主内容、工具名与参数值原样不抽。
 //
 // 事件词表对齐 dsh-session known-event-types.js(0.1.0-rc.6,真实日志普查):
 // - assistant/chunk:流式增量(data.turn/step/chunk),按 (turn,step) 折叠为
@@ -48,6 +50,7 @@
 // (无 view)也能渲染工具卡。
 import 'dart:convert';
 
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/event_text.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
@@ -765,7 +768,7 @@ class _WorkflowState {
       case 'tool-workflow/agent-start':
         if (data is Map) {
           final label =
-              data['label'] is String ? data['label'] as String : '成员';
+              data['label'] is String ? data['label'] as String : tr.trajectory.workflowMemberFallback;
           final childId =
               data['childId'] is String ? data['childId'] as String : '';
           members.add(
@@ -1507,7 +1510,7 @@ List<ChatNode> _turnEndNodes(SessionEvent event) {
         ChatNodeNotice(
           seq: event.seq,
           type: event.type,
-          title: '本轮已停止',
+          title: tr.trajectory.turnAbortedTitle,
           detail: _abortedDetail(reason),
           icon: 'stop',
         ),
@@ -1525,7 +1528,7 @@ List<ChatNode> _turnEndNodes(SessionEvent event) {
         ChatNodeNotice(
           seq: event.seq,
           type: event.type,
-          title: '输出已达长度上限',
+          title: tr.trajectory.maxTokensTitle,
           icon: 'info',
         ),
       ];
@@ -1534,8 +1537,8 @@ List<ChatNode> _turnEndNodes(SessionEvent event) {
         ChatNodeNotice(
           seq: event.seq,
           type: event.type,
-          title: '会话异常中断',
-          detail: '主机异常退出,本轮未正常结束',
+          title: tr.trajectory.sessionInterruptedTitle,
+          detail: tr.trajectory.hostCrashedDetail,
           icon: 'warning',
         ),
       ];
@@ -1550,14 +1553,16 @@ String? _abortedDetail(Map<dynamic, dynamic> reason) {
   if (cause is! Map) return null;
   switch (cause['kind']) {
     case 'user':
-      return '用户停止';
+      return tr.trajectory.abortedByUser;
     case 'parent':
-      return '父级会话停止';
+      return tr.trajectory.abortedByParent;
     case 'hook':
       final r = cause['reason'];
-      return r is String && r.isNotEmpty ? '钩子停止: $r' : '钩子停止';
+      return r is String && r.isNotEmpty
+          ? tr.trajectory.hookStoppedReason(r)
+          : tr.trajectory.hookStopped;
     case 'disposed':
-      return '会话已释放';
+      return tr.trajectory.sessionDisposedDetail;
     default:
       return null; // legacy 等粗粒度记录
   }
@@ -1576,7 +1581,7 @@ String _failureText(dynamic failure) {
     }
     if (code is String && code.isNotEmpty) return code;
   }
-  return '轮次失败';
+  return tr.trajectory.turnFailedFallback;
 }
 
 /// 内部/管道事件(真实日志普查 + known-event-types 全集):
@@ -1742,7 +1747,8 @@ List<TodoItem> _todoItems(dynamic data) {
       items.add(TodoItem(title: e));
     } else if (e is Map) {
       // 线上形状:{content, status: pending|in_progress|completed}。
-      final title = _firstString(e, ['title', 'text', 'content', 'id']) ?? '(无标题)';
+      final title = _firstString(e, ['title', 'text', 'content', 'id']) ??
+          tr.trajectory.untitledTodo;
       final status = _firstString(e, ['status', 'state']);
       final done =
           e['done'] == true ||

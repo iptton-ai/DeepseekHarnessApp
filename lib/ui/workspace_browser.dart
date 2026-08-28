@@ -13,6 +13,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/session_attention_store.dart';
 import 'package:singleman/sessions/workspace_store.dart';
 import 'package:singleman/ui/session_state_dot.dart';
@@ -31,6 +32,7 @@ class WorkspaceBrowserCallbacks {
     this.onFork,
     this.onArchive,
     this.onReorderSession,
+    this.onReorderWorkspace,
   });
 
   /// 选中某会话(打开/切换到该会话)。
@@ -64,6 +66,12 @@ class WorkspaceBrowserCallbacks {
     String? beforeSessionId,
   )?
   onReorderSession;
+
+  /// 工作区分组排序落盘:workspace.insertBefore(wsId, beforeWorkspaceId?);
+  /// null = 追加到末尾。仅真实工作区组头触发(未分组桶无注册表顺序);
+  /// 失败由调用方吞掉,store 广播收敛(web commitWorkspaceDrag 同款)。
+  final Future<void> Function(String workspaceId, String? beforeWorkspaceId)?
+      onReorderWorkspace;
 }
 
 /// 分组方式(复刻 web WorkspaceViewStore.groupBy;默认按工作区)。
@@ -73,8 +81,8 @@ enum WorkspaceGroupMode {
 
   /// 菜单文案(web locale:groupBy.workspace / groupBy.flat)。
   String get label => switch (this) {
-    WorkspaceGroupMode.workspace => '按工作区',
-    WorkspaceGroupMode.flat => '单列表',
+    WorkspaceGroupMode.workspace => tr.workspace.groupByWorkspace,
+    WorkspaceGroupMode.flat => tr.workspace.groupByFlat,
   };
 }
 
@@ -85,8 +93,8 @@ enum WorkspaceOrderMode {
 
   /// 菜单文案(web locale:orderBy.updated / orderBy.manual)。
   String get label => switch (this) {
-    WorkspaceOrderMode.updated => '最近更新',
-    WorkspaceOrderMode.manual => '手动排序',
+    WorkspaceOrderMode.updated => tr.workspace.orderByUpdated,
+    WorkspaceOrderMode.manual => tr.workspace.orderByManual,
   };
 }
 
@@ -137,6 +145,13 @@ class SessionDragPayload {
   final String title;
 }
 
+/// 工作区组头长按拖拽排序的载荷(分组模式;未分组桶不可拖)。
+class WorkspaceDragPayload {
+  const WorkspaceDragPayload({required this.workspaceId, required this.title});
+  final String workspaceId;
+  final String title;
+}
+
 class WorkspaceBrowser extends StatefulWidget {
   const WorkspaceBrowser({
     super.key,
@@ -151,6 +166,10 @@ class WorkspaceBrowser extends StatefulWidget {
     this.groupMode = WorkspaceGroupMode.workspace,
     this.orderMode = WorkspaceOrderMode.updated,
     this.loading = false,
+    this.subagentRunningCounts,
+    this.initialSubagentRunningCounts = const <String, int>{},
+    this.searchSnippets = const <String, String>{},
+    this.extraSessions = const <SessionSummary>[],
   });
 
   final WorkspaceStoreView store;
@@ -181,6 +200,24 @@ class WorkspaceBrowser extends StatefulWidget {
   /// 则照常显示旧列表,不闪空。
   final bool loading;
 
+  /// 运行中子代理计数流(sessionId → runningCount;对齐 web 行状态 chip
+  /// 「N 个子代理运行中」,rows/Rows.tsx sessionStatuses)。null = 功能
+  /// 关闭,行不渲染徽标。
+  final Stream<Map<String, int>>? subagentRunningCounts;
+
+  /// 挂载时的运行中子代理计数快照(广播流无重放,seed 防首帧缺失)。
+  final Map<String, int> initialSubagentRunningCounts;
+
+  /// 远端内容搜索命中片段(sessionId → snippet;搜索态注入)。命中行
+  /// subtitle 优先渲染 snippet(maxLines 2,小字 onSurfaceVariant),
+  /// 替代相对时间(web SearchResults 行内 snippet 同款)。
+  final Map<String, String> searchSnippets;
+
+  /// 远端内容搜索的补充行(本地标题/工作区不匹配、但内容命中且摘要
+  /// 可解析的会话;搜索态注入,渲染在本地匹配之后,按 sessionId 去重
+  /// —— 已出现在本地可见列表/归档/subagent/blank 的会被本视图过滤)。
+  final List<SessionSummary> extraSessions;
+
   @override
   State<WorkspaceBrowser> createState() => _WorkspaceBrowserState();
 }
@@ -208,9 +245,17 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
   /// 拖拽悬停目标行与其半侧(before = 插到目标行之前)。
   String? _dragOverId;
   bool _dragOverBefore = false;
+
+  /// 工作区组头拖拽的活动源与悬停目标(分组模式;与两种会话排序模式
+  /// 正交 —— web 里工作区分组顺序不受 orderBy 影响,始终可拖)。
+  WorkspaceDragPayload? _wsActiveDrag;
+  String? _wsDragOverId;
+  bool _wsDragOverBefore = false;
   StreamSubscription<List<WorkspaceView>>? _wsSub;
   StreamSubscription<List<String>>? _archSub;
   StreamSubscription<List<SessionSummary>>? _sessionSub;
+  StreamSubscription<Map<String, int>>? _subagentSub;
+  Map<String, int> _runningSubagents = const <String, int>{};
 
   @override
   void initState() {
@@ -218,6 +263,7 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     _workspaces = widget.store.currentWorkspaces;
     _archived = widget.store.currentArchivedSessionIds.toSet();
     _sessions = widget.initialSessions;
+    _runningSubagents = widget.initialSubagentRunningCounts;
     _wsSub = widget.store.workspaces.listen((l) {
       if (mounted) setState(() => _workspaces = l);
     });
@@ -227,6 +273,9 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     _sessionSub = widget.sessionStream.listen((l) {
       if (mounted) setState(() => _sessions = l);
     });
+    _subagentSub = widget.subagentRunningCounts?.listen((m) {
+      if (mounted) setState(() => _runningSubagents = m);
+    });
   }
 
   @override
@@ -234,6 +283,7 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     _wsSub?.cancel();
     _archSub?.cancel();
     _sessionSub?.cancel();
+    _subagentSub?.cancel();
     super.dispose();
   }
 
@@ -252,16 +302,18 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
               ...ungrouped,
             ], _kFlatOrderKey)
           : _applyOrder(visible, _kFlatOrderKey); // updated:updatedAt 倒序。
-      if (rows.isEmpty && _workspaces.isEmpty) {
+      final extras = _extraRows();
+      if (rows.isEmpty && _workspaces.isEmpty && extras.isEmpty) {
         return widget.loading
             ? const SessionListLoading()
             : _newSessionFallback();
       }
       return ListView.builder(
         padding: const EdgeInsets.symmetric(vertical: 4),
-        itemCount: rows.length,
-        itemBuilder: (context, i) =>
-            _sessionRow(rows[i], accountKey: _kFlatOrderKey),
+        itemCount: rows.length + extras.length,
+        itemBuilder: (context, i) => i < rows.length
+            ? _sessionRow(rows[i], accountKey: _kFlatOrderKey)
+            : _sessionRow(extras[i - rows.length], searchExtra: true),
       );
     }
 
@@ -284,6 +336,9 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
         const _WsEntry.header(''),
         if (!_collapsed.contains('')) ..._groupRowEntries('', ungrouped),
       ],
+      // 远端内容搜索补充行:本地匹配之后追加(web deriveSearchResults
+      // 本地在前、远端补充在后同构)。
+      for (final s in _extraRows()) _WsEntry.remote(s),
     ];
 
     if (entries.isEmpty) {
@@ -298,12 +353,55 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
 
   Widget _buildEntry(BuildContext context, _WsEntry e) {
     if (e is _WsHeaderEntry) {
-      return e.groupKey.isEmpty
+      final header = e.groupKey.isEmpty
           ? _ungroupedHeader()
           : _workspaceHeader(_workspaceById(e.groupKey)!);
+      // 真实工作区组头可长按拖拽重排(与排序模式正交,web 同款);
+      // 未分组桶恒在末位、无注册表顺序,不可拖也不是投放目标。
+      if (e.groupKey.isEmpty ||
+          widget.callbacks.onReorderWorkspace == null) {
+        return header;
+      }
+      final payload = WorkspaceDragPayload(
+        workspaceId: e.groupKey,
+        title: _workspaceById(e.groupKey)!.title,
+      );
+      final markerActive = _wsActiveDrag != null && _wsDragOverId == e.groupKey;
+      return _ReorderableRow<WorkspaceDragPayload>(
+        key: ValueKey('ws-header-reorder-' + e.groupKey),
+        payload: payload,
+        feedbackTitle: payload.title,
+        row: header,
+        willAccept: (d) => d.workspaceId != e.groupKey,
+        dragging: _wsActiveDrag?.workspaceId == e.groupKey,
+        markerBefore: markerActive && _wsDragOverBefore,
+        markerAfter: markerActive && !_wsDragOverBefore,
+        onDragStarted: () => setState(() => _wsActiveDrag = payload),
+        onDragEnded: () => setState(() {
+          _wsActiveDrag = null;
+          _wsDragOverId = null;
+        }),
+        onHover: (before) => setState(() {
+          _wsDragOverId = e.groupKey;
+          _wsDragOverBefore = before;
+        }),
+        onLeave: () {
+          if (_wsDragOverId == e.groupKey) {
+            setState(() => _wsDragOverId = null);
+          }
+        },
+        onDrop: (d) => _commitWorkspaceDrag(
+          d,
+          targetId: e.groupKey,
+          before: _wsDragOverBefore,
+        ),
+      );
     }
     if (e is _WsSessionEntry) {
       return _sessionRow(e.session, accountKey: e.groupKey);
+    }
+    if (e is _WsRemoteEntry) {
+      return _sessionRow(e.session, searchExtra: true);
     }
     final expand = e as _WsExpandEntry;
     return _expandButton(expand.groupKey, expand.total, expand.shown);
@@ -342,7 +440,7 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
       child: TextButton.icon(
         onPressed: () => widget.callbacks.onNewSession(null),
         icon: const Icon(Icons.add),
-        label: const Text('新建会话'),
+        label: Text(tr.workspace.newSession),
       ),
     );
   }
@@ -433,6 +531,42 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     }
   }
 
+  /// 提交一次工作区组头拖拽(复刻 web commitWorkspaceDrag 的 anchor/no-op
+  /// 判定):上半侧 = 插到目标组之前,下半侧 = 之后(末组下半侧 = 追加,
+  /// beforeWorkspaceId = null);顺序即 wire 顺序,直接远端落盘,
+  /// 响应回带由 store 广播收敛(无本地覆叠 —— web 同款)。
+  void _commitWorkspaceDrag(
+    WorkspaceDragPayload data, {
+    required String targetId,
+    required bool before,
+  }) {
+    final order = [for (final ws in _workspaces) ws.workspaceId];
+    final targetIndex = order.indexOf(targetId);
+    if (targetIndex == -1) return;
+    String? anchor;
+    if (before) {
+      anchor = targetId;
+    } else if (targetIndex + 1 < order.length) {
+      anchor = order[targetIndex + 1];
+    }
+    if (anchor == data.workspaceId) return;
+    final sourceIndex = order.indexOf(data.workspaceId);
+    if (sourceIndex == -1) return;
+    final anchorIndex = anchor == null ? order.length : order.indexOf(anchor);
+    if (anchorIndex == sourceIndex || anchorIndex == sourceIndex + 1) return;
+    unawaited(
+      widget.callbacks
+          .onReorderWorkspace!(data.workspaceId, anchor)
+          .then(
+            (_) {},
+            onError: (Object e) {
+              // web 同款:拒绝仅告警,store 广播把顺序收敛回真实状态。
+              debugPrint('workspace reorder rejected: ' + e.toString());
+            },
+          ),
+    );
+  }
+
   /// 会话所属工作区标题(搜索「工作区」时其会话整组保留)。
   String? _wsTitleOf(String sessionId) {
     for (final ws in _workspaces) {
@@ -473,7 +607,9 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
         expanded ? _expanded.remove(groupKey) : _expanded.add(groupKey);
       }),
       child: Text(
-        expanded ? '收起' : '展开其余(${total - shown})',
+        expanded
+            ? tr.workspace.collapse
+            : tr.workspace.expandRemaining(total - shown),
         style: const TextStyle(fontSize: 12),
       ),
     );
@@ -496,14 +632,42 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     ], ws.workspaceId);
   }
 
+  /// 远端内容搜索补充行:query 非空时生效;过滤归档/subagent/blank 与
+  /// 已在本地匹配列表中的 sessionId(去重;本地匹配优先)。
+  List<SessionSummary> _extraRows() {
+    if (widget.query.trim().isEmpty || widget.extraSessions.isEmpty) {
+      return const <SessionSummary>[];
+    }
+    final localIds = <String>{for (final s in _visibleSessions()) s.sessionId};
+    final out = <SessionSummary>[];
+    for (final s in widget.extraSessions) {
+      if (localIds.contains(s.sessionId)) continue;
+      localIds.add(s.sessionId); // extraSessions 内部去重。
+      if (s.origin == 'subagent' ||
+          _archived.contains(s.sessionId) ||
+          s.blank) {
+        continue;
+      }
+      out.add(s);
+    }
+    return out;
+  }
+
   bool _matches(SessionSummary s, {String? wsTitle}) {
     final query = widget.query.trim().toLowerCase();
     if (query.isEmpty) return true;
+    // rc.6 wire:title 投影是纯字符串;兼容旧嵌套 map 形态(见
+    // sessionDisplayTitle 同款双形态链)。
     final values = s.projections?.values;
     final titleValue = values == null ? null : values['title'];
-    final title = titleValue is Map && titleValue['title'] is String
-        ? titleValue['title'] as String
-        : null;
+    final String? title;
+    if (titleValue is String) {
+      title = titleValue;
+    } else if (titleValue is Map && titleValue['title'] is String) {
+      title = titleValue['title'] as String;
+    } else {
+      title = null;
+    }
     return s.sessionId.toLowerCase().contains(query) ||
         (s.cwd ?? '').toLowerCase().contains(query) ||
         (title ?? '').toLowerCase().contains(query) ||
@@ -521,19 +685,19 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
       onCreate: () => widget.callbacks.onNewSession(ws.workspaceId),
       actions: [
         _SheetAction(
-          label: '新建会话',
+          label: tr.workspace.newSession,
           icon: Icons.add,
           onTap: () => widget.callbacks.onNewSession(ws.workspaceId),
         ),
         if (widget.callbacks.onRenameWorkspace != null)
           _SheetAction(
-            label: '重命名',
+            label: tr.workspace.renameAction,
             icon: Icons.edit_outlined,
             onTap: () => _renameWorkspace(ws),
           ),
         if (widget.callbacks.onDeleteWorkspace != null)
           _SheetAction(
-            label: '删除',
+            label: tr.workspace.deleteAction,
             icon: Icons.delete_outline,
             onTap: () => _confirmDeleteWorkspace(ws),
           ),
@@ -544,13 +708,13 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
   Widget _ungroupedHeader() {
     return _headerRow(
       icon: Icons.folder_off_outlined,
-      title: '未分组',
+      title: tr.workspace.ungroupedTitle,
       groupKey: '',
       sessionCount: _ungroupedSessions().length,
       onCreate: () => widget.callbacks.onNewSession(null),
       actions: [
         _SheetAction(
-          label: '新建会话',
+          label: tr.workspace.newSession,
           icon: Icons.add,
           onTap: () => widget.callbacks.onNewSession(null),
         ),
@@ -587,7 +751,7 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
       ),
       subtitle: Text(
-        '$sessionCount 个会话',
+        tr.workspace.sessionCountLabel(sessionCount),
         style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
       ),
       onTap: () => setState(() {
@@ -599,7 +763,7 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
           // 常显「+」:在本组新建会话(web ProjectRowItem onCreate 按钮
           // 同构);触控区 44dp。
           IconButton(
-            tooltip: '在本组新建会话',
+            tooltip: tr.workspace.newSessionInGroupTooltip,
             onPressed: onCreate,
             icon: const Icon(Icons.add, size: 20),
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -616,7 +780,31 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     );
   }
 
-  Widget _sessionRow(SessionSummary s, {String accountKey = ''}) {
+  /// 行 subtitle:远端搜索命中 → snippet(maxLines 2);否则相对时间。
+  Widget? _rowSubtitle(SessionSummary s, bool selected, ColorScheme colors) {
+    final snippet = widget.searchSnippets[s.sessionId];
+    if (snippet != null && snippet.isNotEmpty) {
+      return Text(
+        snippet,
+        key: ValueKey('search-snippet-' + s.sessionId),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+      );
+    }
+    return Text(
+      sessionRelativeTime(s.updatedAt),
+      style: TextStyle(
+        fontSize: 11,
+        color: selected
+            ? colors.primary.withValues(alpha: .8)
+            : colors.onSurfaceVariant,
+      ),
+    );
+  }
+
+  Widget _sessionRow(SessionSummary s,
+      {String accountKey = '', bool searchExtra = false}) {
     final colors = Theme.of(context).colorScheme;
     final selected = s.sessionId == widget.selectedSessionId;
     final row = ListTile(
@@ -636,51 +824,87 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
           ),
         ),
       ),
-      title: Text(
-        sessionDisplayTitle(s),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-          color: selected ? colors.primary : null,
-        ),
-      ),
-      // 相对时间槽:web 仅非 blank 会话渲染(!row.blank && timeLabel),
-      // blank 行标题即「新会话」,不再占用时间槽。
-      subtitle: s.blank
-          ? null
-          : Text(
-              sessionRelativeTime(s.updatedAt),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              sessionDisplayTitle(s),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11,
-                color: selected
-                    ? colors.primary.withValues(alpha: .8)
-                    : colors.onSurfaceVariant,
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                color: selected ? colors.primary : null,
               ),
             ),
+          ),
+          // 运行中子代理徽标(web 状态 chip「N 个子代理运行中」的移动常显
+          // 版;计数 >0 才渲染,流缺席时恒不渲染)。
+          if ((_runningSubagents[s.sessionId] ?? 0) > 0)
+            Tooltip(
+              message: tr.workspace.subagentsRunningTooltip(
+                _runningSubagents[s.sessionId]!,
+              ),
+              child: Container(
+                key: ValueKey('subagent-badge-${s.sessionId}'),
+                margin: const EdgeInsets.only(left: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer.withValues(alpha: .7),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.hub_outlined,
+                      size: 11,
+                      color: colors.onPrimaryContainer,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      '${_runningSubagents[s.sessionId]}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onPrimaryContainer,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      // 相对时间槽:web 仅非 blank 会话渲染(!row.blank && timeLabel),
+      // blank 行标题即「新会话」,不再占用时间槽。搜索命中远端内容时
+      // snippet 优先(小字 maxLines 2,web SearchResults 行内片段)。
+      subtitle: s.blank
+          ? null
+          : _rowSubtitle(s, selected, colors),
       onTap: () => widget.callbacks.onSelectSession(s.sessionId),
       // 操作菜单同样仅非 blank(web !row.blank && rowActions —— 临时新会话
       // 行不可重命名/分叉/归档)。
-      trailing: s.blank
+      trailing: s.blank || searchExtra
           ? null
           : _MenuButton(
               actions: [
                 if (widget.callbacks.onRenameSession != null)
                   _SheetAction(
-                    label: '重命名',
+                    label: tr.workspace.renameAction,
                     icon: Icons.edit_outlined,
                     onTap: () => _renameSession(s),
                   ),
                 if (widget.callbacks.onFork != null)
                   _SheetAction(
-                    label: '在此分叉',
+                    label: tr.workspace.forkHere,
                     icon: Icons.call_split,
                     onTap: () => widget.callbacks.onFork!(s.sessionId),
                   ),
                 if (widget.callbacks.onArchive != null)
                   _SheetAction(
-                    label: '归档',
+                    label: tr.workspace.archiveAction,
                     icon: Icons.archive_outlined,
                     onTap: () => widget.callbacks.onArchive!(s.sessionId),
                   ),
@@ -688,19 +912,21 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
             ),
     );
     // 手动排序模式:长按拖拽重排(用户诉求);blank 行是临时新会话,
-    // 不参与拖拽。分组模式 accountKey = 工作区 id → 拖放被约束在本组
-    // (跨组 DragTarget 直接拒绝,web/host insertSessionBefore 同语义)。
-    if (!_reorderable || s.blank) return row;
+    // 不参与拖拽;远端搜索补充行同样不参与(不在任何注册表账号里)。
+    if (!_reorderable || s.blank || searchExtra) return row;
     final payload = SessionDragPayload(
       accountKey: accountKey,
       sessionId: s.sessionId,
       title: sessionDisplayTitle(s),
     );
     final markerActive = _activeDrag != null && _dragOverId == s.sessionId;
-    return _ReorderableSessionRow(
+    return _ReorderableRow<SessionDragPayload>(
       key: ValueKey('ws-reorder-' + s.sessionId),
       payload: payload,
       row: row,
+      feedbackTitle: payload.title,
+      willAccept: (d) =>
+          d.accountKey == accountKey && d.sessionId != s.sessionId,
       dragging: _activeDrag?.sessionId == s.sessionId,
       markerBefore: markerActive && _dragOverBefore,
       markerAfter: markerActive && !_dragOverBefore,
@@ -727,7 +953,11 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
   /// 会话标题:复用 web displayTitle 链(见 sessionDisplayTitle)。
 
   Future<void> _renameWorkspace(WorkspaceView ws) async {
-    final title = await _promptText(context, '重命名工作区', initial: ws.title);
+    final title = await _promptText(
+      context,
+      tr.workspace.renameWorkspaceTitle,
+      initial: ws.title,
+    );
     if (title != null && title.trim().isNotEmpty) {
       widget.callbacks.onRenameWorkspace?.call(ws.workspaceId, title.trim());
     }
@@ -736,7 +966,7 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
   Future<void> _renameSession(SessionSummary s) async {
     final title = await _promptText(
       context,
-      '重命名会话',
+      tr.workspace.renameSessionTitle,
       // 预填当前显示名(web 重命名对话框预填 row.title,即 display 链结果)。
       initial: sessionDisplayTitle(s),
     );
@@ -757,13 +987,13 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '删除工作区「${ws.title}」?',
+                tr.workspace.deleteWorkspaceTitle(ws.title),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              const Text(
-                '工作区内的会话不会被删除,将移入未分组。',
-                style: TextStyle(fontSize: 12),
+              Text(
+                tr.workspace.deleteWorkspaceBody,
+                style: const TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 12),
               Row(
@@ -771,7 +1001,7 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('取消'),
+                    child: Text(tr.workspace.cancelAction),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
@@ -779,7 +1009,7 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
                       backgroundColor: Theme.of(context).colorScheme.error,
                     ),
                     onPressed: () => Navigator.pop(context, true),
-                    child: const Text('删除'),
+                    child: Text(tr.workspace.deleteAction),
                   ),
                 ],
               ),
@@ -822,8 +1052,8 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
                 TextField(
                   controller: controller,
                   autofocus: true,
-                  decoration: const InputDecoration(
-                    hintText: '新标题',
+                  decoration: InputDecoration(
+                    hintText: tr.workspace.newTitleHint,
                     isDense: true,
                     border: OutlineInputBorder(),
                   ),
@@ -835,12 +1065,12 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('取消'),
+                      child: Text(tr.workspace.cancelAction),
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
                       onPressed: () => Navigator.pop(context, controller.text),
-                      child: const Text('确定'),
+                      child: Text(tr.workspace.okAction),
                     ),
                   ],
                 ),
@@ -872,7 +1102,7 @@ class SessionListLoading extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            '正在加载会话…',
+            tr.workspace.loadingSessions,
             style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
         ],
@@ -887,12 +1117,13 @@ class SessionListLoading extends StatelessWidget {
 String sessionRelativeTime(double updatedAtMs) {
   const min = 60 * 1000, hour = 3600 * 1000, day = 24 * 3600 * 1000;
   final diff = DateTime.now().millisecondsSinceEpoch - updatedAtMs.toInt();
-  if (diff < min) return '刚刚';
-  if (diff < hour) return '${diff ~/ min}分钟';
-  if (diff < day) return '${diff ~/ hour}小时';
-  if (diff < 30 * day) return '${diff ~/ day}天';
-  if (diff < 365 * day) return '${diff ~/ (30 * day)}个月';
-  return '${diff ~/ (365 * day)}年';
+  final w = tr.workspace;
+  if (diff < min) return w.justNow;
+  if (diff < hour) return w.minutesAgo(diff ~/ min);
+  if (diff < day) return w.hoursAgo(diff ~/ hour);
+  if (diff < 30 * day) return w.daysAgo(diff ~/ day);
+  if (diff < 365 * day) return w.monthsAgo(diff ~/ (30 * day));
+  return w.yearsAgo(diff ~/ (365 * day));
 }
 
 /// 会话行显示名 —— 复刻 web displayTitleOf + sessionTitle 链:
@@ -901,7 +1132,7 @@ String sessionRelativeTime(double updatedAtMs) {
 /// 3. 工作区目录名(cwd 去结尾斜杠取末段,如 …/singleman → singleman);
 /// 4. 原始 sessionId。
 String sessionDisplayTitle(SessionSummary s) {
-  if (s.blank) return '新会话';
+  if (s.blank) return tr.workspace.blankSessionTitle;
   // rc.6 wire:title 投影值是纯字符串(SessionProjectionMap: string|null)。
   final t = s.projections?.values['title'];
   if (t is String && t.isNotEmpty) return t;
@@ -920,14 +1151,17 @@ String sessionDisplayTitle(SessionSummary s) {
   return s.sessionId;
 }
 
-/// 手动排序的会话行:长按拖起(LongPressDraggable)+ 同账号行间投放
-/// (DragTarget)。上半侧 = 插到目标行之前,下半侧 = 之后;跨账号
-/// (工作区)的目标在 onWillAccept 即拒绝 —— 会话只能在本组内移动。
-class _ReorderableSessionRow extends StatefulWidget {
-  const _ReorderableSessionRow({
+/// 手动排序的可拖行:长按拖起(LongPressDraggable)+ 同类行间投放
+/// (DragTarget)。上半侧 = 插到目标行之前,下半侧 = 之后;接受与否由
+/// [willAccept] 判定(会话 = 同账号;工作区组头 = 异组)。会话与工作区
+/// 载荷类型不同,跨类投放在 DragTarget 泛型层即互斥。
+class _ReorderableRow<T extends Object> extends StatefulWidget {
+  const _ReorderableRow({
     super.key,
     required this.payload,
     required this.row,
+    required this.feedbackTitle,
+    required this.willAccept,
     required this.onDragStarted,
     required this.onDragEnded,
     required this.onHover,
@@ -938,22 +1172,29 @@ class _ReorderableSessionRow extends StatefulWidget {
     this.markerAfter = false,
   });
 
-  final SessionDragPayload payload;
+  final T payload;
   final Widget row;
+
+  /// 拖拽浮层标题(跟随手指的简化行)。
+  final String feedbackTitle;
+
+  /// 是否接受某载荷落在本行(同账号/异组判定)。
+  final bool Function(T data) willAccept;
+
   final VoidCallback onDragStarted;
   final VoidCallback onDragEnded;
   final ValueChanged<bool> onHover;
   final VoidCallback onLeave;
-  final ValueChanged<SessionDragPayload> onDrop;
+  final ValueChanged<T> onDrop;
   final bool dragging;
   final bool markerBefore;
   final bool markerAfter;
 
   @override
-  State<_ReorderableSessionRow> createState() => _ReorderableSessionRowState();
+  State<_ReorderableRow<T>> createState() => _ReorderableRowState<T>();
 }
 
-class _ReorderableSessionRowState extends State<_ReorderableSessionRow> {
+class _ReorderableRowState<T extends Object> extends State<_ReorderableRow<T>> {
   /// 指针相对本行矩形的位置决定插入半侧(web workspaceGroupHalf 同款)。
   bool _isBefore(Offset global) {
     final rob = context.findRenderObject();
@@ -965,7 +1206,7 @@ class _ReorderableSessionRowState extends State<_ReorderableSessionRow> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final draggable = LongPressDraggable<SessionDragPayload>(
+    final draggable = LongPressDraggable<T>(
       data: widget.payload,
       // 360ms:比默认 500ms 跟手,又不与行的单击选中打架。
       delay: const Duration(milliseconds: 360),
@@ -975,7 +1216,7 @@ class _ReorderableSessionRowState extends State<_ReorderableSessionRow> {
       dragAnchorStrategy: pointerDragAnchorStrategy,
       onDragStarted: widget.onDragStarted,
       onDragEnd: (_) => widget.onDragEnded(),
-      feedback: _dragFeedback(context, widget.payload.title),
+      feedback: _dragFeedback(context, widget.feedbackTitle),
       childWhenDragging: Opacity(opacity: .35, child: widget.row),
       child: widget.row,
     );
@@ -986,10 +1227,8 @@ class _ReorderableSessionRowState extends State<_ReorderableSessionRow> {
         borderRadius: BorderRadius.circular(2),
       ),
     );
-    return DragTarget<SessionDragPayload>(
-      onWillAcceptWithDetails: (d) =>
-          d.data.accountKey == widget.payload.accountKey &&
-          d.data.sessionId != widget.payload.sessionId,
+    return DragTarget<T>(
+      onWillAcceptWithDetails: (d) => widget.willAccept(d.data),
       // 半侧判定必须挂 onMove:onWillAccept 只在进入目标时触发一次,
       // 进入点在上缘会把「下半侧」误锁成 before;onMove 随指针逐帧更新。
       onMove: (update) => widget.onHover(_isBefore(update.offset)),
@@ -1060,7 +1299,7 @@ class _MenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: '更多操作',
+      tooltip: tr.workspace.moreActionsTooltip,
       icon: const Icon(Icons.more_vert, size: 20),
       constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       padding: EdgeInsets.zero,
@@ -1099,6 +1338,7 @@ sealed class _WsEntry {
       _WsSessionEntry;
   const factory _WsEntry.expand(String groupKey, int total, int shown) =
       _WsExpandEntry;
+  const factory _WsEntry.remote(SessionSummary session) = _WsRemoteEntry;
 }
 
 class _WsHeaderEntry extends _WsEntry {
@@ -1117,4 +1357,10 @@ class _WsExpandEntry extends _WsEntry {
   final String groupKey;
   final int total;
   final int shown;
+}
+
+/// 远端内容搜索补充行(本地匹配之后追加,不参与分组/拖拽)。
+class _WsRemoteEntry extends _WsEntry {
+  const _WsRemoteEntry(this.session);
+  final SessionSummary session;
 }

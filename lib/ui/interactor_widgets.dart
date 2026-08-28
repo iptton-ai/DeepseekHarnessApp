@@ -5,12 +5,13 @@
 // 不会丢失已选选项与已输入文本;种子态来自 store.current* 快照,
 // 错过流事件的渲染也能自愈(重连重放场景)。
 import 'package:flutter/material.dart';
+import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/interactor_store.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// 审批卡:列出待审批,allow/deny 二键。
 /// [sessionLabel] 非空时显示归属会话徽标(多会话并行的审批面)。
-class ApprovalCards extends StatelessWidget {
+class ApprovalCards extends StatefulWidget {
   const ApprovalCards({
     super.key,
     required this.approvals,
@@ -18,18 +19,54 @@ class ApprovalCards extends StatelessWidget {
     this.sessionLabel,
   });
   final List<PendingApproval> approvals;
-  final void Function(PendingApproval approval, bool allow) onRespond;
+  final Future<void> Function(PendingApproval approval, bool allow) onRespond;
 
   /// rpcId → 会话短标签(归属非当前会话时展示;空表 = 当前会话)。
   final Map<String, String>? sessionLabel;
 
   @override
+  State<ApprovalCards> createState() => _ApprovalCardsState();
+}
+
+class _ApprovalCardsState extends State<ApprovalCards> {
+  /// rpcId → 本次动作(true=允许,false=拒绝)。同一审批只允许一个在途应答。
+  final Map<String, bool> _responding = <String, bool>{};
+  final Map<String, String> _errors = <String, String>{};
+
+  @override
+  void didUpdateWidget(ApprovalCards oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final liveIds = widget.approvals.map((a) => a.rpcId).toSet();
+    _errors.removeWhere((rpcId, _) => !liveIds.contains(rpcId));
+  }
+
+  Future<void> _respond(PendingApproval approval, bool allow) async {
+    final rpcId = approval.rpcId;
+    if (_responding.containsKey(rpcId)) return;
+    setState(() {
+      _responding[rpcId] = allow;
+      _errors.remove(rpcId);
+    });
+    try {
+      await widget.onRespond(approval, allow);
+    } on Object {
+      if (mounted) {
+        setState(() => _errors[rpcId] = tr.cordis.approvalRespondFailed);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _responding.remove(rpcId));
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (approvals.isEmpty) return const SizedBox.shrink();
+    if (widget.approvals.isEmpty) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
-        for (final a in approvals)
+        for (final a in widget.approvals)
           Container(
             key: ValueKey('approval-${a.rpcId}'),
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -64,11 +101,13 @@ class ApprovalCards extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '审批请求',
+                              tr.cordis.approvalCardTitle,
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: colors.onTertiaryContainer.withValues(alpha: .8),
+                                color: colors.onTertiaryContainer.withValues(
+                                  alpha: .8,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -76,14 +115,20 @@ class ApprovalCards extends StatelessWidget {
                               a.toolName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
                             ),
                           ],
                         ),
                       ),
                       if (_labelOf(a) != null)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: colors.surface.withValues(alpha: .6),
                             borderRadius: BorderRadius.circular(9),
@@ -118,6 +163,24 @@ class ApprovalCards extends StatelessWidget {
                       ),
                     ),
                   const SizedBox(height: 12),
+                  if (_errors[a.rpcId] case final error?) ...[
+                    Semantics(
+                      liveRegion: true,
+                      label: error,
+                      child: ExcludeSemantics(
+                        child: Text(
+                          error,
+                          key: ValueKey('approval-error-${a.rpcId}'),
+                          style: TextStyle(
+                            color: colors.error,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Row(
                     children: [
                       const Spacer(),
@@ -125,17 +188,50 @@ class ApprovalCards extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(88, 44),
                         ),
-                        onPressed: () => onRespond(a, false),
-                        child: const Text('拒绝'),
+                        onPressed: _responding.containsKey(a.rpcId)
+                            ? null
+                            : () => _respond(a, false),
+                        child: _responding[a.rpcId] == false
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox.square(
+                                    key: ValueKey(
+                                      'approval-progress-${a.rpcId}',
+                                    ),
+                                    dimension: 16,
+                                    child: const CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(tr.cordis.processingLabel),
+                                ],
+                              )
+                            : Text(tr.cordis.declineAction),
                       ),
                       const SizedBox(width: 10),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(104, 44),
                         ),
-                        onPressed: () => onRespond(a, true),
-                        icon: const Icon(Icons.check, size: 16),
-                        label: const Text('允许一次'),
+                        onPressed: _responding.containsKey(a.rpcId)
+                            ? null
+                            : () => _respond(a, true),
+                        icon: _responding[a.rpcId] == true
+                            ? SizedBox.square(
+                                key: ValueKey('approval-progress-${a.rpcId}'),
+                                dimension: 16,
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.check, size: 16),
+                        label: Text(
+                          _responding[a.rpcId] == true
+                              ? tr.cordis.processingLabel
+                              : tr.cordis.allowOnceAction,
+                        ),
                       ),
                     ],
                   ),
@@ -148,7 +244,7 @@ class ApprovalCards extends StatelessWidget {
   }
 
   String? _labelOf(PendingApproval a) {
-    final label = sessionLabel?[a.rpcId];
+    final label = widget.sessionLabel?[a.rpcId];
     if (label == null || label.isEmpty) return null;
     return label;
   }
@@ -201,7 +297,9 @@ class _QuestionFormState extends State<QuestionForm> {
       final sel = (_selections[q.id] ?? const <String>{}).toList();
       final controller = _customs[q.id];
       final custom = controller == null ? null : controller.text;
-      drafts.add(QuestionAnswerDraft(questionId: q.id, selected: sel, custom: custom));
+      drafts.add(
+        QuestionAnswerDraft(questionId: q.id, selected: sel, custom: custom),
+      );
     }
     setState(() => _submitting = true);
     try {
@@ -245,12 +343,21 @@ class _QuestionFormState extends State<QuestionForm> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
-                  child: Text('代理提问', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                Expanded(
+                  child: Text(
+                    tr.cordis.questionFormTitle,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
                 ),
                 if (widget.sessionLabel != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: colors.surface.withValues(alpha: .6),
                       borderRadius: BorderRadius.circular(9),
@@ -290,10 +397,15 @@ class _QuestionFormState extends State<QuestionForm> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (widget.onDismiss != null)
-                  TextButton(onPressed: widget.onDismiss, child: const Text('稍后')),
+                  TextButton(
+                    onPressed: widget.onDismiss,
+                    child: Text(tr.cordis.laterAction),
+                  ),
                 const SizedBox(width: 8),
                 FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(88, 44),
+                  ),
                   onPressed: _submitting ? null : _submit,
                   child: _submitting
                       ? const SizedBox(
@@ -301,7 +413,7 @@ class _QuestionFormState extends State<QuestionForm> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('提交'),
+                      : Text(tr.cordis.submitAction),
                 ),
               ],
             ),
@@ -331,14 +443,22 @@ class _QuestionFormState extends State<QuestionForm> {
       const SizedBox(height: 6),
       Text(
         q.question,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.4),
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          height: 1.4,
+        ),
       ),
       if (q.detail != null)
         Padding(
           padding: const EdgeInsets.only(top: 3),
           child: Text(
             q.detail!,
-            style: TextStyle(fontSize: 12, height: 1.4, color: colors.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.4,
+              color: colors.onSurfaceVariant,
+            ),
           ),
         ),
       const SizedBox(height: 4),
@@ -385,10 +505,14 @@ class _QuestionFormState extends State<QuestionForm> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2),
       decoration: BoxDecoration(
-        color: selected ? colors.secondary.withValues(alpha: .1) : Colors.transparent,
+        color: selected
+            ? colors.secondary.withValues(alpha: .1)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: selected ? colors.secondary.withValues(alpha: .5) : Colors.transparent,
+          color: selected
+              ? colors.secondary.withValues(alpha: .5)
+              : Colors.transparent,
         ),
       ),
       child: tile,
@@ -406,11 +530,14 @@ class _QuestionFormState extends State<QuestionForm> {
         style: const TextStyle(fontSize: 13),
         decoration: InputDecoration(
           isDense: true,
-          hintText: '补充自定义内容(可选)',
+          hintText: tr.cordis.customAnswerHint,
           prefixIcon: const Icon(Icons.edit_note, size: 18),
           filled: true,
           fillColor: colors.surface.withValues(alpha: .75),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 10,
+          ),
         ),
       ),
     ];
@@ -419,7 +546,11 @@ class _QuestionFormState extends State<QuestionForm> {
 
 /// 选项标记:单选圆点 / 多选方勾(语义区分,纯视觉)。
 class _ChoiceMarker extends StatelessWidget {
-  const _ChoiceMarker({required this.multi, required this.selected, required this.color});
+  const _ChoiceMarker({
+    required this.multi,
+    required this.selected,
+    required this.color,
+  });
   final bool multi;
   final bool selected;
   final Color color;
@@ -433,7 +564,10 @@ class _ChoiceMarker extends StatelessWidget {
         height: 20,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: selected ? color : Theme.of(context).colorScheme.outline, width: 1.8),
+          border: Border.all(
+            color: selected ? color : Theme.of(context).colorScheme.outline,
+            width: 1.8,
+          ),
           color: selected ? color : Colors.transparent,
         ),
         child: selected
@@ -447,7 +581,10 @@ class _ChoiceMarker extends StatelessWidget {
       height: 20,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: selected ? color : Theme.of(context).colorScheme.outline, width: 1.8),
+        border: Border.all(
+          color: selected ? color : Theme.of(context).colorScheme.outline,
+          width: 1.8,
+        ),
         color: selected ? color : Colors.transparent,
       ),
       child: selected
@@ -455,7 +592,10 @@ class _ChoiceMarker extends StatelessWidget {
               child: Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
               ),
             )
           : null,
@@ -488,9 +628,9 @@ class QueueDock extends StatelessWidget {
 
   /// 排队项(placement == 'queued')。
   List<Map<String, dynamic>> get _queued => [
-        for (final item in items)
-          if (item['placement'] == 'queued') item,
-      ];
+    for (final item in items)
+      if (item['placement'] == 'queued') item,
+  ];
 
   /// 队列项 id(host schema:id: MessageId;防御缺失)。
   static String? itemIdOf(Map<String, dynamic> item) =>
@@ -514,11 +654,18 @@ class QueueDock extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.schedule_send_outlined, size: 15, color: colors.primary),
+              Icon(
+                Icons.schedule_send_outlined,
+                size: 15,
+                color: colors.primary,
+              ),
               const SizedBox(width: 6),
               Text(
-                '排队消息(' + queued.length.toString() + ')',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                tr.cordis.queueDockTitle(queued.length),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
               ),
             ],
           ),
@@ -538,25 +685,32 @@ class QueueDock extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 13),
               ),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (onRemove != null && itemIdOf(item) != null)
-                  IconButton(
-                    tooltip: '移除',
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    onPressed: () => onRemove!(item),
-                  ),
-                if (onSteer != null && itemIdOf(item) != null)
-                  IconButton(
-                    // web locale queue.steer / queue.steer.unavailable。
-                    tooltip: running ? '插话发送' : '仅运行中可插话发送',
-                    icon: Icon(
-                      Icons.send_outlined,
-                      size: 18,
-                      color: running ? colors.primary : colors.onSurfaceVariant,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onRemove != null && itemIdOf(item) != null)
+                    IconButton(
+                      tooltip: tr.cordis.removeItemTooltip,
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      onPressed: () => onRemove!(item),
                     ),
-                    onPressed: running ? () => onSteer!(item) : null,
-                  ),
-              ]),
+                  if (onSteer != null && itemIdOf(item) != null)
+                    IconButton(
+                      // web locale queue.steer / queue.steer.unavailable。
+                      tooltip: running
+                          ? tr.cordis.steerTooltip
+                          : tr.cordis.steerDisabledTooltip,
+                      icon: Icon(
+                        Icons.send_outlined,
+                        size: 18,
+                        color: running
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                      ),
+                      onPressed: running ? () => onSteer!(item) : null,
+                    ),
+                ],
+              ),
             ),
         ],
       ),
@@ -565,15 +719,15 @@ class QueueDock extends StatelessWidget {
 
   String _preview(Map<String, dynamic> item) {
     final message = item['message'];
-    if (message is! Map) return '(无消息体)';
+    if (message is! Map) return tr.cordis.previewEmptyMessage;
     final content = message['content'];
-    if (content is! List) return '(非文本消息)';
+    if (content is! List) return tr.cordis.previewNonTextMessage;
     for (final block in content) {
       if (block is Map && block['type'] == 'text') {
         final t = block['text'];
         if (t is String && t.isNotEmpty) return t;
       }
     }
-    return '(非文本消息)';
+    return tr.cordis.previewNonTextMessage;
   }
 }

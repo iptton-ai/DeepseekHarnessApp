@@ -1,5 +1,8 @@
 // 配对页 widget 测试(M6.1 + M6.2):亮码展示 → offers 列表 → 点选确认回调;
-// 409 场景客户端自动换码;无密码登录入口;扫码邀请粘贴 → 锚定高亮。
+// 409 场景客户端自动换码;密码登录区(注入 auth 渲染,未注入不渲染);
+// 扫码邀请粘贴 → 锚定高亮。
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,15 +25,19 @@ class _FakePairing implements RemotePairing {
   PairingSession? lastSession;
 
   @override
-  Future<PairingSession> pairStart(Uri baseUri,
-      {String device = 'singleman', String? code}) async {
+  Future<PairingSession> pairStart(
+    Uri baseUri, {
+    String device = 'singleman',
+    String? code,
+  }) async {
     startCalls++;
     final n = startCalls;
     lastStartCode = code;
     lastDevice = device;
     // 字符集与真实生成器一致(无 I/L/O/0/1)。
     const c = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-    final effective = code ?? 'ABCDE${c[n % c.length]}${c[(n * 7) % c.length]}234';
+    final effective =
+        code ?? 'ABCDE${c[n % c.length]}${c[(n * 7) % c.length]}234';
     return PairingSession(
       baseUri: baseUri,
       pairingId: 'pr-$n',
@@ -50,9 +57,94 @@ class _FakePairing implements RemotePairing {
   }
 
   @override
-  Future<RemoteLoginSuccess> pairConfirm(PairingSession session, PairOfferView offer) async {
+  Future<RemoteLoginSuccess> pairConfirm(
+    PairingSession session,
+    PairOfferView offer,
+  ) async {
     confirmedOffer = offer;
     return RemoteLoginSuccess(baseUri: session.baseUri, token: 'tok-ok');
+  }
+}
+
+/// 首次 poll 由测试控制完成时机，用于覆盖取消与定时器并发。
+class _DelayedPollPairing implements RemotePairing {
+  final Completer<PairPollResult> firstPoll = Completer<PairPollResult>();
+  int pollCalls = 0;
+
+  @override
+  Future<PairingSession> pairStart(
+    Uri baseUri, {
+    String device = 'dshapp',
+    String? code,
+  }) async {
+    return PairingSession(
+      baseUri: baseUri,
+      pairingId: 'pr-delayed',
+      code: code ?? 'ABCDEFGHJK',
+      secret: 'secret-abcdefghijklmnopqrstuvwxyz99',
+      expiresAt: DateTime.now().add(const Duration(minutes: 10)),
+    );
+  }
+
+  @override
+  Future<PairPollResult> pairPoll(PairingSession session) {
+    pollCalls += 1;
+    if (pollCalls == 1) return firstPoll.future;
+    return Future<PairPollResult>.value(
+      const PairPollResult(status: PairPollStatus.waiting, offers: []),
+    );
+  }
+
+  @override
+  Future<RemoteLoginSuccess> pairConfirm(
+    PairingSession session,
+    PairOfferView offer,
+  ) async {
+    return RemoteLoginSuccess(baseUri: session.baseUri, token: 'tok-ok');
+  }
+}
+
+/// 密码登录假件(与 RemoteAuthenticator 同形)。
+class _OkAuth implements RemoteAuthenticator {
+  @override
+  Future<RemoteLoginSuccess> login(
+    Uri baseUri,
+    String password, {
+    String device = 'dshapp',
+  }) async {
+    if (password != 'hunter2') {
+      throw const RemoteLoginFailure('密码不正确');
+    }
+    return RemoteLoginSuccess(
+      baseUri: baseUri,
+      token: 'tok-login',
+      hostLabel: '',
+    );
+  }
+}
+
+class _BadAuth implements RemoteAuthenticator {
+  @override
+  Future<RemoteLoginSuccess> login(
+    Uri baseUri,
+    String password, {
+    String device = 'dshapp',
+  }) async {
+    throw const RemoteLoginFailure('密码不正确');
+  }
+}
+
+class _CountingAuth implements RemoteAuthenticator {
+  _CountingAuth(this.onCall);
+  final void Function() onCall;
+  @override
+  Future<RemoteLoginSuccess> login(
+    Uri baseUri,
+    String password, {
+    String device = 'dshapp',
+  }) async {
+    onCall();
+    throw const RemoteLoginFailure('不该到这');
   }
 }
 
@@ -79,23 +171,41 @@ Future<void> pumpPage(
   Future<void> Function(String hostId)? onSwitchHost,
   ValueListenable<String?>? deviceName,
   Future<bool> Function(String)? onSetDeviceName,
+  RemoteAuthenticator? auth,
 }) {
-  return tester.pumpWidget(MaterialApp(
-    home: PairingPage(
-      pairing: pairing,
-      onDone: onDone,
-      initialUrl: 'https://dsh.example.com',
-      otherHosts: otherHosts,
-      onSwitchHost: onSwitchHost,
-      deviceName: deviceName,
-      onSetDeviceName: onSetDeviceName,
+  return tester.pumpWidget(
+    MaterialApp(
+      home: PairingPage(
+        pairing: pairing,
+        onDone: onDone,
+        initialUrl: 'https://dsh.example.com',
+        auth: auth,
+        otherHosts: otherHosts,
+        onSwitchHost: onSwitchHost,
+        deviceName: deviceName,
+        onSetDeviceName: onSetDeviceName,
+      ),
     ),
-  ));
+  );
 }
 
 void main() {
-  testWidgets('设备名:store 注入即上报与可改;未注入回退旧字面量',
-      (tester) async {
+  testWidgets('首屏展示带图片语义的全宽连接插图', (tester) async {
+    await pumpPage(
+      tester,
+      pairing: _FakePairing(const [
+        PairPollResult(status: PairPollStatus.waiting, offers: []),
+      ]),
+      onDone: (_) async {},
+    );
+
+    expect(find.bySemanticsLabel('手机与电脑安全连接示意图'), findsOneWidget);
+    final image = find.byType(Image);
+    expect(image, findsOneWidget);
+    expect(tester.getSize(image).height, 148);
+  });
+
+  testWidgets('设备名:store 注入即上报与可改;未注入回退旧字面量', (tester) async {
     final pairing = _FakePairing([
       const PairPollResult(status: PairPollStatus.waiting, offers: []),
     ]);
@@ -121,11 +231,9 @@ void main() {
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
     expect(pairing.lastDevice, '我的手机');
-
   });
 
-  testWidgets('设备名未注入(旧形态):回退 dshapp-<platform> 字面量',
-      (tester) async {
+  testWidgets('设备名未注入(旧形态):回退 dshapp-<platform> 字面量', (tester) async {
     final bare = _FakePairing([
       const PairPollResult(status: PairPollStatus.waiting, offers: []),
     ]);
@@ -137,8 +245,9 @@ void main() {
     expect(find.byIcon(Icons.smartphone), findsNothing, reason: '未注入不渲染名称行');
   });
 
-  testWidgets('start shows the pairing code, offers list, tap confirms',
-      (tester) async {
+  testWidgets('start shows the pairing code, offers list, tap confirms', (
+    tester,
+  ) async {
     final pairing = _FakePairing([
       const PairPollResult(status: PairPollStatus.waiting, offers: []),
       PairPollResult(
@@ -156,7 +265,10 @@ void main() {
     await tester.pump();
 
     // 亮码展示(带连字符格式)。
-    expect(find.textContaining(RegExp(r'[A-Z2-9]{5}-[A-Z2-9]{5}')), findsOneWidget);
+    expect(
+      find.textContaining(RegExp(r'[A-Z2-9]{5}-[A-Z2-9]{5}')),
+      findsOneWidget,
+    );
     expect(find.text('等待电脑应约…'), findsOneWidget);
 
     // 推进一个轮询周期 → offers 出现(两条)。
@@ -174,21 +286,89 @@ void main() {
     expect(pairing.confirmedOffer?.hostCode, 'XYZ789');
   });
 
+  testWidgets('相同数量的 offers 也会用新内容替换', (tester) async {
+    final pairing = _FakePairing([
+      PairPollResult(
+        status: PairPollStatus.offers,
+        offers: [PairOfferView.fromJson(_offerA)],
+      ),
+      PairPollResult(
+        status: PairPollStatus.offers,
+        offers: [PairOfferView.fromJson(_offerB)],
+      ),
+    ]);
+    await pumpPage(tester, pairing: pairing, onDone: (_) async {});
+
+    await tester.tap(find.text('生成配对码'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('ABC-234'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('ABC-234'), findsNothing);
+    expect(find.text('XYZ-789'), findsOneWidget);
+  });
+
+  testWidgets('取消会使延迟 poll 失效,旧回包不回写也不崩溃', (tester) async {
+    final pairing = _DelayedPollPairing();
+    await pumpPage(tester, pairing: pairing, onDone: (_) async {});
+
+    await tester.tap(find.text('生成配对码'));
+    await tester.pump();
+    expect(pairing.pollCalls, 1);
+    expect(find.text('等待电脑应约…'), findsOneWidget);
+
+    await tester.tap(find.text('取消'));
+    await tester.pump();
+    expect(find.text('生成配对码'), findsOneWidget);
+
+    pairing.firstPoll.complete(
+      PairPollResult(
+        status: PairPollStatus.offers,
+        offers: [PairOfferView.fromJson(_offerA)],
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('生成配对码'), findsOneWidget);
+    expect(find.text('ABC-234'), findsNothing);
+  });
+
+  testWidgets('慢 poll 在途时周期触发保持单飞', (tester) async {
+    final pairing = _DelayedPollPairing();
+    await pumpPage(tester, pairing: pairing, onDone: (_) async {});
+
+    await tester.tap(find.text('生成配对码'));
+    await tester.pump();
+    expect(pairing.pollCalls, 1);
+
+    await tester.pump(const Duration(seconds: 7));
+    expect(pairing.pollCalls, 1);
+
+    pairing.firstPoll.complete(
+      const PairPollResult(status: PairPollStatus.waiting, offers: []),
+    );
+    await tester.pump();
+    await tester.tap(find.text('取消'));
+    await tester.pump();
+  });
+
   testWidgets('wrong URL shows inline error without starting', (tester) async {
     final pairing = _FakePairing(const [
       PairPollResult(status: PairPollStatus.waiting, offers: []),
     ]);
     await pumpPage(tester, pairing: pairing, onDone: (_) async {});
-    await tester.enterText(
-        find.byType(TextField), 'not a url');
+    await tester.enterText(find.byType(TextField), 'ftp://dsh.example.com');
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
-    expect(find.textContaining('地址格式'), findsOneWidget);
+    expect(find.textContaining('仅支持 http:// 或 https://'), findsOneWidget);
     expect(pairing.startCalls, 0);
   });
 
-  testWidgets('no password login entry (pairing is the only channel)',
-      (tester) async {
+  testWidgets('未注入 auth 时不渲染密码登录区(旧形态,配对是唯一通道)', (tester) async {
     await pumpPage(
       tester,
       pairing: _FakePairing(const [
@@ -196,11 +376,70 @@ void main() {
       ]),
       onDone: (_) async {},
     );
+    expect(find.text('或 使用密码登录'), findsNothing);
     expect(find.text('使用密码登录(兜底)'), findsNothing);
   });
 
-  testWidgets('paste scan invite starts with invite code and anchors offers',
-      (tester) async {
+  testWidgets('密码登录:成功回调 onDone(与配对同路)', (tester) async {
+    RemoteLoginSuccess? received;
+    await pumpPage(
+      tester,
+      pairing: _FakePairing(const [
+        PairPollResult(status: PairPollStatus.waiting, offers: []),
+      ]),
+      onDone: (s) async => received = s,
+      auth: _OkAuth(),
+    );
+    await tester.enterText(find.widgetWithText(TextField, '密码'), 'hunter2');
+    await tester.ensureVisible(find.text('使用密码登录(兜底)'));
+    await tester.tap(find.text('使用密码登录(兜底)'));
+    await tester.pumpAndSettle();
+    expect(received?.token, 'tok-login');
+  });
+
+  testWidgets('密码登录:密码错内联展示友好文案,不弹路由', (tester) async {
+    RemoteLoginSuccess? received;
+    await pumpPage(
+      tester,
+      pairing: _FakePairing(const [
+        PairPollResult(status: PairPollStatus.waiting, offers: []),
+      ]),
+      onDone: (s) async => received = s,
+      auth: _BadAuth(),
+    );
+    await tester.enterText(find.widgetWithText(TextField, '密码'), 'wrong');
+    await tester.ensureVisible(find.text('使用密码登录(兜底)'));
+    await tester.tap(find.text('使用密码登录(兜底)'));
+    await tester.pumpAndSettle();
+    expect(received, isNull);
+    expect(find.text('密码不正确'), findsOneWidget);
+    // 失败后按钮可用(可重试)。
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('密码登录:空密码不发起请求,内联提示', (tester) async {
+    var calls = 0;
+    await pumpPage(
+      tester,
+      pairing: _FakePairing(const [
+        PairPollResult(status: PairPollStatus.waiting, offers: []),
+      ]),
+      onDone: (_) async {},
+      auth: _CountingAuth(() => calls++),
+    );
+    await tester.ensureVisible(find.text('使用密码登录(兜底)'));
+    await tester.tap(find.text('使用密码登录(兜底)'));
+    await tester.pump();
+    expect(calls, 0);
+    expect(find.text('请输入密码'), findsOneWidget);
+  });
+
+  testWidgets('paste scan invite starts with invite code and anchors offers', (
+    tester,
+  ) async {
     const inviteUrl =
         'https://dsh.example.com/pair#c=ABCDEFGHJK&h=ABC234&l=mac-mini';
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -249,7 +488,9 @@ void main() {
     expect(pairing.confirmedOffer?.hostCode, 'ABC234');
   });
 
-  testWidgets('long-press bypasses anchor for non-matching offer', (tester) async {
+  testWidgets('long-press bypasses anchor for non-matching offer', (
+    tester,
+  ) async {
     const inviteUrl = 'https://dsh.example.com/pair#c=ABCDEFGHJK&h=ABC234';
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -299,7 +540,9 @@ void main() {
     expect(pairing.startCalls, 0);
   });
 
-  testWidgets('offer tap targets are mobile-sized (>=56dp card)', (tester) async {
+  testWidgets('offer tap targets are mobile-sized (>=56dp card)', (
+    tester,
+  ) async {
     final pairing = _FakePairing([
       PairPollResult(
         status: PairPollStatus.offers,
@@ -315,8 +558,7 @@ void main() {
     expect(card.height, greaterThanOrEqualTo(56));
   });
 
-  testWidgets('otherHosts:切换入口按机器名展示,点击回调 hostId(令牌失效重配场景)',
-      (tester) async {
+  testWidgets('otherHosts:切换入口按机器名展示,点击回调 hostId(令牌失效重配场景)', (tester) async {
     final pairing = _FakePairing(const [
       PairPollResult(status: PairPollStatus.waiting, offers: []),
     ]);
@@ -346,6 +588,7 @@ void main() {
     expect(find.text('MacB'), findsOneWidget);
     expect(find.text('gw3.example.com'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('MacB'));
     await tester.tap(find.text('MacB'));
     await tester.pump();
     expect(switched, 'https://gw2.example.com:443');

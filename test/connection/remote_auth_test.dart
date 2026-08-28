@@ -63,6 +63,20 @@ void main() {
     );
   });
 
+  test('403 (password login disabled) folds to pairing hint', () async {
+    gateway.listen((req) async {
+      await utf8.decoder.bind(req).join();
+      req.response.statusCode = 403;
+      req.response.write('{"error":"password login disabled; use pairing"}');
+      await req.response.close();
+    });
+    await expectLater(
+      auth.login(base(), 'x'),
+      throwsA(isA<RemoteLoginFailure>().having(
+          (e) => e.message, 'message', contains('未开启密码登录'))),
+    );
+  });
+
   test('rate limited (409) folds to friendly message', () async {
     serveLogin();
     gateway.close(force: true);

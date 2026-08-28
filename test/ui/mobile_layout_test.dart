@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/sessions/agent_preset_store.dart';
+import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/sessions/command_store.dart';
 import 'package:singleman/sessions/session_store.dart';
 import 'package:singleman/sessions/settings_store.dart';
@@ -144,7 +145,8 @@ class _FakeCommandStore implements CommandStoreView {
   }
 
   @override
-  Future<void> execute(String sessionId, String line) async {
+  Future<void> execute(String sessionId, String line,
+      {List<PendingImage>? images}) async {
     executed.add(line);
   }
 }

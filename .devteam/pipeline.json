@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "project": {
+    "name": "web-parity",
+    "path": ".",
+    "summary": "对齐 DshAPP Flutter 客户端与 dsh web 的能力面：历史分页、草稿、及其余缺口调研与补齐"
+  },
+  "overall": "running",
+  "startedAt": 1787107132043,
+  "updatedAt": 1787108731600,
+  "phases": [
+    {
+      "id": "research",
+      "title": "并行调研：web 能力对比（历史分页/草稿/聊天渲染/会话与编辑器）",
+      "status": "running",
+      "note": "R1 历史分页 / R2 草稿 / R3 聊天渲染 / R4 会话与编辑器，4 agent 并行调研中",
+      "startedAt": 1787107197485,
+      "endedAt": null
+    },
+    {
+      "id": "plan",
+      "title": "缺口评审与任务拆分（架构师定优先级）",
+      "status": "done",
+      "note": "汇总:用户主诉2缺口已派实现(D草稿+blank复用,H历史分页);R3发现新P0链接不可点(我亲自做);R4 P1会话搜索/ContextMeter 列后续批次;R3 P1代码块复制/用户消息复制排队。",
+      "startedAt": null,
+      "endedAt": 1787107713934
+    },
+    {
+      "id": "implement",
+      "title": "并行实现：草稿 / 历史分页 / 其他缺口",
+      "status": "running",
+      "note": "",
+      "startedAt": 1787107713948,
+      "endedAt": null
+    },
+    {
+      "id": "verify",
+      "title": "全量测试 + analyze + 回归",
+      "status": "pending",
+      "note": "",
+      "startedAt": null,
+      "endedAt": null
+    },
+    {
+      "id": "docs",
+      "title": "文档沉淀（AGENTS.md / PROGRESS.md）",
+      "status": "pending",
+      "note": "",
+      "startedAt": null,
+      "endedAt": null
+    }
+  ],
+  "agents": [],
+  "tasks": [
+    {
+      "id": "research-r2",
+      "title": "调研:web草稿持久化",
+      "owner": "web 有按 sessionId 的 localStorage 草稿(dsh.conversation.chat.&lt;sid&gt;);App 缺口=chat_screen.dart:2167 单一全局 controller 切会话 clear。另发现 web blank 会话复用(connectWorkspace)App 未对齐。",
+      "status": "done",
+      "note": "",
+      "files": []
+    },
+    {
+      "id": "research-r1",
+      "title": "调研:web历史分页机制",
+      "owner": "web=顶部手动按钮(非滚动自动)+50条/页+锚定补偿不跳底;App 域层已齐,缺主列表(ChatNodeList)触发器与锚定。注意:主渲染路径是 node_widgets.dart ChatNodeList,非 R1 报告所指 legacy-bubbles。",
+      "status": "done",
+      "note": "",
+      "files": []
+    },
+    {
+      "id": "research-r3",
+      "title": "调研:聊天渲染与消息操作对比",
+      "owner": "P0:markdown 链接不可点(无 onTapLink);P1:代码块复制+语言标签、用户消息复制;P2x7:公式/高亮/retry倒计时/滚动记忆/steering尾泡/工具摘要/文件mention。其余 aligned 或 App 超集。",
+      "status": "done",
+      "note": "",
+      "files": []
+    },
+    {
+      "id": "research-r4",
+      "title": "调研:会话管理与编辑器杂项对比",
+      "owner": "P0=0,P1=3(会话内容搜索/blank复用[已派实现]/ContextMeter),P2=9。澄清:web jobs/todo 均只读,App 同构;App 导出ZIP/振动提醒为超集。",
+      "status": "done",
+      "note": "",
+      "files": []
+    },
+    {
+      "id": "impl-badge",
+      "title": "实现:侧栏子代理运行徽标",
+      "owner": "侧栏会话行「N 个子代理运行中」徽标(对齐 web rows/Rows.tsx sessionStatuses):WorkspaceBrowser 新增 subagentRunningCounts 流参数,标题行尾常显 hub 徽标;测试 3/3 绿;chat_screen 接线待 D/H 落地后一并做。",
+      "status": "done",
+      "note": "",
+      "files": []
+    },
+    {
+      "id": "impl-draft",
+      "title": "实现:草稿保存与blank复用",
+      "owner": "D 完成:DraftStore(sessionId 键控+600ms 防抖落盘 drafts.json,上限500)+reusableBlankId 四条件+inflight 合并+_MessagePane 恢复/写路径;632 全绿。架构评审通过。",
+      "status": "done",
+      "note": "",
+      "files": []
+    },
+    {
+      "id": "impl-load-older",
+      "title": "实现:聊天历史向上分页",
+      "owner": "主列表顶部「加载更早」按钮+锚定补偿+VM loading 态;632 测试全绿,analyze 0 error/warning",
+      "status": "done",
+      "note": "",
+      "files": []
+    }
+  ],
+  "artifacts": [],
+  "metricChips": [],
+  "logs": [
+    {
+      "t": 1787107516411,
+      "msg": "📋 任务 [research-r2] → done"
+    },
+    {
+      "t": 1787107516427,
+      "msg": "🤖 子代理启动: subagent"
+    },
+    {
+      "t": 1787107564354,
+      "msg": "📋 任务 [research-r1] → done"
+    },
+    {
+      "t": 1787107564366,
+      "msg": "📋 任务 [research-r3] → done"
+    },
+    {
+      "t": 1787107564379,
+      "msg": "🤖 子代理启动: subagent"
+    },
+    {
+      "t": 1787107581545,
+      "msg": "📥 摄取 agent 报告 (interval)：4 个文件"
+    },
+    {
+      "t": 1787107608857,
+      "msg": "🤖 子代理启动: subagent"
+    },
+    {
+      "t": 1787107654684,
+      "msg": "🤖 子代理启动: subagent"
+    },
+    {
+      "t": 1787107713920,
+      "msg": "📋 任务 [research-r4] → done"
+    },
+    {
+      "t": 1787107713934,
+      "msg": "▸ 阶段 [plan] → done"
+    },
+    {
+      "t": 1787107713948,
+      "msg": "▸ 阶段 [implement] → running"
+    },
+    {
+      "t": 1787108295059,
+      "msg": "📋 任务 [impl-badge] → done"
+    },
+    {
+      "t": 1787108313767,
+      "msg": "📥 摄取 agent 报告 (interval)：5 个文件"
+    },
+    {
+      "t": 1787108431512,
+      "msg": "📋 任务 [impl-draft] → done"
+    },
+    {
+      "t": 1787108727930,
+      "msg": "📥 摄取 agent 报告 (interval)：6 个文件"
+    },
+    {
+      "t": 1787108731600,
+      "msg": "📋 任务 [impl-load-older] → done"
+    }
+  ],
+  "counters": {
+    "workflowStarts": 0,
+    "agentsStarted": 0,
+    "agentsEnded": 0,
+    "reportsSeen": 23,
+    "scans": 11130
+  }
+}

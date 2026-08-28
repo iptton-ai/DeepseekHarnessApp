@@ -112,8 +112,9 @@ HostFrame:会话创建/销毁(`host/session-added`)、运行状态(`host/session
 实测**不可达**(not found):theme/*、workspaces/*、permissions/*、command.list(注意:
 audit 里的 command.list 是猜错的名字,正确为 commands/list)。
 
-转发事件(Host 帧 host/remote-event 的 event 字符串,词汇来自 API_REMOTE_FORWARDED_EVENTS,
-归属包 dsh-agent-presets/dsh-commands/dsh-credentials/dsh-llm/dsh-settings):至少含
+转发事件(Host 帧 host/remote-event 的 event 字符串,词汇来自 API_REMOTE_FORWARDED_EVENTS;
+rc.6 时归属包 dsh-agent-presets/dsh-commands/dsh-credentials/dsh-llm/dsh-settings,rc.7 起
+dsh-api-remotes 又并入 4 个 cordis 事件,见 §9.1):至少含
 settings/document-updated、credentials/updated、llm/adapters-updated、commands/change、
 agent-preset/selected;重连不重放,消费端自行重拉。
 
@@ -122,7 +123,7 @@ agent-preset/selected;重连不重放,消费端自行重拉。
 补充实测(rc.6 活体):
 - **远程端点响应的信封层数按端点而异**(2026-08-15 复核修正,此前「一律双层」的结论过泛):commands/list 的 result.value 是**裸数组**;pluginInventory/list 的 result.value 是**普通 Map**(entries 键);仅返回 TS RemoteResult 的端点(messageFeedback、goals)才多一层内层 {ok, value/error} 信封。解析策略:先看 value 形状,Map 且含 ok 键才剥内层
 - commands/list {agentId}(agentId=根会话 id;subagent 会话 → agent-busy "use subagent delivery")返回**裸数组**: [{name, description, input?:{hint}}…];本部署 6 条:compact/export/feedback/goal/permission/plan
-- commands/execute {agentId, line} 成功返回 void(外层 ok:true 无 value);未知命令实测被静默吞(ok:true)——W2 复刻命令菜单时客户端必须自己在目录内校验,不得指望服务端拒绝
+- commands/execute {agentId, line, images} 成功返回 void(外层 ok:true 无 value);**images 为 rc.7+ 必填参数**(2026-08-21 活体实锤:上游 8d9fee19f9「composer 图片附件路由进斜杠命令」把签名改成 (agent, line, images, signal),typert 网关按描述符严格校验,缺发即 internal `missing "images"` —— App 权限切换曾被打死;无附件恒发 `images: []`,web session.command 同款);未知命令实测被静默吞(ok:true)——W2 复刻命令菜单时客户端必须自己在目录内校验,不得指望服务端拒绝
 - messageFeedback/list {request:{sessionId}} → 内层 {items:[]}(空目录形态)
 - host.describe 键:version/cwd/provider/model/attachedSessions/canOpenPath(与生成模型一致)
 
@@ -136,8 +137,42 @@ messageFeedback 契约(源自 dsh-message-feedback/lib/types/types.d.ts + typert
 
 其余远程端点精确签名(各包 typert.remote-client.d.ts;args 字段名即签名参数名):
 - goals/create {agentId, request};goals/edit {agentId, ref, request};goals/pause|resume|complete|clear {agentId, ref}
-- commands/execute {agentId, line};commands/list {agentId} → CommandDescriptor[](name/description/input.hint)
+- commands/execute {agentId, line, images}(images 必填,空附件发 []);commands/list {agentId} → CommandDescriptor[](name/description/input.hint)
 - 全部远程端点共同约束:subagent 会话作 agentId → agent-busy(ownership fence)
+
+### 9.1 动态 Cordis 插件端点(2026-08-19 源码冻结,rc.7)
+
+`dynamicCordisRunner/*`(源:dsh-cordis-host-runner typert.remote-client.d.ts + types.ts;本机
+rc.7 安装已含,rc.6 及更早无这些端点 → 404 → 客户端降级隐藏入口):
+
+- inventory {args:{}} → `DynamicCordisInventoryRow[]`(frame 级,全宿主每插件一行:
+  pluginId/agentId/packages[{packageId,name,purpose,hasHostHalf,hasClientHalf}]/
+  currentPackageId?/nextPackageId?/activeRun{pluginRunId,packageId}?/
+  latestRun{status,mode,approvalRequestId?,requiresApproval?,host/client{status,error?},error?}?)
+- runHostHalf {agentId, pluginId, packageId, mode('run'|'update'), requestId|null,
+  approveFutureVersions} → 批准(model 请求,requestId 非空)或面板直接手势(requestId:null);
+  返回 {ok,pluginRunId,waitingFor,startedHere} | {ok:false,reason,message}
+- resolveRequestRun {requestId, resolution} → 拒绝 = resolution {ok:false,reason:'rejected'};
+  返回 {accepted}(无 ok 键;false = 已被别处先答)
+- stopFromPanel {agentId, pluginId};undefineFromPanel {agentId, pluginId}
+  (FromPanel 变体 = 动作后向该会话注入用户上下文,供模型下一步感知)
+- **信封层数**:这些端点返回 TS RemoteResult → result.value 多一层 {ok,value|error}
+  内层信封(messageFeedback/goals 同款);剥层判据 = Map 含 ok 且含 value/error 键
+  (receipt 自带 ok 但无 value/error,不会被误剥)
+- 转发事件(rc.7 的 API_REMOTE_FORWARDED_EVENTS 已含,经 host/remote-event):
+  cordis/request-run(args[0]=DynamicCordisRunRequest:requestId/agentId/pluginId/
+  packageId/mode/name/purpose/requiresApproval)、cordis/request-run-resolved{requestId,outcome}、
+  cordis/dynamic-package、cordis/dynamic-retract;**转发事件重连不重放** → 权威状态一律
+  重拉 inventory 对账(web reconcileApprovals 同款)
+- 审批语义:requiresApproval=true 的请求等用户决定;批准 = runHostHalf 启动 **Host 半**
+  —— 带 client 半的包随后停在 client-pending(等任一网页挂载,非浏览器客户端不能也不应
+  伪造 client activation resolution);拒绝 = resolveRequestRun rejected。
+  latestRun.status 枚举:awaiting-approval|starting-host|client-pending|running|waiting|
+  rejected|failed|cancelled|stopped(half.status:absent|pending|stopped|running|waiting|failed)
+- **@pluginId 用户引用**(tool-cordis `agent/pre-step`):用户消息含 `@pluginId` token 时
+  host 侧自动注入该插件的 reference 上下文(版本指针/最新 run/包摘要);引用不可用时注入
+  unavailable 提示。**客户端无需仲裁**:'@' 不是命令前缀,@ 行原文走 session.prompt 即可
+  (web ui-cordis inputTrigger 只负责回填 `@id ` 文本)
 - session.prompt mode 枚举(zod 实证):**'queue' | 'steer'**(steer=插话进运行中轮次;生成代码里 mode 是 Object,调用方须传字符串字面量)
 - 主题持久化:web 的 Appearance 行写 settings 命名空间 **"ui-theme"**(preference 键,light/dark/system)——theme/* 远程端点不可达,但 settings.mutate 可达,客户端主题同步走此通道(W3 用)
 - 轨迹视图(web trajectory)零新 RPC:消费 runtime 的会话快照 + loadOlder(= session.history 分页,SessionStore 已有)。W3 实现为 SessionLog 上的纯客户端视图(轮次分组/ledger 行/检查器)

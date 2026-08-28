@@ -105,6 +105,26 @@ class _FakeHost {
       final envelope = await _readJson(req);
       executeRequests += 1;
       lastExecutePayload = envelope['payload'] as Map<String, dynamic>;
+      // 实测 wire(rc.7+ 主机):typert 网关按参数描述符严格校验,
+      // args 缺 images 必报 internal「missing "images"」(2026-08-21 活体实锤,
+      // 此前权限切换即被此错误打死)。镜像该校验防契约回归。
+      final args = lastExecutePayload!['args'];
+      if (args is! Map<String, dynamic> || !args.containsKey('images')) {
+        await _respond(req, {
+          'type': 'server-response',
+          'rpcId': envelope['rpcId'],
+          'result': <String, dynamic>{
+            'ok': false,
+            'error': <String, dynamic>{
+              'code': 'internal',
+              'message':
+                  'typert gateway: commands/execute: args fields do not match the descriptor: missing "images"',
+              'details': <String, dynamic>{},
+            },
+          },
+        });
+        return;
+      }
       switch (execMode) {
         case _ExecMode.ok:
           await _respond(req, {
@@ -368,7 +388,7 @@ void main() {
       expect(result.commands.single.name, 'goal');
     });
 
-    test('execute:目录内命令放行,信封 {args:{agentId,line}}', () async {
+    test('execute:目录内命令放行,信封 {args:{agentId,line,images:[]}}', () async {
       host.listCommands = [_command('compact', '紧凑显示')];
       await store.listCommands('session-s1');
       await store.execute('session-s1', '/compact off');
@@ -378,6 +398,8 @@ void main() {
         'args': <String, dynamic>{
           'agentId': 'session-s1',
           'line': '/compact off',
+          // rc.7+ 主机必填(缺发 = typert internal「missing "images"」)。
+          'images': <dynamic>[],
         },
       });
     });
