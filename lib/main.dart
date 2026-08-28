@@ -14,6 +14,8 @@ import 'package:singleman/connection/credentials_path.dart';
 import 'package:singleman/connection/device_identity.dart';
 import 'package:singleman/connection/host_book.dart';
 import 'package:singleman/connection/host_info.dart';
+import 'package:singleman/connection/p2p/p2p_link.dart';
+import 'package:singleman/connection/p2p/rtc_session_flutter.dart';
 import 'package:singleman/connection/remote_auth.dart';
 import 'package:singleman/sessions/agent_preset_store.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
@@ -131,40 +133,78 @@ Future<void> main() async {
       Platform.isAndroid ||
       Platform.isIOS ||
       Platform.operatingSystem == 'ohos';
-  boot(
-    plan: planForBook(hosts.book.value, mobileFirst: mobileFirst),
-    hosts: hosts,
-    mobileFirst: mobileFirst,
-    deviceNames: deviceNames,
-  );
+  unawaited(_reboot(
+    planForBook(hosts.book.value, mobileFirst: mobileFirst),
+    hosts,
+    mobileFirst,
+    deviceNames,
+  ));
 }
 
 /// 上一次 boot 的活动连接(换 base 整代重装时释放,防旧退避循环永驻)。
 ConnectionController? _activeConnection;
+
+/// 上一次 boot 的 plan(持有 P2pLink —— 隧道的信令/WebRTC/本地代理宿主,
+/// 整代重装时随旧 plan 释放)。
+ConnectionPlan? _activePlan;
+
+/// 信令被拒(令牌被吊销)过的网关:防「rejected→reboot→再 rejected」环。
+/// 重配对成功(onLoginDone)后清除。
+Uri? _p2pRejectedFor;
+
+/// 远程 plan 装配 P2P 隧道(信令 + WebRTC answerer + 本地回环代理):
+/// baseUri 换成本地代理地址(恒定端口),真实网关记入 gatewayUri。
+/// loopback 桌面/待配对 plan 原样返回;令牌已被拒的网关直接退配对页。
+Future<ConnectionPlan> _withTunnel(ConnectionPlan plan) async {
+  if (plan.needsLogin || isLoopbackBase(plan.baseUri)) return plan;
+  if (_p2pRejectedFor == plan.baseUri) {
+    debugPrint('p2p: gateway $_p2pRejectedFor rejected before, back to pairing');
+    return plan.invalidated();
+  }
+  final gateway = plan.baseUri;
+  final tokenProvider = plan.tokenProvider;
+  final link = await P2pLink.start(
+    gatewayBase: gateway,
+    token: () => tokenProvider.token,
+    rtc: ({required void Function(String sdp) onAnswer,
+           required void Function(Map<String, dynamic> candidate) onLocalCandidate}) {
+      return FlutterRtcSession(
+          onAnswer: onAnswer, onLocalCandidate: onLocalCandidate);
+    },
+  );
+  debugPrint('p2p: tunnel proxy at ${link.proxyBase} (gateway $gateway)');
+  return plan.withTunnel(link.proxyBase, link);
+}
 
 /// 测试钩子:当前活动连接 —— boot×N 重挂测试的 teardown 释放用
 /// (清 describe 超时/退避计时器;生产代码不得调用)。
 @visibleForTesting
 ConnectionController? get activeConnectionForTest => _activeConnection;
 
-/// 整代重装:释放旧连接(退避 Timer/双 WS),以新计划重跑 boot。
-/// 配对到新网关 / 设置页切换主机 / 删除活动主机共用这一条路径。
-void _reboot(
+/// 整代重装:释放旧连接(退避 Timer/双 WS)与旧 P2P 隧道,装配新隧道后
+/// 以新计划重跑 boot。配对到新网关 / 设置页切换主机 / 删除活动主机 /
+/// 信令被拒回配对页 共用这一条路径。
+Future<void> _reboot(
   ConnectionPlan plan,
   HostCoordinator hosts,
   bool mobileFirst,
   DeviceNameStore deviceNames,
-) {
+) async {
   final old = _activeConnection;
   _activeConnection = null;
   unawaited(old?.dispose());
+  final oldLink = _activePlan?.link;
+  _activePlan = null;
+  unawaited(oldLink?.dispose());
+  final prepared = await _withTunnel(plan);
+  _activePlan = prepared;
   // 支持锚点(flutter run 控制台):整代重装是否真的发生、装到哪台。
   debugPrint(
     'reboot: active=${hosts.book.value.active?.id} '
-    'base=${plan.baseUri}',
+    'base=${prepared.baseUri} tunnel=${prepared.needsTunnel}',
   );
   boot(
-    plan: plan,
+    plan: prepared,
     hosts: hosts,
     mobileFirst: mobileFirst,
     deviceNames: deviceNames,
@@ -253,9 +293,11 @@ void boot({
   final settings = SettingsStore(api: api, connection: connection);
   // 工作模式域(Agent 预设;composer 上方行 + web hero agentPreset 对齐)。
   final agentPresets = AgentPresetStore(api: api, connection: connection);
-  final remote = !isLoopbackBase(base);
+  // 围栏/特权面判定用真实连接身份(远程形态 baseUri 已是 127.0.0.1 代理,
+  // isLoopbackBase(base) 恒真 —— 语义真相在 gatewayUri)。
+  final remote = !isLoopbackBase(plan.remoteBase);
   final scope = scopeFor(
-    base,
+    plan.remoteBase,
     authenticatedRemote: remote && plan.tokenProvider.hasToken,
   );
   // W2 集成:命令目录(斜杠菜单)/目录浏览(添加 workspace)/附件拉取(图片消息)。
@@ -287,6 +329,24 @@ void boot({
 
   if (!plan.needsLogin) startConnected();
 
+  // 信令被拒(令牌被网关吊销):重试无意义,退回配对页重配。
+  // _p2pRejectedFor 防环(rejected→reboot→又 rejected);重配成功清除。
+  if (plan.link != null) {
+    final link = plan.link!;
+    final gateway = plan.remoteBase;
+    link.states.listen((s) {
+      if (s.phase == P2pPhase.rejected && _p2pRejectedFor != gateway) {
+        _p2pRejectedFor = gateway;
+        unawaited(_reboot(
+          plan.invalidated(),
+          hosts,
+          mobileFirst,
+          deviceNames ?? DeviceNameStore(),
+        ));
+      }
+    });
+  }
+
   // M6.4 宿主状态:设置页「已连接 <机器名>」。authed 动态读令牌供给
   // (首登后 refreshAuthed 翻转);机器名种子来自凭证,连接就绪后被
   // /pair/api/host(dsh-mobile plugin)的当前值覆盖。
@@ -294,7 +354,7 @@ void boot({
     snapshots: connection.snapshots,
     current: () => connection.current,
     api: api,
-    authed: () => !isLoopbackBase(base) && plan.tokenProvider.hasToken,
+    authed: () => !isLoopbackBase(plan.remoteBase) && plan.tokenProvider.hasToken,
     seedMachine: plan.seedMachine,
   )..start();
 
@@ -324,12 +384,13 @@ void boot({
   Future<void> onLoginDone(RemoteLoginSuccess success) async {
     final previousActiveId = hosts.book.value.active?.id;
     await hosts.adopt(success);
+    _p2pRejectedFor = null;
     final activeChanged = hosts.book.value.active?.id != previousActiveId;
     plan.tokenProvider.token = success.token;
     hostStatus.seedMachine(success.hostLabel);
     hostStatus.refreshAuthed();
-    if (success.baseUri != base || activeChanged) {
-      _reboot(
+    if (success.baseUri != plan.remoteBase || activeChanged) {
+      await _reboot(
         planForBook(hosts.book.value, mobileFirst: mobileFirst),
         hosts,
         mobileFirst,
@@ -354,7 +415,7 @@ void boot({
       debugPrint('host-switch: skip (target=$target, same=$previousActiveId)');
       return;
     }
-    _reboot(
+    await _reboot(
       planForBook(hosts.book.value, mobileFirst: mobileFirst),
       hosts,
       mobileFirst,
@@ -369,7 +430,7 @@ void boot({
     final wasActive = hosts.book.value.active?.id == hostId;
     await hosts.remove(hostId);
     if (!wasActive) return;
-    _reboot(
+    await _reboot(
       planForBook(hosts.book.value, mobileFirst: mobileFirst),
       hosts,
       mobileFirst,
@@ -395,9 +456,9 @@ void boot({
         fullscreenDialog: true,
         builder: (_) => PairingPage(
           pairing: gatewayAuth,
-          initialUrl: isLoopbackBase(base)
+          initialUrl: isLoopbackBase(plan.remoteBase)
               ? kDefaultGatewayBase
-              : base.toString(),
+              : plan.remoteBase.toString(),
           auth: gatewayAuth,
           deviceName: deviceNames?.listenable,
           onSetDeviceName: deviceNames?.set,
@@ -431,9 +492,9 @@ void boot({
     // 主机的快照。键翻转 → 整树重挂,新 State 绑定新 store,侧栏经
     // loading 态过渡到新主机的会话列表。
     _ConnectionGate(
-      key: ValueKey('boot-' + (connectedHostId ?? base.toString())),
+      key: ValueKey('boot-' + (connectedHostId ?? plan.remoteBase.toString())),
       connection: connection,
-      baseUri: base,
+      baseUri: plan.remoteBase,
       needsLogin: plan.needsLogin,
       onLoginDone: onLoginDone,
       // 令牌失效被配对页挡住时,其他已配对主机仍可一键切换(不必重配)。

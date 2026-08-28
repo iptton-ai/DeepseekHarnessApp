@@ -1,5 +1,8 @@
 // RtcSession 的 flutter_webrtc 实现(iOS/Android/桌面/OHOS 由平台插件分发;
 // OHOS 走 tool/pubspec_overrides.ohos.yaml 的 fluttertpc fork)。
+// flutter_webrtc 1.6 API:配置是裸 Map(无 RTCConfiguration 类)、候选注入
+// 叫 addCandidate、DataChannel 消息经 messageStream(stateChangeStream 在
+// 通道关闭时完结 —— 用作 closed 信号)。
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -11,30 +14,24 @@ import 'package:singleman/connection/p2p/vstream_proxy.dart';
 /// DataChannel 桥(flutter_webrtc RTCDataChannel → VstreamChannel)。
 class _FlutterChannel implements VstreamChannel {
   _FlutterChannel(this._dc) {
-    _sub = _dc.messageStream.listen((m) {
-      if (m.binary && !_messages.isClosed) {
-        _messages.add(m.binary as Uint8List);
-      }
-    }, onDone: _markClosed, onError: (_) => _markClosed());
-    _stateSub = _dc.onDataChannelState.listen((state) {
-      if (state == RTCDataChannelState.RTCDataChannelClosed) _markClosed();
-    });
+    _subs.add(_dc.messageStream.listen((m) {
+      if (m.isBinary && !_messages.isClosed) _messages.add(m.binary);
+    }, onDone: _markClosed, onError: (_) => _markClosed()));
+    _subs.add(_dc.stateChangeStream.listen((_) {}, onDone: _markClosed));
   }
 
   final RTCDataChannel _dc;
   final _messages = StreamController<Uint8List>.broadcast();
   final _closedCtrl = StreamController<void>.broadcast();
-  late final StreamSubscription<dynamic> _sub;
-  late final StreamSubscription<RTCDataChannelState> _stateSub;
+  final _subs = <StreamSubscription<dynamic>>[];
   bool _closed = false;
 
   @override
-  bool get isOpen =>
-      !_closed && _dc.state == RTCDataChannelState.RTCDataChannelOpen;
+  bool get isOpen => !_closed && _dc.state == RTCDataChannelState.RTCDataChannelOpen;
 
   @override
   void send(Uint8List bytes) {
-    _dc.send(RTCDataChannelMessage(binary: bytes));
+    _dc.send(RTCDataChannelMessage.fromBinary(bytes));
   }
 
   @override
@@ -46,8 +43,9 @@ class _FlutterChannel implements VstreamChannel {
   void _markClosed() {
     if (_closed) return;
     _closed = true;
-    _sub.cancel();
-    _stateSub.cancel();
+    for (final s in _subs) {
+      s.cancel();
+    }
     _messages.close();
     _closedCtrl.add(null);
     _closedCtrl.close();
@@ -80,18 +78,20 @@ class FlutterRtcSession implements RtcSession {
   @override
   Future<void> answer(
       String offerSdp, List<Map<String, dynamic>> iceServers) async {
-    final pc = await createPeerConnection(RTCConfiguration(
-      iceServers: [
+    // 纯数据面:不收发任何媒体(音频/视频轨道为零)。
+    final pc = await createPeerConnection(<String, dynamic>{
+      'iceServers': [
         for (final s in iceServers)
-          RTCIceServer(
-            urls: s['urls'] is List
+          <String, dynamic>{
+            'urls': s['urls'] is List
                 ? List<String>.from(s['urls'] as List)
                 : <String>[s['urls'] as String? ?? ''],
-            username: s['username'] as String?,
-            credential: s['credential'] as String?,
-          ),
+            if (s['username'] != null) 'username': s['username'],
+            if (s['credential'] != null) 'credential': s['credential'],
+          },
       ],
-    ));
+      'sdpSemantics': 'unified-plan',
+    });
     if (_closed) {
       await pc.close();
       return;
@@ -110,10 +110,8 @@ class FlutterRtcSession implements RtcSession {
     };
     await pc.setRemoteDescription(RTCSessionDescription(offerSdp, 'offer'));
     _remoteSet = true;
-    final answer = await pc.createAnswer(<String, dynamic>{
-      'offerToReceiveAudio': 0,
-      'offerToReceiveVideo': 0,
-    });
+    // Mac 侧已 gather 完整才发 offer(非 trickle),answer 无需媒体约束。
+    final answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     final local = await pc.getLocalDescription();
     _onAnswer(local?.sdp ?? '');
@@ -134,7 +132,7 @@ class FlutterRtcSession implements RtcSession {
   }
 
   Future<void> _applyRemote(Map<String, dynamic> candidate) async {
-    await _pc?.addIceCandidate(RTCIceCandidate(
+    await _pc?.addCandidate(RTCIceCandidate(
       candidate['candidate'] as String?,
       candidate['sdpMid'] as String?,
       (candidate['sdpMLineIndex'] as num?)?.toInt(),

@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/credentials.dart';
+import 'package:singleman/connection/p2p/p2p_link.dart';
 import 'package:singleman/connection/pairing.dart';
 import 'package:singleman/l10n/tr.dart';
 
@@ -132,15 +133,52 @@ class ConnectionPlan {
     required this.baseUri,
     required this.tokenProvider,
     required this.needsLogin,
+    this.gatewayUri,
+    this.link,
     this.seedMachine = '',
   });
+
+  /// 业务面地址:桌面 loopback 直连即真实地址;远程形态经 P2P 隧道后
+  /// 是本地回环代理(127.0.0.1:<port>,端口恒定)。
   final Uri baseUri;
+
+  /// 真实网关地址(远程形态)。null = 未装配隧道的 plan(loopback 桌面 /
+  /// 待装配),此时 [baseUri] 就是真实地址;配对/吊销/展示一律用它。
+  final Uri? gatewayUri;
+
+  /// 远程隧道宿主(P2pLink;由 main 的装配步注入,整代重装时释放)。
+  final P2pLink? link;
+
+  /// 隧道已装配(baseUri 已指向本地代理)。
+  bool get needsTunnel => link != null;
+
+  /// 真实连接身份(loopback 或网关),UI 展示/配对/围栏判定专用。
+  Uri get remoteBase => gatewayUri ?? baseUri;
+
   final MutableTokenProvider tokenProvider;
   final bool needsLogin;
 
   /// 机器名种子(凭证里配对时的 host_label 快照;运行时会被
   /// /pair/api/host 的当前值覆盖)。
   final String seedMachine;
+
+  /// 隧道装配后的拷贝(baseUri 换代理地址;其余不变)。
+  ConnectionPlan withTunnel(Uri proxyBase, P2pLink link) => ConnectionPlan(
+        baseUri: proxyBase,
+        gatewayUri: baseUri,
+        tokenProvider: tokenProvider,
+        needsLogin: needsLogin,
+        link: link,
+        seedMachine: seedMachine,
+      );
+
+  /// 退回配对页的拷贝(信令被拒 = 令牌被吊销,重配对是唯一出路)。
+  ConnectionPlan invalidated() => ConnectionPlan(
+        baseUri: baseUri,
+        tokenProvider: tokenProvider,
+        needsLogin: true,
+        seedMachine: seedMachine,
+      );
 }
 
 /// 默认网关地址占位:真实网关地址不入仓库 —— 配对页地址栏手输一次
