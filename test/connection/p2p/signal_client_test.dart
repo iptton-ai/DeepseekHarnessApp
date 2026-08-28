@@ -27,13 +27,13 @@ void main() {
     expect(connect['t'], 'connect');
     gw.send(<String, dynamic>{
       't': 'ack',
-      'sid': 42,
+      'sid': '5d67d3ce-63c8-4649-ba4c-1106f1240fd5', // CF Worker 形态:UUID 串
       'ice': <Map<String, dynamic>>[
         <String, dynamic>{'urls': 'stun:stun.example.com'},
       ],
     });
     final ack = await ackFuture.timeout(const Duration(seconds: 3));
-    expect(ack.sid, 42);
+    expect(ack.sid, '5d67d3ce-63c8-4649-ba4c-1106f1240fd5');
     expect(ack.iceServers.single['urls'], 'stun:stun.example.com');
 
     await client.dispose();
@@ -63,20 +63,20 @@ void main() {
     await gw.nextMessage(); // connect
     gw.send(<String, dynamic>{
       't': 'signal',
-      'sid': 7,
+      'sid': 7, // rust 形态:数字 sid 也要兼容(归一为字符串回传)
       'data': <String, dynamic>{'type': 'offer', 'sdp': 'v=0 offer'},
     });
     final offer = await offerFuture.timeout(const Duration(seconds: 3));
-    expect(offer.sid, 7);
+    expect(offer.sid, '7');
     expect(offer.sdp, 'v=0 offer');
 
-    client.sendAnswer(7, 'v=0 answer');
+    client.sendAnswer('7', 'v=0 answer');
     final answer = await gw.nextMessage();
     expect(answer['t'], 'signal');
-    expect(answer['sid'], 7);
+    expect(answer['sid'], '7');
     expect((answer['data'] as Map)['type'], 'answer');
 
-    client.sendCandidate(7, <String, dynamic>{
+    client.sendCandidate('7', <String, dynamic>{
       'candidate': 'candidate:1 udp',
       'sdpMid': '0',
       'sdpMLineIndex': 0,

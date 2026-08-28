@@ -29,29 +29,32 @@ sealed class SignalEvent {
 }
 
 /// 会话已受理:网关派 sid + ICE 服务器列表。
+/// sid 形态随网关实现(rust=数字,CF Worker=UUID 字符串)—— 统一按原值
+/// 回传,客户端不做类型断言(真机实锤:num 强转 UUID 串即崩,offer 永远
+/// 无人应答,Mac 侧 ICE 恒停 connecting)。
 class SignalAck extends SignalEvent {
   const SignalAck(this.sid, this.iceServers);
-  final int sid;
+  final String sid;
   final List<Map<String, dynamic>> iceServers;
 }
 
 /// 对端(Mac offerer)的 SDP/ICE 转发。
 class SignalOffer extends SignalEvent {
   const SignalOffer(this.sid, this.sdp);
-  final int sid;
+  final String sid;
   final String sdp;
 }
 
 class SignalCandidate extends SignalEvent {
   const SignalCandidate(this.sid, this.candidate);
-  final int sid;
+  final String sid;
   final Map<String, dynamic> candidate;
 }
 
 /// 对端断开该会话。
 class SignalBye extends SignalEvent {
   const SignalBye(this.sid);
-  final int sid;
+  final String sid;
 }
 
 /// 网关业务错误(host-offline 等;连接仍保持,按退避重发 connect)。
@@ -160,12 +163,29 @@ class SignalClient {
     _attempt = 0;
     ws.add(jsonEncode(<String, dynamic>{'t': 'connect'}));
     _wsSub = ws.listen(
-      (data) => _onText(data as String),
+      (data) {
+        // 信令面畸形帧纪律(与 DownlinkParser 同):解析失败不断链不崩
+        // zone —— 网关版本差异/未来字段不至撕裂重连循环。
+        if (data is String) {
+          try {
+            _onText(data);
+          } on Object catch (e) {
+            _retryLater('frame handling failed: $e');
+          }
+        }
+      },
       onError: (Object e) => _retryLater('socket error: $e'),
       onDone: () => _retryLater('socket closed(${ws.closeCode})'),
       cancelOnError: true,
     );
   }
+
+  /// sid 提取:数字/字符串原样归一为 String(不做类型强转,见类注释)。
+  static String _sidOf(dynamic v) => switch (v) {
+        final String s => s,
+        final num n => n.toString(),
+        _ => '',
+      };
 
   void _onText(String text) {
     final dynamic decoded;
@@ -179,7 +199,7 @@ class SignalClient {
       case 'ping':
         _ws?.add(jsonEncode(<String, dynamic>{'t': 'pong'}));
       case 'ack':
-        final sid = (decoded['sid'] as num?)?.toInt() ?? 0;
+        final sid = _sidOf(decoded['sid']);
         final ice = <Map<String, dynamic>>[
           if (decoded['ice'] is List)
             for (final e in decoded['ice'] as List)
@@ -187,7 +207,7 @@ class SignalClient {
         ];
         if (!_events.isClosed) _events.add(SignalAck(sid, ice));
       case 'signal':
-        final sid = (decoded['sid'] as num?)?.toInt() ?? 0;
+        final sid = _sidOf(decoded['sid']);
         final data = decoded['data'];
         if (data is! Map<String, dynamic>) return;
         switch (data['type']) {
@@ -204,7 +224,7 @@ class SignalClient {
         }
       case 'bye':
         if (!_events.isClosed) {
-          _events.add(SignalBye((decoded['sid'] as num?)?.toInt() ?? 0));
+          _events.add(SignalBye(_sidOf(decoded['sid'])));
         }
       case 'error':
         if (!_events.isClosed) {
@@ -216,7 +236,7 @@ class SignalClient {
   }
 
   /// 上行:answer / ICE candidate(信封统一 signal{sid,data})。
-  void _sendSignal(int sid, Map<String, dynamic> data) {
+  void _sendSignal(String sid, Map<String, dynamic> data) {
     final ws = _ws;
     if (ws == null || _phase != SignalPhase.connected) return;
     ws.add(jsonEncode(<String, dynamic>{
@@ -226,10 +246,10 @@ class SignalClient {
     }));
   }
 
-  void sendAnswer(int sid, String sdp) =>
+  void sendAnswer(String sid, String sdp) =>
       _sendSignal(sid, <String, dynamic>{'type': 'answer', 'sdp': sdp});
 
-  void sendCandidate(int sid, Map<String, dynamic> candidate) =>
+  void sendCandidate(String sid, Map<String, dynamic> candidate) =>
       _sendSignal(sid, <String, dynamic>{
         'type': 'candidate',
         'candidate': candidate['candidate'],

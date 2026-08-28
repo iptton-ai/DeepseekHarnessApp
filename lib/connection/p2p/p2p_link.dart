@@ -117,7 +117,7 @@ class P2pLink {
     }
   }
 
-  Future<void> _answerOffer(int sid, String offerSdp) async {
+  Future<void> _answerOffer(String sid, String offerSdp) async {
     final gen = ++_sessionGen;
     await _dropSession('superseded');
     if (_disposed || gen != _sessionGen) return;

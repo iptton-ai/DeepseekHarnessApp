@@ -82,7 +82,7 @@ void main() {
     // 网关应收到 answer 信封。
     final answer = await gw.nextMessage();
     expect(answer['t'], 'signal');
-    expect(answer['sid'], 1);
+    expect(answer['sid'], '1', reason: 'sid 归一为字符串(数字入,字符串出)');
     expect((answer['data'] as Map)['type'], 'answer');
 
     // 业务流量:HttpClient 走代理 base,穿隧道到假 Mac echo。
