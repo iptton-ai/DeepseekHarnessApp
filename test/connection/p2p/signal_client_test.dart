@@ -2,8 +2,6 @@
 // 覆盖:connect/ack、ping→pong、offer/answer 与 candidate 往返、
 // host-offline 退避重试、断线重连、令牌被拒终态。
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/connection/p2p/signal_client.dart';
@@ -131,7 +129,7 @@ void main() {
   test('令牌被拒(401)→ rejected 终态,不再重试', () async {
     final gw = FakeGateway();
     await gw.bind();
-    gw.rejectUpgrade = true;
+    gw.rejectStatus = 401;
     final client = SignalClient(
       gatewayBase: gw.base,
       token: () => 'bad-token',
@@ -145,6 +143,66 @@ void main() {
     expect(gw.connections, 0, reason: '升级被拒,不应有连接建立');
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(gw.connections, 0, reason: '终态不重试');
+
+    await client.dispose();
+    await gw.stop();
+  });
+
+  // ── 升级失败状态码分流(手动握手;真机实锤:旧实现把一切 WS 升级失败
+  //    当「令牌吊销」终态,网关瞬时 5xx 即踢回配对页)───────────────────────
+  test('网关瞬时 5xx → 退避重试,不进 rejected 终态', () async {
+    final gw = FakeGateway();
+    await gw.bind();
+    gw.rejectStatus = 500;
+    final client = SignalClient(
+      gatewayBase: gw.base,
+      token: () => 'tok',
+      initialBackoff: const Duration(milliseconds: 20),
+    );
+    final phases = <SignalPhase>[];
+    client.states.listen((s) => phases.add(s.phase));
+    client.start();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(phases, isNot(contains(SignalPhase.rejected)),
+        reason: '网关 5xx 是瞬时故障,不得判终态');
+    expect(gw.upgradeAttempts, greaterThanOrEqualTo(2), reason: '按退避重试');
+    expect(client.phase, SignalPhase.connecting);
+
+    await client.dispose();
+    await gw.stop();
+  });
+
+  test('强制门户 302(不跟随)→ 同样退避重试', () async {
+    final gw = FakeGateway();
+    await gw.bind();
+    gw.rejectStatus = 302;
+    final client = SignalClient(
+      gatewayBase: gw.base,
+      token: () => 'tok',
+      initialBackoff: const Duration(milliseconds: 20),
+    );
+    client.start();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(client.phase, isNot(SignalPhase.rejected));
+    expect(gw.upgradeAttempts, greaterThanOrEqualTo(2));
+
+    await client.dispose();
+    await gw.stop();
+  });
+
+  test('403 → rejected 终态(令牌未绑定宿主同样不可重试)', () async {
+    final gw = FakeGateway();
+    await gw.bind();
+    gw.rejectStatus = 403;
+    final client = SignalClient(
+      gatewayBase: gw.base,
+      token: () => 'tok',
+      initialBackoff: const Duration(milliseconds: 20),
+    );
+    client.start();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(client.phase, SignalPhase.rejected);
+    expect(gw.upgradeAttempts, 1, reason: '终态不重试');
 
     await client.dispose();
     await gw.stop();

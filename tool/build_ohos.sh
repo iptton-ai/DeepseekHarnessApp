@@ -21,11 +21,16 @@ trap './tool/ohos_deps.sh off' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# 防静默坏包:mobile_scanner 必须已解析到 git 源(gitcode fork),
-# 模板被改坏/解析异常时在这里炸出来,而不是装到手机上才发现扫码死了。
-if ! grep -A8 '^  mobile_scanner:' pubspec.lock | grep -q 'source: git'; then
-  echo "[build_ohos] pubspec.lock 里 mobile_scanner 未解析到 git 源,中止" >&2
-  exit 1
-fi
+# 防静默坏包:OHOS fork 依赖(mobile_scanner 扫码/url_launcher 外链/
+# image_picker 加图/flutter_webrtc P2P 数据面)必须已解析到 git 源
+# (gitcode fork)。模板被改坏/解析异常时在这里炸出来,而不是装到手机上
+# 才发现对应功能静默死(fork 缺位构建不报错,7a96a5c 只加了 flutter_webrtc
+# override 未同步此断言 —— 2026-08-29 审计补)。
+for pkg in mobile_scanner url_launcher image_picker flutter_webrtc; do
+  if ! grep -A8 "^  ${pkg}:" pubspec.lock | grep -q 'source: git'; then
+    echo "[build_ohos] pubspec.lock 里 ${pkg} 未解析到 git 源,中止" >&2
+    exit 1
+  fi
+done
 
 flutter build hap "$@"

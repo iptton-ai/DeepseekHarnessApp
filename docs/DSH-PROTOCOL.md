@@ -189,7 +189,7 @@ rc.7 安装已含,rc.6 及更早无这些端点 → 404 → 客户端降级隐�
 
 网关(dsh-gateway-worker @ CF Worker)只做**配对 + WebRTC 信令**,永不接触业务字节;业务流量手机 ↔ Mac WebRTC DataChannel 直连(SCTP/DTLS 自带加密)。
 
-- **信令**:`wss://<gateway>/signal/client?token=<设备令牌>`(手机,按需)/ `/signal/host?ticket=`(Mac,常驻),JSON 文本帧。手机 `{"t":"connect"}` → `{"t":"ack","sid":..,"ice":[..]}` / `{"t":"error","error":"host-offline"}`;Mac 是 offerer(非 trickle,gather 完整才发);SDP/ICE 统一 `{"t":"signal","sid":..,"data":{...}}` 信封;网关 20s `ping` → 必答 `pong`(60s 静默即断);`bye` = 对端断开。心跳由网关发起 → CF 边缘空闲 WS 掐断坑(~126s)不适用信令面
+- **信令**:`wss://<gateway>/signal/client?token=<设备令牌>`(手机,按需)/ `/signal/host?ticket=`(Mac,常驻),JSON 文本帧。手机 `{"t":"connect"}` → `{"t":"ack","sid":..,"ice":[..]}` / `{"t":"error","error":"host-offline"}`;Mac 是 offerer(非 trickle,gather 完整才发);SDP/ICE 统一 `{"t":"signal","sid":..,"data":{...}}` 信封;网关 20s `ping` → 必答 `pong`(实现只发 ping、无静默掐断计数 —— 2026-08-29 核对网关 alarm 轮询);`bye` = 对端断开。心跳由网关发起 → CF 边缘空闲 WS 掐断坑(~126s)不适用信令面。**升级失败分流(2026-08-29)**:非 101 状态码仅 401/403(令牌吊销/未绑定宿主)是 rejected 终态,其余(5xx/52x/302 强制门户)按指数退避重试 —— dart:io `WebSocket.connect` 的异常不带状态码区分不了,手机侧 `signal_client` 走手动 Upgrade 握手先读状态码
 - **vstream 帧**(DataChannel `dsh`,ordered+reliable):10 字节帧头 = magic u8 `0xD5` + sid u32 BE + cmd u8(1=OPEN 2=DATA 3=CLOSE 4=PING) + len u32 BE + payload;DATA ≤16KB 发送侧分片;sid 各自空间自增,帧方向已区分归属
 - **手机侧本地回环代理**:`ServerSocket(127.0.0.1:0)`,每条 accepted 连接 = 一条 vstream;App 的 baseUri = `http://127.0.0.1:<port>` → **HttpClient/双下行 WS 栈零改动**(§1/§2 的 wire 语义原样成立);Host 头天然 loopback 过 §6 围栏。代理端口在链路代内恒定:DataChannel 断开只杀桥接流 → ConnectionController 既有退避重建自愈,无需上层感知
 - **App 语义要点**:特权面/图片路由/「已连接」判定的连接身份一律用真实网关地址(`ConnectionPlan.remoteBase`),不能用 127.0.0.1 代理地址 —— `hostImageRoute` 的 remoteBase 参数、`PrivilegeScope`、`HostStatusController.authed` 三处已对齐

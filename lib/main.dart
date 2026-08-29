@@ -184,7 +184,27 @@ ConnectionController? get activeConnectionForTest => _activeConnection;
 /// 整代重装:释放旧连接(退避 Timer/双 WS)与旧 P2P 隧道,装配新隧道后
 /// 以新计划重跑 boot。配对到新网关 / 设置页切换主机 / 删除活动主机 /
 /// 信令被拒回配对页 共用这一条路径。
+///
+/// 串行化(2026-08-29 审计):await _withTunnel 期间(ServerSocket.bind
+/// 窗口)可插入第二次重启 —— 不排队时两次重装交叉执行,先完成一代的
+/// ConnectionController(双 WS/退避 Timer)与 P2pLink 永不 dispose。排队后
+/// 逐代顺序执行,每代开头重读 _activeConnection/_activePlan,交叉不可能。
+Future<void> _rebootQueue = Future<void>.value();
+
 Future<void> _reboot(
+  ConnectionPlan plan,
+  HostCoordinator hosts,
+  bool mobileFirst,
+  DeviceNameStore deviceNames,
+) {
+  final run = _rebootQueue
+      .then((_) => _rebootGeneration(plan, hosts, mobileFirst, deviceNames));
+  // 队列自身吞错续行(一次装配失败不得卡死后续重启);错误照常抛给当次调用方。
+  _rebootQueue = run.then<void>((_) {}, onError: (Object _) {});
+  return run;
+}
+
+Future<void> _rebootGeneration(
   ConnectionPlan plan,
   HostCoordinator hosts,
   bool mobileFirst,

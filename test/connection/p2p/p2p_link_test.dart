@@ -47,6 +47,35 @@ class FakeRtcSession implements RtcSession {
   }
 }
 
+/// 全炸会话:模拟畸形 SDP / OHOS fork API 漂移 —— answer、候选注入、close
+/// 的原生调用全 throw(2026-08-29 审计:旧实现裸 unawaited,成 zone 未处理
+/// 异常且不发 down 态)。
+class FailingRtcSession implements RtcSession {
+  FailingRtcSession();
+  int closeCount = 0;
+  final _never = Completer<VstreamChannel>();
+
+  @override
+  Future<void> answer(
+      String offerSdp, List<Map<String, dynamic>> iceServers) async {
+    throw StateError('native answer blew up');
+  }
+
+  @override
+  Future<void> addRemoteCandidate(Map<String, dynamic> candidate) async {
+    throw StateError('candidate blew up');
+  }
+
+  @override
+  Future<VstreamChannel> get channel => _never.future;
+
+  @override
+  Future<void> close() async {
+    closeCount += 1;
+    throw StateError('close blew up');
+  }
+}
+
 void main() {
   test('全链路:connect→ack/offer→answer→通道打开→HTTP 经隧道往返', () async {
     final gw = await (FakeGateway()..bind());
@@ -187,7 +216,7 @@ void main() {
 
   test('信令被拒 → 链路 rejected 终态', () async {
     final gw = await (FakeGateway()..bind());
-    gw.rejectUpgrade = true;
+    gw.rejectStatus = 401;
     final link = await P2pLink.start(
       gatewayBase: gw.base,
       token: () => 'revoked',
@@ -202,6 +231,36 @@ void main() {
         .cast<P2pState>()
         .first;
     await rejected.timeout(const Duration(seconds: 3));
+    await link.dispose();
+    await gw.stop();
+  });
+
+  test('answer 原生炸错 → 立即 down 态 + 会话关闭收口(不等 30s、无 zone 异常)',
+      () async {
+    final gw = await (FakeGateway()..bind());
+    final failing = FailingRtcSession();
+    final link = await P2pLink.start(
+      gatewayBase: gw.base,
+      token: () => 'tok',
+      rtc: ({required onAnswer, required onLocalCandidate}) => failing,
+    );
+    final down = link.states
+        .where((s) => s.phase == P2pPhase.down)
+        .cast<P2pState>()
+        .first;
+    await gw.nextMessage(); // connect
+    gw.send(<String, dynamic>{'t': 'ack', 'sid': 1, 'ice': const []});
+    gw.send(<String, dynamic>{
+      't': 'signal',
+      'sid': 1,
+      'data': <String, dynamic>{'type': 'offer', 'sdp': 'garbage'},
+    });
+    final d = await down.timeout(const Duration(seconds: 2));
+    expect(d.detail, contains('answer'), reason: '失败原因可见');
+    // 收口:失败会话被 close(close 自身炸错也被吞,不上抛)。
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(failing.closeCount, 1);
+
     await link.dispose();
     await gw.stop();
   });

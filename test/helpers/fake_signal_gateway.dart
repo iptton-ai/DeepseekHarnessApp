@@ -12,15 +12,21 @@ class FakeGateway {
   final serverSockets = <WebSocket>[];
   final _waiters = <Completer<Map<String, dynamic>>>[];
   int connections = 0;
-  bool rejectUpgrade = false;
+
+  /// 非 0 = 拒绝升级并响应该状态码(模拟网关侧 401/403/5xx/302)。
+  int rejectStatus = 0;
+
+  /// 收到的升级请求数(含被拒的;重试次数断言用)。
+  int upgradeAttempts = 0;
   List<Map<String, dynamic>> scriptOnOpen = [];
 
   Future<void> bind() async {
     _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     base = Uri.parse('http://127.0.0.1:${_server.port}');
     _server.listen((req) async {
-      if (rejectUpgrade) {
-        req.response.statusCode = 401;
+      upgradeAttempts += 1;
+      if (rejectStatus != 0) {
+        req.response.statusCode = rejectStatus;
         await req.response.close();
         return;
       }

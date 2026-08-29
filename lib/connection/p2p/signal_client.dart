@@ -3,16 +3,29 @@
 // `wss://<gateway>/signal/client?token=<设备令牌>`,JSON 文本帧:
 //   手机→网关  {"t":"connect"} → ack{sid,ice} / error{host-offline}
 //   网关→手机  signal{sid,data:{type:"offer"|"candidate",..}}(offer 转发自 Mac
-//              offerer);ping(20s)→ 必须回 pong(60s 静默即断);bye{sid}
-// 重连:异常断开/连接失败按指数退避;令牌被拒(WS 升级 401)→ rejected 终态
-// (重试无意义,需重配对)。心跳由网关侧发起,客户端只应答 —— CF 边缘空闲
-// WS 掐断坑(AGENTS「~126s」)不适用信令面。
+//              offerer);ping(20s)→ 必须回 pong;bye{sid}
+// 重连:异常断开/连接失败按指数退避;升级被拒 **401/403**(令牌吊销/未绑定
+// 宿主)→ rejected 终态(重试无意义,需重配对);其余非 101(网关 5xx/52x/
+// 强制门户 302)= 瞬时故障,同样退避重试。dart:io 的 WebSocket.connect 对
+// 一切升级失败抛同一 WebSocketException 且 message 不含状态码,区分不了
+// 「吊销」与「网关打嗝」(真机实锤:瞬时 5xx 被当吊销踢回配对页)—— 故
+// 手动发起 Upgrade 握手先读状态码(WebSocket.fromUpgradedSocket 文档范式)。
+// 心跳由网关侧发起,客户端只应答 —— CF 边缘空闲 WS 掐断坑(AGENTS
+// 「~126s」)不适用信令面。
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
 enum SignalPhase { idle, connecting, connected, rejected, disposed }
+
+/// 手动握手看到的非 101 状态(仅 401/403 是鉴权终态,见 _open)。
+class SignalUpgradeRefused implements Exception {
+  const SignalUpgradeRefused(this.statusCode);
+  final int statusCode;
+  @override
+  String toString() => 'signal upgrade refused: HTTP $statusCode';
+}
 
 /// 信令状态(链路编排与 UI 状态条共用)。
 class SignalState {
@@ -134,10 +147,44 @@ class SignalClient {
     if (!_states.isClosed) _states.add(s);
   }
 
+  static final Random _keyRng = Random.secure();
+
   Future<WebSocket> _connect(Uri uri) {
     final override = _connectOverride;
     if (override != null) return override(uri);
-    return WebSocket.connect(uri.toString());
+    return _connectWithStatus(uri);
+  }
+
+  /// 手动 WS 握手:HttpClient 发 Upgrade 请求,非 101 先拿到状态码再决定
+  /// 升级 —— 见文件头注释(WebSocket.connect 的异常不带状态码,不可判)。
+  /// 不协商 permessage-deflate(请求头由本函数拼,不含 extensions)。
+  Future<WebSocket> _connectWithStatus(Uri uri) async {
+    final key = base64Encode(List<int>.generate(16, (_) => _keyRng.nextInt(256)));
+    final client = HttpClient();
+    try {
+      final req = await client.openUrl(
+        'GET',
+        uri.replace(scheme: uri.scheme == 'wss' ? 'https' : 'http'),
+      );
+      // 强制门户 302 不跟随:原样当一次失败上抛走退避(跟随会拿到 200 页面,
+      // detachSocket 出来的是 HTML 字节流,死得更隐蔽)。
+      req.followRedirects = false;
+      req.headers.set(HttpHeaders.connectionHeader, 'Upgrade');
+      req.headers.set(HttpHeaders.upgradeHeader, 'websocket');
+      req.headers.set('Sec-WebSocket-Key', key);
+      req.headers.set('Sec-WebSocket-Version', '13');
+      final res = await req.close();
+      if (res.statusCode != HttpStatus.switchingProtocols) {
+        throw SignalUpgradeRefused(res.statusCode);
+      }
+      final socket = await res.detachSocket();
+      // 本 SDK 的 fromUpgradedSocket 无 key 参数(不复核 Sec-WebSocket-
+      // Accept;101 已判,鉴权真身是 query 里的令牌,可接受)。
+      return WebSocket.fromUpgradedSocket(socket, serverSide: false);
+    } finally {
+      // 套接字已 detach(或握手失败),连接池强制丢弃不回收。
+      client.close(force: true);
+    }
   }
 
   Future<void> _open() async {
@@ -146,9 +193,15 @@ class SignalClient {
     final WebSocket ws;
     try {
       ws = await _connect(_endpoint);
-    } on WebSocketException catch (e) {
-      // 升级被拒(401 = 令牌失效/被吊销):终态,重试无意义。
-      _emit(SignalState(SignalPhase.rejected, detail: e.message));
+    } on SignalUpgradeRefused catch (e) {
+      // 401/403 = 令牌吊销/未绑定宿主:终态,重试无意义。其余非 101
+      // (500/502/503/52x/302)= 网关瞬时故障,退避重试,不踢配对页。
+      if (e.statusCode == HttpStatus.unauthorized ||
+          e.statusCode == HttpStatus.forbidden) {
+        _emit(SignalState(SignalPhase.rejected, detail: e.toString()));
+      } else {
+        _retryLater('upgrade refused: HTTP ${e.statusCode}');
+      }
       return;
     } on Object catch (e) {
       _retryLater('connect failed: $e');

@@ -29,6 +29,18 @@ class P2pState {
   String toString() => 'P2pState($phase${detail == null ? '' : ': $detail'})';
 }
 
+/// 原生 close 兜底:flutter_webrtc 插件通道对已死会话/OHOS fork API 漂移会
+/// 同步 throw,不吞就是未处理 zone 异常(71eb747 实证此类异常撕裂链路循环)。
+/// 关闭路径上的失败没有可上报的状态,静默即可。
+Future<void> _closeQuietly(RtcSession? session) async {
+  if (session == null) return;
+  try {
+    await session.close();
+  } on Object {
+    // 已在关闭/原生面已死。
+  }
+}
+
 class P2pLink {
   P2pLink._({
     required this.proxy,
@@ -104,9 +116,11 @@ class P2pLink {
         if (iceServers.isNotEmpty) _iceServers = iceServers;
       case SignalOffer(:final sid, :final sdp):
         _answerOffer(sid, sdp);
-      case SignalCandidate(:final sid, :final candidate):
+      case SignalCandidate(:final candidate):
         if (_session != null) {
-          unawaited(_session!.addRemoteCandidate(candidate));
+          // 候选注入同属原生面:畸形候选/会话已死只丢这一条,由 ICE 重启
+          // 或宿主侧重发 offer 自愈,不撕链路。
+          unawaited(_addCandidateQuiet(_session!, candidate));
         }
       case SignalBye():
         // 对端断开会话:通道随之关闭,代理清账;信令仍在,等下一次 connect。
@@ -114,6 +128,15 @@ class P2pLink {
       case SignalServerError():
         // host-offline 等:信令层已退避重发 connect;状态回落 signaling。
         _emit(P2pState(P2pPhase.signaling, detail: 'gateway: host-offline'));
+    }
+  }
+
+  Future<void> _addCandidateQuiet(
+      RtcSession session, Map<String, dynamic> candidate) async {
+    try {
+      await session.addRemoteCandidate(candidate);
+    } on Object {
+      // 见调用点注释。
     }
   }
 
@@ -126,7 +149,20 @@ class P2pLink {
       onLocalCandidate: (c) => _signal.sendCandidate(sid, c),
     );
     _session = session;
-    unawaited(session.answer(offerSdp, _iceServers));
+    // answer 是原生长链路(畸形 SDP/OHOS fork API 漂移会 throw)—— 旧实现
+    // 裸 unawaited,炸错即 zone 未处理异常且不发 down 态,只能干等 30s
+    // channel 超时。失败收口 = down 态 + 关会话(与 channel 超时同款)。
+    unawaited(session.answer(offerSdp, _iceServers).then(
+      (void _) {},
+      onError: (Object e) {
+        if (_disposed || gen != _sessionGen || !identical(_session, session)) {
+          return;
+        }
+        _session = null;
+        _emit(P2pState(P2pPhase.down, detail: 'answer 失败: $e'));
+        unawaited(_closeQuietly(session));
+      },
+    ));
     VstreamChannel channel;
     try {
       channel = await session.channel.timeout(const Duration(seconds: 30));
@@ -135,12 +171,12 @@ class P2pLink {
       _emit(const P2pState(P2pPhase.down, detail: 'datachannel 超时/失败'));
       if (identical(_session, session)) {
         _session = null;
-        unawaited(session.close());
+        unawaited(_closeQuietly(session));
       }
       return;
     }
     if (_disposed || gen != _sessionGen || !identical(_session, session)) {
-      unawaited(session.close());
+      unawaited(_closeQuietly(session));
       return;
     }
     proxy.attach(channel);
@@ -157,7 +193,7 @@ class P2pLink {
     _session = null;
     await _channelClosedSub?.cancel();
     _channelClosedSub = null;
-    await session?.close();
+    await _closeQuietly(session);
   }
 
   Future<void> dispose() async {
@@ -170,7 +206,7 @@ class P2pLink {
     await _channelClosedSub?.cancel();
     final session = _session;
     _session = null;
-    unawaited(session?.close());
+    unawaited(_closeQuietly(session));
     await _signal.dispose();
     await proxy.dispose();
     await _states.close();
