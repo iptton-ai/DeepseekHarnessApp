@@ -2539,7 +2539,9 @@ class _GoalDockState extends State<_GoalDock> {
         onCreate: () async {
           final text = await _promptObjective(tr.chat.createGoalTitle, '');
           if (text == null || text.isEmpty) return;
-          await _run(() => store.create(text));
+          final sid = widget.vm.selectedId;
+          if (sid == null) return;
+          await _run(() => store.create(sid, text));
         },
         onEdit: (ref) async {
           final current = proj?['goal'];
@@ -2548,11 +2550,25 @@ class _GoalDockState extends State<_GoalDock> {
               : '';
           final text = await _promptObjective(tr.chat.editGoalTitle, objective ?? '');
           if (text == null || text.isEmpty) return;
-          await _run(() => store.edit(ref, objective: text));
+          final sid = widget.vm.selectedId;
+          if (sid == null) return;
+          await _run(() => store.edit(sid, ref, objective: text));
         },
-        onPause: (ref) => _run(() => store.pause(ref)),
-        onResume: (ref) => _run(() => store.resume(ref)),
-        onComplete: (ref) => _run(() => store.complete(ref)),
+        onPause: (ref) {
+          final sid = widget.vm.selectedId;
+          if (sid == null) return;
+          unawaited(_run(() => store.pause(sid, ref)));
+        },
+        onResume: (ref) {
+          final sid = widget.vm.selectedId;
+          if (sid == null) return;
+          unawaited(_run(() => store.resume(sid, ref)));
+        },
+        onComplete: (ref) {
+          final sid = widget.vm.selectedId;
+          if (sid == null) return;
+          unawaited(_run(() => store.complete(sid, ref)));
+        },
       ),
     );
   }

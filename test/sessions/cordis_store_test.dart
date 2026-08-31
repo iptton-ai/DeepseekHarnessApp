@@ -11,6 +11,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/alpha_mux_server.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/sessions/cordis_store.dart';
@@ -18,11 +20,9 @@ import 'package:singleman/sessions/cordis_store.dart';
 /// 动作端点的可编程响应。
 enum _ActionMode { ok, fail, notRunning, ackAccepted, ackRejected }
 
-class _FakeHost {
+class _FakeHost with AlphaMuxServer {
   _FakeHost._(this._server);
   final HttpServer _server;
-  final List<WebSocket> _mux = <WebSocket>[];
-  final List<WebSocket> _host = <WebSocket>[];
   int _frameNo = 0;
 
   bool inventory404 = false;
@@ -49,24 +49,8 @@ class _FakeHost {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (req.method == 'POST' && path == '/api/host.describe') {
-      final envelope = await _readJson(req);
-      await _respond(req, {
-        'type': 'server-response',
-        'rpcId': envelope['rpcId'],
-        'result': {
-          'ok': true,
-          'value': {
-            'version': '0.0.1-fake',
-            'cwd': '/tmp/fake',
-            'provider': 'fake',
-            'model': 'fake-model',
-            'attachedSessions': 0,
-            'home': '/tmp/fake',
-            'canOpenPath': false,
-          },
-        },
-      });
+    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+      await handleProbe(req);
       return;
     }
     if (req.method == 'POST' && path == '/api/dynamicCordisRunner/inventory') {
@@ -147,10 +131,8 @@ class _FakeHost {
       });
       return;
     }
-    if (path == '/api/events.mux' || path == '/api/events.host') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      (path.endsWith('mux') ? _mux : _host).add(ws);
-      ws.listen((_) {}, onDone: () {});
+    if (path == '/api/remote.mux') {
+      await handleRemoteMux(req);
       return;
     }
     req.response.statusCode = 404;
@@ -209,32 +191,11 @@ class _FakeHost {
 
   /// 推一条 host/remote-event 帧(host 流;cordis 事件)。
   void pushRemoteEvent(String event, [List<dynamic> args = const []]) {
-    _frameNo += 1;
-    final payload = <String, dynamic>{
-      'type': 'host/remote-event',
-      'event': event,
-      'args': args,
-    };
-    for (final ws in _host) {
-      try {
-        ws.add(jsonEncode({
-          'type': 'server-request',
-          'rpcId': 'fake-host-$_frameNo',
-          'method': 'host/remote-event',
-          'payload': payload,
-        }));
-      } catch (_) {
-        // 已关闭的旧 socket 忽略。
-      }
-    }
+    pushEmit(event, args);
   }
 
   Future<void> stop() async {
-    for (final ws in [..._mux, ..._host]) {
-      try {
-        await ws.close();
-      } catch (_) {}
-    }
+    await closeMux();
     await _server.close(force: true);
   }
 }

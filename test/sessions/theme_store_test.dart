@@ -7,6 +7,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/alpha_mux_server.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/sessions/settings_store.dart';
@@ -93,11 +95,9 @@ SettingsMutateValue _ns(String preference, double revision) =>
 // ---------------------------------------------------------------------------
 // 端到端:最小假 DSH 主机 + SettingsStore + SettingsStore.scope 适配通道。
 // ---------------------------------------------------------------------------
-class _FakeThemeHost {
+class _FakeThemeHost with AlphaMuxServer {
   _FakeThemeHost._(this._server);
   final HttpServer _server;
-  final List<WebSocket> _mux = <WebSocket>[];
-  final List<WebSocket> _host = <WebSocket>[];
   int _frameNo = 0;
 
   /// ns -> {schema, value, revision, applies}。
@@ -115,21 +115,14 @@ class _FakeThemeHost {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (req.method == 'POST' && path == '/api/host.describe') {
+    if (await handleAlphaCommon(req)) return;
+    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      await _ok(req, envelope['rpcId'] as String, <String, dynamic>{
-        'version': '0.0.1-fake',
-        'cwd': '/tmp/fake',
-        'provider': 'fake',
-        'model': 'fake-model',
-        'attachedSessions': 0,
-        'home': '/tmp/fake',
-        'canOpenPath': false,
-      });
+      await handleProbe(req, rpcId: envelope['rpcId'] as String);
       return;
     }
-    if (req.method == 'POST' && path == '/api/settings.describe') {
+    if (req.method == 'POST' && path == '/api/settings/describe') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
       await _ok(req, envelope['rpcId'] as String, <String, dynamic>{
@@ -149,10 +142,11 @@ class _FakeThemeHost {
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/settings.mutate') {
+    if (req.method == 'POST' && path == '/api/settings/mutate') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+      final payload = (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>;
       mutateRequests.add(payload);
       final ns = payload['ns'] as String;
       final state = namespaces[ns]!;
@@ -198,7 +192,7 @@ class _FakeThemeHost {
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/llm.providers') {
+    if (req.method == 'POST' && path == '/api/llm/listConfigurableProviders') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
       await _ok(req, envelope['rpcId'] as String, <String, dynamic>{
@@ -206,18 +200,12 @@ class _FakeThemeHost {
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/credentials.describe') {
+    if (req.method == 'POST' && path == '/api/credentials/describe') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
       await _ok(req, envelope['rpcId'] as String, <String, dynamic>{
         'credentials': <String, dynamic>{},
       });
-      return;
-    }
-    if (path == '/api/events.mux' || path == '/api/events.host') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      (path.endsWith('mux') ? _mux : _host).add(ws);
-      ws.listen((_) {}, onDone: () {});
       return;
     }
     req.response.statusCode = 404;
@@ -226,21 +214,7 @@ class _FakeThemeHost {
 
   /// host 下行推帧(server-request 信封)。
   void sendHostFrame(Map<String, dynamic> payload) {
-    _frameNo += 1;
-    for (final ws in _host) {
-      try {
-        ws.add(
-          jsonEncode(<String, dynamic>{
-            'type': 'server-request',
-            'rpcId': 'fake-host-$_frameNo',
-            'method': payload['type'] as String,
-            'payload': payload,
-          }),
-        );
-      } catch (_) {
-        // 已关闭的旧 socket 忽略。
-      }
-    }
+    pushLegacyHostFrame(payload);
   }
 
   Future<void> _ok(
@@ -312,13 +286,7 @@ class _FakeThemeHost {
   }
 
   Future<void> stop() async {
-    for (final ws in [..._mux, ..._host]) {
-      try {
-        await ws.close();
-      } catch (_) {}
-    }
-    _mux.clear();
-    _host.clear();
+    await closeMux();
     await _server.close(force: true);
   }
 }

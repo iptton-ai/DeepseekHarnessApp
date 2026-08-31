@@ -1,13 +1,26 @@
-// 测试用假 DSH 主机:最小 describe + 双 WS 下行,可编程故障。
-// M6:可切换为「网关模式」——所有 /api 请求(含 WS upgrade)强制 Bearer 校验。
+// 测试用假 DSH 主机(dsh 0.1.2-alpha 路由形状):cookie 兑换 + 单一
+// remote.mux 流 WS + 斜杠端点 HTTP(信封 payload 恒 {args:{...}})。
+// 纪律:假主机必须镜像真实路由形状,否则域测试全绿、活体必炸。
+//
+// 形态对照(真源:monorepo tag dsh-v0.1.2-alpha.2):
+// - /api 前缀一切请求(含 WS upgrade)可被网关模式 Bearer 拦截;
+//   cookie 兑换走 GET /?token=(303 + Set-Cookie dsh-auth-*);
+//   /pair/api/auth-url 由 dsh-mobile 插件供给(假主机一并仿真)。
+// - WS /api/remote.mux:client {type:'open',streamId,endpoint,payload} →
+//   server {type:'item',streamId,value} / {type:'error'} / {type:'end'}。
+//   内建端点:$events(ready/emit/waterfall/cancel)、session/control
+//   (baseline/queue/jobs/projection)、session/follow(snapshot/event)、
+//   workspace/follow(baseline/upsert/remove/order/archived)。
+// - HTTP 端点 <ns>/<method> 斜杠命名;应答 waterfall 走 POST
+//   /api/$events/result {args:{clientId,eventId,outcome}}。
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 class FakeDshHost {
-  FakeDshHost._(this._server, this.sockets);
+  FakeDshHost._(this._server);
   final HttpServer _server;
-  final Set<WebSocket> sockets;
+
   final muxSockets = <WebSocket>[];
   final hostSockets = <WebSocket>[];
 
@@ -29,16 +42,16 @@ class FakeDshHost {
   int listCalls = 0;
   int historyCalls = 0;
 
-  /// 接下来 N 次 session.history 返回 HTTP 500(载波错误,可重试);0 = 正常。
+  /// 接下来 N 次 session/page 返回 HTTP 500(载波错误,可重试);0 = 正常。
   int failSessionHistoryTimes = 0;
   bool hangDescribe = false;
   bool wrongRpcIdEcho = false;
   bool businessError = false;
 
-  /// 非空时挂住 session.list 响应(complete 即放行)。
+  /// 非空时挂住 session/list 响应(complete 即放行)。
   Completer<void>? listGate;
 
-  /// 按会话覆写 session.history 尾页的 projections.values
+  /// 按会话覆写 follow 快照的 projections.values
   /// (默认只带 imageLimits;测试全量基线清除语义时登记完整键集)。
   final historyProjectionOverrides = <String, Map<String, dynamic>>{};
   final sessions = <String, List<Map<String, dynamic>>>{};
@@ -46,13 +59,11 @@ class FakeDshHost {
   final promptRequests = <Map<String, dynamic>>[];
   final createRequests = <Map<String, dynamic>>[];
   final respondCalls = <Map<String, dynamic>>[];
-  // rpcId -> 待应答类别(approval/question)
+  // eventId -> 待应答类别(approval/question)
   final pendingRespondable = <String, String>{};
-  // rpcId -> 仍待应答的 requested 帧原文(mux open 时原样重放,模拟真
-  // host 基线重放:still-pending 的 approval/question 帧同 rpcId 重发,
-  // 已 resolved 的绝不重放)。
+  // eventId -> 仍待决的 waterfall 帧原文($events 流重开不重放 —— alpha
+  // 语义:waterfall 不跨代重放;保留仅供测试检视)。
   final replayable = <String, Map<String, dynamic>>{};
-  final resolvedFrames = <Map<String, dynamic>>[];
   bool rejectNextRespond = false;
   String nextRespondRejectReason = 'not-pending';
   int nextSessionNo = 1;
@@ -67,6 +78,16 @@ class FakeDshHost {
     },
   ];
 
+  // ── remote.mux 流注册 ─────────────────────────────────────────────────
+
+  /// 当前 $events 代际 clientId($events/result 校验 + 断言用)。
+  String? eventClientId;
+  final _eventStreams = <String>[]; // streamIds
+  final _controlStreams = <String>[];
+  final _workspaceStreams = <String>[];
+  // ownerKey(sessionId / childSessionId)→ streamId(session/follow)。
+  final _followStreams = <String, String>{};
+
   static Future<FakeDshHost> start() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     return _serve(server);
@@ -77,10 +98,10 @@ class FakeDshHost {
     return _serve(server);
   }
 
-  static Future<FakeDshHost> _serve(HttpServer server) {
-    final host = FakeDshHost._(server, <WebSocket>{});
+  static FakeDshHost _serve(HttpServer server) {
+    final host = FakeDshHost._(server);
     server.listen((req) => host._handle(req));
-    return Future.value(host);
+    return host;
   }
 
   int get port => _server.port;
@@ -95,218 +116,45 @@ class FakeDshHost {
       await req.response.close();
       return;
     }
-    if (req.method == 'POST' && path == '/api/host.describe') {
+    // ── cookie 铸造链路(dsh-mobile 插件 + dsh web 根兑换的仿真)──────
+    if (req.method == 'GET' && path == '/pair/api/auth-url') {
+      await _json(req, 200, {
+        'ok': true,
+        'url': 'http://127.0.0.1:$port/?token=fake-launch-token',
+      });
+      return;
+    }
+    if (req.method == 'GET' && path == '/' &&
+        req.uri.queryParameters['token'] != null) {
+      req.response.statusCode = 303;
+      req.response.headers.set('Location', '/');
+      req.response.headers.set(
+        'Set-Cookie',
+        'dsh-auth-fake=v1.fake-signed; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict',
+      );
+      await req.response.close();
+      return;
+    }
+
+    // ── 探测/模型目录(host.describe 与 session.models 的 alpha 归宿)────
+    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
       describeCalls += 1;
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      req.response.statusCode = 200;
-      req.response.headers.contentType = ContentType.json;
       if (hangDescribe) {
         // 永不响应:挂起请求,让客户端超时。
         return;
       }
       final rpcId = wrongRpcIdEcho ? 'wrong-rpc-id' : envelope['rpcId'] as String;
-      final result = businessError
-          ? {'ok': false, 'error': {'code': 'bad-request', 'message': 'test', 'details': {'issues': []}}}
-          : {
-              'ok': true,
-              'value': {
-                'version': '0.0.1-fake',
-                'cwd': '/tmp/fake',
-                'provider': 'fake',
-                'model': 'fake-model',
-                'attachedSessions': 0,
-                'home': '/home/fake',
-                'canOpenPath': false,
-              }
-            };
-      req.response.write(jsonEncode({
-        'type': 'server-response',
-        'rpcId': rpcId,
-        'result': result,
-      }));
-      await req.response.close();
-      return;
-    }
-    if (req.method == 'POST' && path == '/api/session.list') {
-      listCalls += 1;
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      // 门闸:非空时挂住响应(测试制造「HTTP 响应慢于 WS 帧」竞态)。
-      final gate = listGate;
-      if (gate != null) await gate.future;
-      await _ok(req, envelope['rpcId'] as String, {'items': summaries});
-      return;
-    }
-    if (req.method == 'POST' && path == '/api/session.history') {
-      historyCalls += 1;
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
-      if (failSessionHistoryTimes > 0) {
-        failSessionHistoryTimes -= 1;
-        req.response.statusCode = 500;
-        req.response.write('boom');
-        await req.response.close();
-        return;
-      }
-      final sessionId = payload['sessionId'] as String;
-      final events = sessions[sessionId] ?? <Map<String, dynamic>>[];
-      final items = events
-          .map((e) => <String, dynamic>{'event': e})
-          .toList(growable: false);
-      // 尾页投影覆写:登记该会话的投影键集合(测试全量基线清除语义)。
-      final override = historyProjectionOverrides[sessionId];
-      await _ok(req, envelope['rpcId'] as String, {
-        'events': items,
-        'hasMore': false,
-        'projections': {
-          'asOfSeq': items.isEmpty ? -1 : (items.last['event'] as Map)['seq'] as int,
-          'values': override ?? {
-            'imageLimits': {
-              'maxImageBytes': 10 * 1024 * 1024,
-              'maxImagesPerMessage': 4,
-              'maxMessageImageBytes': 40 * 1024 * 1024,
-              'maxImagePixels': 8000 * 8000,
-              'maxImageDimension': 8000,
-              'mediaTypes': ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
-            },
-          },
-        },
-      });
-      return;
-    }
-    if (req.method == 'POST' && path == '/api/workspace.list') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      await _ok(req, envelope['rpcId'] as String, {
-        'items': workspaces,
-        'archivedSessionIds': <String>[],
-      });
-      return;
-    }
-    if (req.method == 'POST' && path == '/api/session.create') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
-      createRequests.add(payload);
-      if (payload['workspaceId'] != null && payload['cwd'] != null) {
-        req.response.statusCode = 200;
-        req.response.headers.contentType = ContentType.json;
-        req.response.write(jsonEncode({
-          'type': 'server-response',
-          'rpcId': envelope['rpcId'],
-          'result': {
-            'ok': false,
-            'error': {
-              'code': 'bad-request',
-              'message': 'workspaceId or cwd, not both',
-              'details': {'issues': []},
-            },
-          },
-        }));
-        await req.response.close();
-        return;
-      }
-      final sessionId = 'session-fake-' + (nextSessionNo++).toString();
-      sessions[sessionId] = <Map<String, dynamic>>[];
-      summaries.add(<String, dynamic>{
-        'sessionId': sessionId,
-        'updatedAt': DateTime.now().millisecondsSinceEpoch,
-        'running': false,
-        'blank': true,
-      });
-      for (final ws in workspaces) {
-        (ws['sessionIds'] as List<String>).add(sessionId);
-      }
-      await _ok(req, envelope['rpcId'] as String, {'sessionId': sessionId});
-      // 推 host 帧:新会话出现(客户端靠 refresh 拿到,不依赖此帧)。
-      return;
-    }
-    if (req.method == 'POST' && path == '/api/session.prompt') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      promptRequests.add(envelope['payload'] as Map<String, dynamic>);
-      await _ok(req, envelope['rpcId'] as String, {'accepted': true});
-      return;
-    }
-    if (req.method == 'POST' && path == '/api/respond') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      respondCalls.add(envelope);
-      req.response.statusCode = 200;
-      req.response.headers.contentType = ContentType.json;
-      final rpcId = envelope['rpcId'] as String;
-      Map<String, dynamic> receipt;
-      if (rejectNextRespond) {
-        receipt = {'accepted': false, 'reason': nextRespondRejectReason};
-        rejectNextRespond = false;
-      } else if (!pendingRespondable.containsKey(rpcId)) {
-        receipt = {'accepted': false, 'reason': 'not-pending'};
-      } else {
-        final kind = pendingRespondable.remove(rpcId)!;
-        replayable.remove(rpcId);
-        // 服务端语义:应答成功后推 resolved 帧清场。
-        final sessionId = ((envelope['result'] as Map)['value'] as Map)['sessionId'] as String;
-        if (kind == 'approval') {
-          final value = (envelope['result'] as Map)['value'] as Map;
-          sendMuxFrame({
-            'type': 'approval/resolved',
-            'sessionId': sessionId,
-            'approvalId': value['approvalId'],
-            'outcome': value['outcome'],
-          });
-        } else {
-          sendMuxFrame({
-            'type': 'question/resolved',
-            'sessionId': sessionId,
-            'questionRpcId': rpcId,
-            'outcome': 'answered',
-          });
-        }
-        receipt = {'accepted': true};
-      }
-      req.response.write(jsonEncode(receipt));
-      await req.response.close();
-      return;
-    }
-    if (req.method == 'POST' && path == '/api/session.updateQueue') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
-      final action = payload['action'] as Map<String, dynamic>;
-      final sid = payload['sessionId'] as String;
-      final items = _queues[sid] ?? <Map<String, dynamic>>[];
-      if (action['kind'] == 'remove') {
-        final before = items.length;
-        items.removeWhere((i) => i['id'] == payload['itemId']);
-        _queues[sid] = items;
-        sendMuxFrame({
-          'type': 'session/queue',
-          'sessionId': sid,
-          'items': items,
+      if (businessError) {
+        await _bizError(req, rpcId, 'bad-request', const {
+          'issues': <Map<String, dynamic>>[],
         });
-        if (items.length == before) {
-          await _bizError(req, envelope['rpcId'] as String, 'queue-item-not-found',
-              {'itemId': payload['itemId']});
-          return;
-        }
+        return;
       }
-      await _ok(req, envelope['rpcId'] as String, {'accepted': true});
-      return;
-    }
-    if (req.method == 'POST' && path == '/api/session.cancel') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      await _ok(req, envelope['rpcId'] as String, {'accepted': true});
-      return;
-    }
-    if (req.method == 'POST' && path == '/api/session.models') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      await _ok(req, envelope['rpcId'] as String, {
-        'current': {'provider': 'fake', 'model': 'fake-model'},
-        'routable': true,
+      await _ok(req, rpcId, {
+        'default': {'provider': 'fake', 'model': 'fake-model'},
+        'routableProviders': ['fake'],
         'groups': [
           {
             'id': 'fake',
@@ -331,10 +179,150 @@ class FakeDshHost {
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/session.selectModel') {
+    if (req.method == 'POST' && path == '/api/session/list') {
+      listCalls += 1;
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+      // 门闸:非空时挂住响应(测试制造「HTTP 响应慢于 WS 帧」竞态)。
+      final gate = listGate;
+      if (gate != null) await gate.future;
+      await _ok(req, envelope['rpcId'] as String, {'items': summaries});
+      return;
+    }
+    if (req.method == 'POST' && path == '/api/session/page') {
+      historyCalls += 1;
+      final body = await utf8.decoder.bind(req).join();
+      final envelope = jsonDecode(body) as Map<String, dynamic>;
+      final args = _argsOf(envelope);
+      final request = args['request'] as Map<String, dynamic>;
+      final address = request['address'] as Map<String, dynamic>;
+      if (failSessionHistoryTimes > 0) {
+        failSessionHistoryTimes -= 1;
+        req.response.statusCode = 500;
+        req.response.write('boom');
+        await req.response.close();
+        return;
+      }
+      final sessionId = address['kind'] == 'subagent'
+          ? address['childSessionId'] as String
+          : address['sessionId'] as String;
+      final beforeSeq = request['beforeSeq'] as int?;
+      final events = (sessions[sessionId] ?? <Map<String, dynamic>>[])
+          .where((e) => beforeSeq == null || (e['seq'] as int) < beforeSeq)
+          .toList(growable: false);
+      final override = historyProjectionOverrides[sessionId];
+      await _ok(req, envelope['rpcId'] as String, {
+        'records': [
+          for (final e in events) <String, dynamic>{'type': 'event', 'event': e},
+        ],
+        'hasMore': false,
+        // page 不带 projections(快照/follow 才带);保留兼容字段无害。
+        'projections': {
+          'asOfSeq': events.isEmpty ? -1 : (events.last['seq'] as int),
+          'values': override ??
+              {
+                'imageLimits': {
+                  'maxImageBytes': 10 * 1024 * 1024,
+                  'maxImagesPerMessage': 4,
+                  'maxMessageImageBytes': 40 * 1024 * 1024,
+                  'maxImagePixels': 8000 * 8000,
+                  'maxImageDimension': 8000,
+                  'mediaTypes': ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+                },
+              },
+        },
+      });
+      return;
+    }
+    if (req.method == 'POST' && path == '/api/session/create') {
+      final envelope = await _envelope(req);
+      final payload = _requestOf(envelope);
+      createRequests.add(payload);
+      if (payload['workspaceId'] != null && payload['cwd'] != null) {
+        await _bizError(req, envelope['rpcId'] as String, 'bad-request', const {
+          'issues': <Map<String, dynamic>>[],
+        });
+        return;
+      }
+      final sessionId = 'session-fake-' + (nextSessionNo++).toString();
+      sessions[sessionId] = <Map<String, dynamic>>[];
+      summaries.add(<String, dynamic>{
+        'sessionId': sessionId,
+        'updatedAt': DateTime.now().millisecondsSinceEpoch,
+        'running': false,
+        'blank': true,
+      });
+      for (final ws in workspaces) {
+        (ws['sessionIds'] as List).add(sessionId);
+        _broadcastWorkspaceFrame(<String, dynamic>{
+          'type': 'upsert',
+          'workspace': ws,
+        });
+      }
+      await _ok(req, envelope['rpcId'] as String, {
+        'sessionId': sessionId,
+        if (payload['agentPreset'] != null) 'agentPreset': payload['agentPreset'],
+      });
+      return;
+    }
+    if (req.method == 'POST' && path == '/api/session/prompt') {
+      final envelope = await _envelope(req);
+      promptRequests.add(_requestOf(envelope));
+      await _ok(req, envelope['rpcId'] as String, {'accepted': true});
+      return;
+    }
+    if (req.method == 'POST' && path == r'/api/$events/result') {
+      final envelope = await _envelope(req);
+      final args = _argsOf(envelope);
+      respondCalls.add(args);
+      final eventId = args['eventId'] as String?;
+      if (rejectNextRespond) {
+        rejectNextRespond = false;
+        await _bizError(req, envelope['rpcId'] as String,
+            nextRespondRejectReason, const {});
+        return;
+      }
+      if (eventId == null || !pendingRespondable.containsKey(eventId)) {
+        await _bizError(req, envelope['rpcId'] as String, 'not-pending', const {});
+        return;
+      }
+      pendingRespondable.remove(eventId);
+      replayable.remove(eventId);
+      await _ok(req, envelope['rpcId'] as String, null);
+      return;
+    }
+    if (req.method == 'POST' && path == '/api/session/updateQueue') {
+      final envelope = await _envelope(req);
+      final payload = _requestOf(envelope);
+      final action = payload['action'] as Map<String, dynamic>;
+      final sid = payload['sessionId'] as String;
+      final items = _queues[sid] ?? <Map<String, dynamic>>[];
+      if (action['kind'] == 'remove') {
+        final before = items.length;
+        items.removeWhere((i) => i['id'] == payload['itemId']);
+        _queues[sid] = items;
+        _broadcastControlFrame({
+          'type': 'queue',
+          'sessionId': sid,
+          'items': items,
+        });
+        if (items.length == before) {
+          await _bizError(req, envelope['rpcId'] as String,
+              'queue-item-not-found', {'itemId': payload['itemId']});
+          return;
+        }
+      }
+      await _ok(req, envelope['rpcId'] as String, {'accepted': true});
+      return;
+    }
+    if (req.method == 'POST' && path == '/api/session/cancel') {
+      final envelope = await _envelope(req);
+      await _ok(req, envelope['rpcId'] as String, {'accepted': true});
+      return;
+    }
+    if (req.method == 'POST' && path == '/api/session/selectModel') {
+      final envelope = await _envelope(req);
+      final payload = _requestOf(envelope);
       final selected = <String, dynamic>{
         'provider': payload['provider'],
         'model': payload['model'],
@@ -345,10 +333,9 @@ class FakeDshHost {
       await _ok(req, envelope['rpcId'] as String, {'selected': selected});
       return;
     }
-    if (req.method == 'POST' && path == '/api/session.search') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+    if (req.method == 'POST' && path == '/api/session/search') {
+      final envelope = await _envelope(req);
+      final payload = _requestOf(envelope);
       final query = payload['query'] as String;
       final items = <Map<String, dynamic>>[
         for (final s in summaries)
@@ -359,10 +346,9 @@ class FakeDshHost {
           {'items': items, 'hasMore': false});
       return;
     }
-    if (req.method == 'POST' && path == '/api/session.fork') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+    if (req.method == 'POST' && path == '/api/session/fork') {
+      final envelope = await _envelope(req);
+      final payload = _requestOf(envelope);
       final src = payload['sessionId'] as String;
       if (!(sessions.containsKey(src))) {
         await _bizError(req, envelope['rpcId'] as String, 'session-not-found',
@@ -381,10 +367,9 @@ class FakeDshHost {
       await _ok(req, envelope['rpcId'] as String, {'sessionId': forkId});
       return;
     }
-    if (req.method == 'POST' && path == '/api/session.rename') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+    if (req.method == 'POST' && path == '/api/session/rename') {
+      final envelope = await _envelope(req);
+      final payload = _requestOf(envelope);
       final title = (payload['title'] as String).trim();
       if (title.isEmpty) {
         await _bizError(req, envelope['rpcId'] as String, 'title-invalid',
@@ -403,31 +388,43 @@ class FakeDshHost {
       await req.response.close();
       return;
     }
-    if (req.method == 'POST' && (path == '/api/goal.create' || path == '/api/goal.edit' || path == '/api/goal.pause' || path == '/api/goal.resume' || path == '/api/goal.complete')) {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
-      final id = (payload['goalId'] as String?) ?? 'goal-1';
-      final rev = payload['revision'] as int? ?? 0;
+    if (req.method == 'POST' &&
+        (path == '/api/goals/create' ||
+            path == '/api/goals/edit' ||
+            path == '/api/goals/pause' ||
+            path == '/api/goals/resume' ||
+            path == '/api/goals/complete')) {
+      final envelope = await _envelope(req);
+      final args = _argsOf(envelope);
+      final ref = args['ref'] as Map<String, dynamic>?;
+      final id = (ref?['id'] as String?) ?? 'goal-1';
+      final rev = (ref?['revision'] as int?) ?? 0;
       await _ok(req, envelope['rpcId'] as String, {
-        'ref': {'id': id, 'revision': rev + 1},
+        'id': id,
+        'revision': rev + 1,
+        'objective': 'fake',
+        'phase': 'active',
+        'maxGoalRounds': 10,
+        'roundsStarted': 0,
+        'createdAt': 0,
+        'updatedAt': 0,
+        'activation': 'armed',
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/goal.clear') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
+    if (req.method == 'POST' && path == '/api/goals/clear') {
+      final envelope = await _envelope(req);
       await _ok(req, envelope['rpcId'] as String, {'cleared': true});
       return;
     }
-    if (req.method == 'POST' && path == '/api/skill.list') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      // 实测 rc.6 活体主机:skill.list 按 sessionId 寻址(从会话头解析项目
+    if (req.method == 'POST' && path == '/api/skills/list') {
+      final envelope = await _envelope(req);
+      // 实测活体主机:skill.list 按 sessionId 寻址(从会话头解析项目
       // 根目录);缺参直接 bad-request —— 假主机锁同一契约。
-      final payload = envelope['payload'];
-      if (payload is! Map<String, dynamic> ||
-          payload['sessionId'] is! String) {
+      final args = _argsOf(envelope);
+      final request = args['request'];
+      if (request is! Map<String, dynamic> ||
+          request['sessionId'] is! String) {
         await _bizError(
             req, envelope['rpcId'] as String, 'bad-request', const {});
         return;
@@ -449,23 +446,20 @@ class FakeDshHost {
       });
       return;
     }
-    if (path == '/api/events.mux' || path == '/api/events.host') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      sockets.add(ws);
-      (path.endsWith('mux') ? muxSockets : hostSockets).add(ws);
-      ws.listen((_) {}, onDone: () => sockets.remove(ws));
-      if (path.endsWith('mux')) {
-        // 基线重放(真 host 语义:mux 队列打开时重放 still-pending 的
-        // requested 帧,rpcId 逐字复用;已 resolved 的不在重放集)。
-        for (final entry in replayable.entries) {
-          ws.add(jsonEncode({
-            'type': 'server-request',
-            'rpcId': entry.key,
-            'method': entry.value['type'],
-            'payload': entry.value,
-          }));
-        }
+    if (path == '/api/remote.mux') {
+      if (req.method != 'GET') {
+        req.response.statusCode = 404;
+        await req.response.close();
+        return;
       }
+      final ws = await WebSocketTransformer.upgrade(req);
+      muxSockets.add(ws);
+      hostSockets.add(ws); // 单流形态:两条集合都登记(兼容旧断言)。
+      ws.listen((data) => _onMuxMessage(ws, data),
+          onDone: () {
+        muxSockets.remove(ws);
+        hostSockets.remove(ws);
+      });
       return;
     }
     req.response.statusCode = 404;
@@ -473,14 +467,190 @@ class FakeDshHost {
     await req.response.close();
   }
 
-  Future<void> _ok(HttpRequest req, String rpcId, Map<String, dynamic> value) async {
+  // ── remote.mux 客户端消息处理 ─────────────────────────────────────────
+
+  void _onMuxMessage(WebSocket ws, Object data) {
+    if (data is! String) return;
+    final Map<String, dynamic> msg;
+    try {
+      msg = jsonDecode(data) as Map<String, dynamic>;
+    } on Object {
+      return;
+    }
+    switch (msg['type']) {
+      case 'open':
+        final streamId = msg['streamId'] as String;
+        final endpoint = msg['endpoint'] as String;
+        _openStream(ws, streamId, endpoint, msg['payload']);
+      case 'cancel':
+        final streamId = msg['streamId'] as String;
+        _eventStreams.remove(streamId);
+        _controlStreams.remove(streamId);
+        _workspaceStreams.remove(streamId);
+        _followStreams.removeWhere((_, v) => v == streamId);
+      default:
+        break;
+    }
+  }
+
+  void _openStream(WebSocket ws, String streamId, String endpoint, Object? payload) {
+    switch (endpoint) {
+      case r'$events':
+        _eventStreams.add(streamId);
+        eventClientId = 'fake-client-$streamId';
+        _item(ws, streamId, {
+          'type': 'ready',
+          'clientId': eventClientId,
+          'host': {'home': '/home/fake'},
+        });
+      case 'session/control':
+        _controlStreams.add(streamId);
+        _item(ws, streamId, {
+          'type': 'baseline',
+          'value': {
+            'queues': _queues,
+            'jobs': <String, dynamic>{},
+            'projections': <String, dynamic>{},
+          },
+        });
+      case 'session/follow':
+        final payloadArgs = payload is Map<String, dynamic>
+            ? payload['args'] as Map<String, dynamic>? ?? const <String, dynamic>{}
+            : const <String, dynamic>{};
+        final request = requestOfMap(payloadArgs);
+        final address = request['address'] as Map<String, dynamic>? ??
+            const <String, dynamic>{};
+        final owner = address['kind'] == 'subagent'
+            ? address['childSessionId'] as String?
+            : address['sessionId'] as String?;
+        if (owner == null) {
+          _streamError(ws, streamId, 'bad-request', 'follow without address');
+          return;
+        }
+        historyCalls += 1;
+        if (failSessionHistoryTimes > 0) {
+          // 瞬时载波故障注入:快照改为流错误(客户端退避重试,重开 follow)。
+          failSessionHistoryTimes -= 1;
+          _streamError(ws, streamId, 'unavailable', 'injected failure');
+          return;
+        }
+        _followStreams[owner] = streamId;
+        final events = sessions[owner] ?? <Map<String, dynamic>>[];
+        final override = historyProjectionOverrides[owner];
+        _item(ws, streamId, {
+          'type': 'snapshot',
+          'header': {'sessionId': owner},
+          'cursor': (events.isEmpty ? 0 : (events.last['seq'] as int)) + 1,
+          'records': [
+            for (final e in events) <String, dynamic>{'type': 'event', 'event': e},
+          ],
+          'hasMore': false,
+          'projections': {
+            'asOfSeq': events.isEmpty ? -1 : (events.last['seq'] as int),
+            'values': override ??
+                {
+                  'imageLimits': {
+                    'maxImageBytes': 10 * 1024 * 1024,
+                    'maxImagesPerMessage': 4,
+                    'maxMessageImageBytes': 40 * 1024 * 1024,
+                    'maxImagePixels': 8000 * 8000,
+                    'maxImageDimension': 8000,
+                    'mediaTypes': ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+                  },
+                },
+          },
+        });
+      case 'workspace/follow':
+        _workspaceStreams.add(streamId);
+        _item(ws, streamId, {
+          'type': 'baseline',
+          'value': {
+            'items': workspaces,
+            'archivedSessionIds': <String>[],
+          },
+        });
+      default:
+        _streamError(ws, streamId, 'not-found', 'unknown endpoint $endpoint');
+    }
+  }
+
+  void _item(WebSocket ws, String streamId, Map<String, dynamic> value) {
+    ws.add(jsonEncode({
+      'type': 'item',
+      'streamId': streamId,
+      'value': value,
+    }));
+  }
+
+  void _streamError(WebSocket ws, String streamId, String code, String message) {
+    ws.add(jsonEncode({
+      'type': 'error',
+      'streamId': streamId,
+      'error': {'code': code, 'message': message, 'details': <String, dynamic>{}},
+    }));
+  }
+
+  void _broadcastEventFrame(String event, Map<String, dynamic> value) {
+    for (final ws in muxSockets.toList()) {
+      for (final streamId in _eventStreams.toList()) {
+        _item(ws, streamId, value);
+      }
+    }
+  }
+
+  void _broadcastControlFrame(Map<String, dynamic> value) {
+    for (final ws in muxSockets.toList()) {
+      for (final streamId in _controlStreams.toList()) {
+        _item(ws, streamId, value);
+      }
+    }
+  }
+
+  void _broadcastWorkspaceFrame(Map<String, dynamic> value) {
+    for (final ws in muxSockets.toList()) {
+      for (final streamId in _workspaceStreams.toList()) {
+        _item(ws, streamId, value);
+      }
+    }
+  }
+
+  // ── HTTP 辅助 ─────────────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> _envelope(HttpRequest req) async {
+    final body = await utf8.decoder.bind(req).join();
+    return jsonDecode(body) as Map<String, dynamic>;
+  }
+
+  static Map<String, dynamic> _argsOf(Map<String, dynamic> envelope) =>
+      (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>? ??
+      const <String, dynamic>{};
+
+  static Map<String, dynamic> _requestOf(Map<String, dynamic> envelope) =>
+      requestOfMap(_argsOf(envelope));
+
+  /// {args:{request:{...}}} → request 部分。
+  static Map<String, dynamic> requestOfMap(Map<String, dynamic> args) =>
+      args['request'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+
+  Future<void> _ok(HttpRequest req, String rpcId, Map<String, dynamic>? value) async {
     req.response.statusCode = 200;
     req.response.headers.contentType = ContentType.json;
     req.response.write(jsonEncode({
       'type': 'server-response',
       'rpcId': rpcId,
-      'result': {'ok': true, 'value': value},
+      'result': {
+        'ok': true,
+        if (value != null) 'value': value,
+      },
     }));
+    await req.response.close();
+  }
+
+  Future<void> _json(HttpRequest req, int status, Map<String, dynamic> value) async {
+    req.response.statusCode = status;
+    req.response.headers.contentType = ContentType.json;
+    req.response.write(jsonEncode(value));
     await req.response.close();
   }
 
@@ -506,7 +676,9 @@ class FakeDshHost {
     await req.response.close();
   }
 
-  /// 推一条可应答审批帧,登记 rpcId 待应答。
+  // ── 测试辅助(推帧;形状 = $events / session/control / follow)─────────
+
+  /// 推一条可应答审批 waterfall(eventId 即旧 rpcId 语义)。
   void pushApprovalFrame({
     required String rpcId,
     required String sessionId,
@@ -516,16 +688,20 @@ class FakeDshHost {
   }) {
     pendingRespondable[rpcId] = 'approval';
     replayable[rpcId] = <String, dynamic>{
-      'type': 'approval/requested',
-      'sessionId': sessionId,
-      'approvalId': approvalId,
-      'toolName': toolName,
-      if (reason != null) 'reason': reason,
+      'type': 'waterfall',
+      'event': 'approval/request',
+      'eventId': rpcId,
+      'agentId': sessionId,
+      'request': {
+        'toolName': toolName,
+        'approvalId': approvalId,
+        if (reason != null) 'reason': reason,
+      },
     };
-    sendMuxFrame(replayable[rpcId]!, rpcId: rpcId);
+    _broadcastEventFrame('approval/request', replayable[rpcId]!);
   }
 
-  /// 推一条可应答问答卷帧。
+  /// 推一条可应答问答卷 waterfall。
   void pushQuestionFrame({
     required String rpcId,
     required String sessionId,
@@ -533,16 +709,19 @@ class FakeDshHost {
   }) {
     pendingRespondable[rpcId] = 'question';
     replayable[rpcId] = <String, dynamic>{
-      'type': 'question/requested',
-      'sessionId': sessionId,
-      'questions': questions,
+      'type': 'waterfall',
+      'event': 'user-questions/request',
+      'eventId': rpcId,
+      'agentId': sessionId,
+      'request': {
+        'questions': questions,
+      },
     };
-    sendMuxFrame(replayable[rpcId]!, rpcId: rpcId);
+    _broadcastEventFrame('user-questions/request', replayable[rpcId]!);
   }
 
-  /// 模拟「另一端(web 客户端)已回答」:移除待应答/重放登记并 broadcast
-  /// resolved 帧。断线窗口场景(手机没收到帧)由调用方控制时序:先
-  /// unplugMux 再调,帧自然发不出去;host 侧状态已 settled。
+  /// 模拟「另一端(web 客户端)已回答」:移除待应答登记并广播 cancel 帧
+  /// (alpha 清场信号;断线窗口场景由调用方控制时序:先 unplugMux 再调)。
   void resolveApprovalExternally({
     required String rpcId,
     required String sessionId,
@@ -551,11 +730,9 @@ class FakeDshHost {
   }) {
     pendingRespondable.remove(rpcId);
     replayable.remove(rpcId);
-    sendMuxFrame(<String, dynamic>{
-      'type': 'approval/resolved',
-      'sessionId': sessionId,
-      'approvalId': approvalId,
-      'outcome': outcome,
+    _broadcastEventFrame('cancel', {
+      'type': 'cancel',
+      'eventId': rpcId,
     });
   }
 
@@ -567,43 +744,46 @@ class FakeDshHost {
   }) {
     pendingRespondable.remove(rpcId);
     replayable.remove(rpcId);
-    sendMuxFrame(<String, dynamic>{
-      'type': 'question/resolved',
-      'sessionId': sessionId,
-      'questionRpcId': rpcId,
-      'outcome': outcome,
+    _broadcastEventFrame('cancel', {
+      'type': 'cancel',
+      'eventId': rpcId,
     });
   }
 
-  /// 推队列快照帧(同时登记内部状态,updateQueue 在其上 splice)。
+  /// 推队列快照(session/control 帧;同时登记内部状态)。
   void pushQueueFrame({required String sessionId, required List<Map<String, dynamic>> items}) {
     _queues[sessionId] = List<Map<String, dynamic>>.of(items);
-    sendMuxFrame(<String, dynamic>{
-      'type': 'session/queue',
+    _broadcastControlFrame({
+      'type': 'queue',
       'sessionId': sessionId,
       'items': items,
     });
   }
 
-  /// 往某会话追加事件并推 mux session/event 帧。
+  /// 往某会话追加事件并推 follow event 帧(已开 follow 的会话实时收到;
+  /// 未开 follow 的只入 sessions,下次快照可见)。
   void pushSessionEvent(String sessionId, Map<String, dynamic> event) {
     sessions.putIfAbsent(sessionId, () => <Map<String, dynamic>>[]).add(event);
-    sendMuxFrame({
-      'type': 'session/event',
-      'sessionId': sessionId,
-      'event': event,
-    });
+    final streamId = _followStreams[sessionId];
+    if (streamId != null) {
+      for (final ws in muxSockets.toList()) {
+        _item(ws, streamId, {
+          'type': 'event',
+          'event': event,
+        });
+      }
+    }
   }
 
-  /// 推 mux session/projection 帧(title 等键;value 为整值,如纯字符串)。
+  /// 推投影帧(session/control 的 projection 帧)。
   void pushProjectionFrame({
     required String sessionId,
     required String key,
     required Object value,
     required int seq,
   }) {
-    sendMuxFrame({
-      'type': 'session/projection',
+    _broadcastControlFrame({
+      'type': 'projection',
       'sessionId': sessionId,
       'key': key,
       'value': value,
@@ -611,31 +791,37 @@ class FakeDshHost {
     });
   }
 
-  /// 从 mux 流发一帧(server-request 信封);可应答帧必须传与 pending 登记一致的 rpcId。
-  void sendMuxFrame(Map<String, dynamic> payload, {String? rpcId}) {
-    for (final ws in muxSockets) {
-      ws.add(jsonEncode({
-        'type': 'server-request',
-        'rpcId': rpcId ?? 'fake-frame-' + DateTime.now().microsecondsSinceEpoch.toString(),
-        'method': payload['type'] as String,
-        'payload': payload,
-      }));
-    }
+  /// 推广播事件($events emit;位置参数)。
+  void pushRemoteEvent(String event, List<dynamic> args) {
+    _broadcastEventFrame(event, {
+      'type': 'emit',
+      'event': event,
+      'args': args,
+    });
   }
 
-  /// 拔线:只关 mux socket(留 host 存活)。
+  /// 兼容旧测试语义的别名:推 api-session/added。
+  void pushSessionAddedFrame(Map<String, dynamic> summary) {
+    pushRemoteEvent('api-session/added', [summary]);
+  }
+
+  /// 拔线:关掉 remote.mux socket(触发整代重建)。
   void unplugMux() {
     for (final ws in muxSockets.toList()) {
       ws.close(1001, 'unplugged');
     }
     muxSockets.clear();
+    hostSockets.clear();
+    _eventStreams.clear();
+    _controlStreams.clear();
+    _workspaceStreams.clear();
+    _followStreams.clear();
   }
 
   Future<void> stop() async {
-    for (final ws in sockets.toList()) {
+    for (final ws in muxSockets.toList()) {
       try { await ws.close(); } catch (_) {}
     }
-    sockets.clear();
     muxSockets.clear();
     hostSockets.clear();
     await _server.close(force: true);

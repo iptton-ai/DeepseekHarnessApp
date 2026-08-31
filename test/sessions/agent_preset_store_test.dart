@@ -6,17 +6,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/alpha_mux_server.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/sessions/agent_preset_store.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// 最小假主机:describe + agentPreset.list|select(点命名路由,同真主机)+ 双 WS。
-class _FakeHost {
+class _FakeHost with AlphaMuxServer {
   _FakeHost._(this._server);
   final HttpServer _server;
-  final List<WebSocket> _mux = <WebSocket>[];
-  final List<WebSocket> _host = <WebSocket>[];
 
   List<Map<String, dynamic>> presets = <Map<String, dynamic>>[
     _preset('standard', name: '标准模式', isDefault: true),
@@ -30,24 +30,7 @@ class _FakeHost {
 
   /// 推一条 host/remote-event 帧(host 流;server-request 信封)。
   void pushRemoteEvent(String event, [List<dynamic> args = const []]) {
-    _frameNo += 1;
-    final payload = <String, dynamic>{
-      'type': 'host/remote-event',
-      'event': event,
-      'args': args,
-    };
-    for (final ws in _host) {
-      try {
-        ws.add(jsonEncode({
-          'type': 'server-request',
-          'rpcId': 'fake-host-$_frameNo',
-          'method': 'host/remote-event',
-          'payload': payload,
-        }));
-      } catch (_) {
-        // 已关闭的旧 socket 忽略。
-      }
-    }
+    pushEmit(event, args);
   }
 
   static Map<String, dynamic> _preset(String id,
@@ -69,27 +52,11 @@ class _FakeHost {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (req.method == 'POST' && path == '/api/host.describe') {
-      final envelope = await _readJson(req);
-      await _respond(req, {
-        'type': 'server-response',
-        'rpcId': envelope['rpcId'],
-        'result': {
-          'ok': true,
-          'value': {
-            'version': '0.0.1-fake',
-            'cwd': '/tmp/fake',
-            'provider': 'fake',
-            'model': 'fake-model',
-            'attachedSessions': 0,
-            'home': '/tmp/fake',
-            'canOpenPath': false,
-          },
-        },
-      });
+    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+      await handleProbe(req);
       return;
     }
-    if (req.method == 'POST' && path == '/api/agentPreset.list') {
+    if (req.method == 'POST' && path == '/api/agentPresets/list') {
       listRequests += 1;
       final envelope = await _readJson(req);
       await _respond(req, {
@@ -106,10 +73,11 @@ class _FakeHost {
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/agentPreset.select') {
+    if (req.method == 'POST' && path == '/api/agentPresets/select') {
       final envelope = await _readJson(req);
       lastSelectPayload =
-          (envelope['payload'] as Map<String, dynamic>).cast<String, dynamic>();
+          ((envelope['payload'] as Map<String, dynamic>)['args'] as Map<String, dynamic>)
+              .cast<String, dynamic>();
       await _respond(req, {
         'type': 'server-response',
         'rpcId': envelope['rpcId'],
@@ -120,10 +88,8 @@ class _FakeHost {
       });
       return;
     }
-    if (path == '/api/events.mux' || path == '/api/events.host') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      (path.endsWith('mux') ? _mux : _host).add(ws);
-      ws.listen((_) {}, onDone: () {});
+    if (path == '/api/remote.mux') {
+      await handleRemoteMux(req);
       return;
     }
     req.response.statusCode = 404;
@@ -143,9 +109,7 @@ class _FakeHost {
   }
 
   Future<void> stop() async {
-    for (final ws in [..._mux, ..._host]) {
-      await ws.close();
-    }
+    await closeMux();
     await _server.close(force: true);
   }
 }
@@ -202,11 +166,11 @@ void main() {
       expect(host.listRequests, 2);
     });
 
-    test('select:载荷 {sessionId, agentPreset},值回流', () async {
+    test(r'select:载荷 {agentId, agentPreset}(alpha wire),值回流', () async {
       final value = await store.select('session-s1', 'minimal');
       expect(value.agentPreset, 'minimal');
       expect(host.lastSelectPayload, <String, dynamic>{
-        'sessionId': 'session-s1',
+        'agentId': 'session-s1',
         'agentPreset': 'minimal',
       });
     });

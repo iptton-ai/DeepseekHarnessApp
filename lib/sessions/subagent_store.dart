@@ -27,6 +27,7 @@
 // (subagentErrorMessage 提供可读文案)。
 import 'dart:async';
 
+import 'package:singleman/connection/alpha_wire.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/l10n/tr.dart';
@@ -55,6 +56,10 @@ class SubagentTranscript {
 
   /// 服务端还有更早历史(readTranscript 尾页 hasMore 回填)。
   bool hasOlder = false;
+
+  /// follow 快照回带的日志游标(session/page 的 throughSeq 锚点;
+  /// -1 = 未知,page 请求用大哨兵替代)。
+  int cursor = -1;
 
   /// 按 seq 去重追加(翻页补齐 + mux 增量共用,重连重放安全)。
   bool append(SessionEvent event) {
@@ -418,12 +423,24 @@ class SubagentStore implements SubagentStoreView {
     int? beforeSeq,
   }) async {
     final transcript = transcriptFor(childSessionId);
+    // 首页 = subagent 地址 follow 快照(开流即得初始窗口 + cursor);
+    // 更早页 = session/page HTTP。
+    if (beforeSeq == null) {
+      final snapshot = await _awaitSubagentSnapshot(
+          parentSessionId, childSessionId, mode,
+          maxMessages: maxMessages);
+      transcript.cursor = snapshot.cursor;
+      transcript.appendAll(snapshot.records);
+      transcript.hasOlder = snapshot.hasMore && snapshot.records.isNotEmpty;
+      return transcript;
+    }
     final payload = <String, dynamic>{
       'parentSessionId': parentSessionId,
       'childSessionId': childSessionId,
       'mode': mode,
+      'throughSeq': transcript.cursor > 0 ? transcript.cursor : 1 << 40,
       'maxMessages': maxMessages,
-      if (beforeSeq != null) 'beforeSeq': beforeSeq,
+      'beforeSeq': beforeSeq,
     };
     final value = await api.call(
       RpcMethods.subagentHistory,
@@ -453,12 +470,17 @@ class SubagentStore implements SubagentStoreView {
       ],
     };
     if (clientTimeZone != null) request['clientTimeZone'] = clientTimeZone;
+    // alpha 必填:requestId 客户端自铸(同 session/prompt)。
+    request['requestId'] =
+        'app-${DateTime.now().microsecondsSinceEpoch}-${_requestSeq += 1}';
     return api.call(
       RpcMethods.subagentPrompt,
       request,
       parse: SubagentPromptValue.fromJson,
     );
   }
+
+  int _requestSeq = 0;
 
   /// 中断运行中的可继续子会话。
   @override
@@ -514,6 +536,104 @@ class SubagentStore implements SubagentStoreView {
     if (_catalogs.isNotEmpty) {
       _catalogs.clear();
       _emitCatalogs();
+    }
+    // 已打开的 transcript 重开 follow(子会话实时增量;快照去重幂等)。
+    _reopenSubagentFollows();
+  }
+
+  // ── subagent 地址 follow 流(childSessionId 键控)──────────────────────
+  final Map<String, AlphaStreamHandle<AlphaFollowFrame>> _follows = {};
+  final Map<String, StreamSubscription<AlphaFollowFrame>> _followSubs = {};
+  final Map<String, Completer<AlphaFollowSnapshot>> _snapshotWaiters = {};
+  // child -> (parent, mode):代际重开时重建 address 用。
+  final Map<String, (String, String)> _followOwners = {};
+
+  Future<AlphaFollowSnapshot> _awaitSubagentSnapshot(
+      String parentSessionId, String childSessionId, String mode,
+      {int? maxMessages}) async {
+    final pending = _snapshotWaiters[childSessionId];
+    if (pending != null) return pending.future;
+    if (_follows.containsKey(childSessionId)) {
+      // 先关旧再开新:unawaited 交错会把新等待者/新订阅连带清掉
+      //(close 内部 remove 的是同名键,无法区分新旧代)。
+      await _closeSubagentFollow(childSessionId);
+    }
+    _openSubagentFollow(parentSessionId, childSessionId, mode,
+        maxMessages: maxMessages);
+    final completer = Completer<AlphaFollowSnapshot>();
+    _snapshotWaiters[childSessionId] = completer;
+    return completer.future;
+  }
+
+  void _openSubagentFollow(String parentSessionId, String childSessionId,
+      String mode,
+      {int? maxMessages}) {
+    final handle = connection.openFollowAddress(<String, dynamic>{
+      'kind': 'subagent',
+      'parentSessionId': parentSessionId,
+      'childSessionId': childSessionId,
+      'mode': mode,
+    }, maxMessages: maxMessages);
+    _follows[childSessionId] = handle;
+    _followOwners[childSessionId] = (parentSessionId, mode);
+    _followSubs[childSessionId]?.cancel();
+    _followSubs[childSessionId] = handle.frames.listen(
+      (frame) {
+        if (_disposed) return;
+        if (frame is AlphaFollowSnapshot) {
+          final waiter = _snapshotWaiters.remove(childSessionId);
+          transcriptFor(childSessionId).cursor = frame.cursor;
+          if (waiter != null && !waiter.isCompleted) {
+            waiter.complete(frame);
+          }
+        }
+        // 追加事件由控制器合成 mux 帧,_onMuxFrame 投递 transcript。
+      },
+      onError: (Object e) {
+        final waiter = _snapshotWaiters.remove(childSessionId);
+        if (waiter != null && !waiter.isCompleted) {
+          waiter.completeError(_followError(e));
+        }
+      },
+      onDone: () {
+        final waiter = _snapshotWaiters.remove(childSessionId);
+        if (waiter != null && !waiter.isCompleted) {
+          waiter.completeError(const CarrierError('subagent follow ended before snapshot'));
+        }
+      },
+    );
+  }
+
+  /// follow 流错误折叠(同 SessionStore._followError)。
+  Object _followError(Object e) {
+    if (e is CarrierError && e.reason.contains(':')) {
+      final code = e.reason.split(':').first;
+      if (!code.startsWith('stream-') && code != 'unavailable') {
+        try {
+          return RpcBusinessError(RpcError.fromJson(
+              {'code': code, 'message': e.reason, 'details': <String, dynamic>{}}));
+        } on Object {
+          // 未知码:保持载波错误。
+        }
+      }
+    }
+    return e is CarrierError ? e : CarrierError('subagent follow: ' + e.toString());
+  }
+
+  Future<void> _closeSubagentFollow(String childSessionId) async {
+    await _followSubs.remove(childSessionId)?.cancel();
+    final handle = _follows.remove(childSessionId);
+    await handle?.cancel();
+    _snapshotWaiters.remove(childSessionId);
+  }
+
+  void _reopenSubagentFollows() {
+    for (final entry in _followOwners.entries.toList()) {
+      final child = entry.key;
+      final (parent, mode) = entry.value;
+      unawaited(_closeSubagentFollow(child).then((_) {
+        if (!_disposed) _openSubagentFollow(parent, child, mode);
+      }));
     }
   }
 
@@ -656,6 +776,14 @@ class SubagentStore implements SubagentStoreView {
     await _muxSub?.cancel();
     await _hostSub?.cancel();
     await _summariesSub?.cancel();
+    for (final sub in _followSubs.values) {
+      await sub.cancel();
+    }
+    for (final handle in _follows.values) {
+      unawaited(handle.cancel());
+    }
+    _followSubs.clear();
+    _follows.clear();
     for (final t in _transcripts.values) {
       await t.dispose();
     }

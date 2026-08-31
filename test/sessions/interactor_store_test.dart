@@ -55,13 +55,12 @@ void main() {
     final cleared = store.approvals.firstWhere((l) => l.isEmpty).timeout(const Duration(seconds: 3));
     final receipt = await store.respondApproval('appr-1', 'session-s1', 'approval-1', allow: true);
     expect(receipt.accepted, isTrue);
-    // 信封纪律:client-response + rpcId 回显帧的。
+    // 信封纪律(alpha):$events/result {clientId, eventId, outcome}。
     final env = host.respondCalls.single;
-    expect(env['type'], 'client-response');
-    expect(env['rpcId'], 'appr-1');
-    final value = (env['result'] as Map)['value'] as Map;
-    expect(value['outcome'], 'allowed-once');
-    expect(value['approvalId'], 'approval-1');
+    expect(env['eventId'], 'appr-1');
+    final outcome = env['outcome'] as Map;
+    expect(outcome['kind'], 'result');
+    expect(outcome['value'], 'allowed-once');
     await cleared; // resolved 帧清场
     expect(store.currentApprovals, isEmpty);
   });
@@ -72,8 +71,8 @@ void main() {
     await pending;
     final receipt = await store.respondApproval('appr-2', 'session-s1', 'approval-2', allow: false);
     expect(receipt.accepted, isTrue);
-    final value = (host.respondCalls.single['result'] as Map)['value'] as Map;
-    expect(value['outcome'], 'rejected');
+    final outcome2 = host.respondCalls.single['outcome'] as Map;
+    expect(outcome2['value'], 'rejected');
   });
 
   test('late respond folds into not-pending receipt', () async {
@@ -170,9 +169,8 @@ void main() {
     ]);
     expect(receipt.accepted, isTrue);
     final env = host.respondCalls.single;
-    expect(env['rpcId'], 'q-batch-2');
-    final value = (env['result'] as Map)['value'] as Map;
-    final answers = (value['answer'] as Map)['answers'] as List;
+    expect(env['eventId'], 'q-batch-2');
+    final answers = ((env['outcome'] as Map)['value'] as Map)['answers'] as List;
     expect(answers, [
       {'id': 'q1', 'selected': ['继续']},
     ]);
@@ -269,20 +267,20 @@ void main() {
     expect(store.currentApprovals, isEmpty);
   });
 
-  test('reconnect replay: still-pending requested frame re-arrives with same rpcId', () async {
+  test(r'断线重连:pending 卡清场(alpha 无重放 —— waterfall 不跨代重发)', () async {
     host.pushApprovalFrame(rpcId: 'appr-rep', sessionId: 'session-s1', approvalId: 'approval-rep');
     await store.approvals.firstWhere((l) => l.isNotEmpty).timeout(const Duration(seconds: 3));
+    expect(store.currentApprovals, hasLength(1));
 
-    final seenAgain = store.approvals.firstWhere((l) => l.isNotEmpty).timeout(const Duration(seconds: 5));
+    final cleared = store.approvals.firstWhere((l) => l.isEmpty).timeout(const Duration(seconds: 5));
     host.unplugMux();
-    // 未被任何端回答:mux open 时 fake host 原样重放(同 rpcId)。
+    // 新代际(connecting)清场;不再重放 still-pending 帧(网关按代际
+    // 管理 waterfall,客户端断线即终结)。卡片不再滞留。
     await controller.snapshots
         .firstWhere((s) => s.phase == ConnectionPhase.ready && s.generation >= 2)
         .timeout(const Duration(seconds: 5));
-    final list = await seenAgain;
-    expect(list, hasLength(1));
-    expect(list.first.rpcId, 'appr-rep');
-    expect(list.first.approvalId, 'approval-rep');
+    await cleared;
+    expect(store.currentApprovals, isEmpty);
   });
 
   test('late receipt (not-pending) clears the stale approval card locally', () async {

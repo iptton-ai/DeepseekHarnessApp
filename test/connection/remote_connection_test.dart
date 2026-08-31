@@ -83,9 +83,8 @@ void main() {
         .firstWhere((s) => s.phase == ConnectionPhase.ready)
         .timeout(const Duration(seconds: 3));
 
-    // describe(POST)+ mux/host WS upgrade 各自带上了 Bearer。
+    // 探测(POST modelCatalog)+ remote.mux WS upgrade 各自带上了 Bearer。
     expect(host.seenAuthorizations, containsAll(<String>[
-      'Bearer valid-token',
       'Bearer valid-token',
       'Bearer valid-token',
     ]));

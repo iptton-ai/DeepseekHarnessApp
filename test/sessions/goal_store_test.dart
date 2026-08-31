@@ -24,18 +24,18 @@ void main() {
   });
 
   test('goal.create returns ref; ops bump revision', () async {
-    final r1 = await goals.create('完成某事', maxRounds: 5);
+    final r1 = await goals.create('session-s1', '完成某事', maxRounds: 5);
     expect(r1.id, isNotEmpty);
     expect(r1.revision, 1);
-    final r2 = await goals.pause(r1);
+    final r2 = await goals.pause('session-s1', r1);
     expect(r2.revision, 2);
-    final r3 = await goals.resume(r2);
+    final r3 = await goals.resume('session-s1', r2);
     expect(r3.revision, 3);
-    final r4 = await goals.complete(r3);
+    final r4 = await goals.complete('session-s1', r3);
     expect(r4.revision, 4);
-    final r5 = await goals.edit(r4, objective: '改一下');
+    final r5 = await goals.edit('session-s1', r4, objective: '改一下');
     expect(r5.revision, 5);
-    await goals.clear(); // 无引用,不抛即过
+    await goals.clear('session-s1', r5); // 清 tombstone,不抛即过
   });
 
   test('skill.list caches; promptFor builds slash command text', () async {

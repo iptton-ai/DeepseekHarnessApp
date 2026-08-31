@@ -1,11 +1,15 @@
-// ConnectionController — 整代重建状态机(M1 核心)。
+// ConnectionController — 整代重建状态机(M1 核心;dsh 0.1.2-alpha 形态)。
 //
 // 语义(DSH-PROTOCOL §2):
-// - 就绪握手 = 两条 WS 都打开 **且** host.describe HTTP 成功,缺一不可
-// - 任一 socket 断 → 当前代际失效 → 重建两条流 + 重新握手(无 since 续传)
+// - 就绪握手 = cookie 就绪 + HTTP 探测过鉴权 + remote.mux WS 打开
+//   **且** $events ready 帧到达,缺一不可
+// - 任一腿断(socket done / 流错误)→ 当前代际失效 → 重建 + 重新握手
 // - 重取 history 是上层(M2)的职责;控制器只广播代际翻转
-// - mux 会原样重放 pending 的 approval/question 帧(rpcId 逐字复用),
-//   控制器无需特殊处理,帧照常流入 muxFrames
+// - 旧双下行(events.mux/events.host)在 alpha 已删除:控制器在
+//   $events / session/control 之上**合成**旧 MuxFrame/HostFrame union
+//   (两代词表逐字段核对过同形,见 alpha_wire.dart),下游 store 零改动;
+//   approval/question waterfall 以 eventId 充当旧 rpcId 流入
+//   addressedMuxFrames,应答改走 $events/result(见 InteractorStore)。
 //
 // 接口冻结自本文件(详见 connection/README.md)。
 import 'dart:async';
@@ -13,7 +17,9 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:singleman/connection/api_client.dart';
-import 'package:singleman/connection/downlinks.dart';
+import 'package:singleman/connection/alpha_wire.dart';
+import 'package:singleman/connection/host_auth.dart';
+import 'package:singleman/connection/remote_mux.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 enum ConnectionPhase { connecting, ready, down }
@@ -34,12 +40,20 @@ class ConnectionSnapshot {
       'ConnectionSnapshot(gen=$generation, $phase${failureReason == null ? '' : ', ' + failureReason!})';
 }
 
-/// 鉴权被拒(网关 401):令牌失效/被吊销,重试无意义,需重新登录。
+/// 鉴权被拒(host 401):cookie/令牌失效,重试无意义,需重新铸造或重配对。
 /// 由 [ConnectionController.authBlocked] 区别于普通网络故障。
 class AuthBlockedError implements Exception {
   const AuthBlockedError();
   @override
   String toString() => 'AuthBlockedError(token rejected by gateway)';
+}
+
+/// api-session/activity(sessionId, updatedAt) — 侧栏「最后会话时间」信号。
+/// 旧形态由 mux 的 user/message 事件推导;alpha 有专门的广播事件。
+class AlphaActivity {
+  const AlphaActivity({required this.sessionId, required this.updatedAt});
+  final String sessionId;
+  final double updatedAt;
 }
 
 class ConnectionController {
@@ -50,21 +64,33 @@ class ConnectionController {
     Duration probeTimeout = const Duration(seconds: 10),
     ApiClient? apiClient,
     Map<String, String> Function()? authHeaders,
+    HostAuth? hostAuth,
   })  : _baseUri = baseUri,
         _initialBackoff = initialBackoff,
         _maxBackoff = maxBackoff,
         _probeTimeout = probeTimeout,
-        _authHeaders = authHeaders,
-        apiClient = apiClient ?? ApiClient(baseUri: baseUri, authHeaders: authHeaders);
+        _authHeaders = authHeaders {
+    // cookie 供给默认与内置 ApiClient 共享(探测腿也过同一道鉴权;
+    // 显式传入的 apiClient 由调用方负责接同一把 —— main.boot 即如此)。
+    _hostAuth = hostAuth ?? HostAuth(baseUri: baseUri, bearer: authHeaders);
+    _api = apiClient ??
+        ApiClient(baseUri: baseUri, authHeaders: authHeaders, hostAuth: _hostAuth);
+  }
 
   final Uri _baseUri;
   final Duration _initialBackoff;
   final Duration _maxBackoff;
   final Duration _probeTimeout;
 
-  /// 远程网关形态:两条 WS 携带 Authorization(M6)。
+  /// 远程网关形态:请求携带 Authorization(M6;alpha 宿主忽略它,
+  /// dsh-mobile 的 /pair/api/* 仍按它做鉴权语义)。
   final Map<String, String> Function()? _authHeaders;
-  final ApiClient apiClient;
+
+  /// alpha browser-session cookie 铸造(HTTP + WS 共用)。
+  late final HostAuth _hostAuth;
+  HostAuth get hostAuth => _hostAuth;
+  late final ApiClient _api;
+  ApiClient get apiClient => _api;
   /// WS 专用直连 client(WebSocket.connect 不吃 ApiClient 的 HttpClient,
   /// 必须显式注入,否则系统代理会拦截 upgrade 请求)。
   final HttpClient _wsClient = createDirectHttpClient();
@@ -74,6 +100,8 @@ class ConnectionController {
   final _hostFrames = StreamController<HostFrame>.broadcast();
   final _protocolErrors = StreamController<Object>.broadcast();
   final _addressedMux = StreamController<AddressedMuxFrame>.broadcast();
+  final _waterfallCancels = StreamController<String>.broadcast();
+  final _activity = StreamController<AlphaActivity>.broadcast();
 
   int _generation = 0;
   int _attempt = 0;
@@ -82,7 +110,7 @@ class ConnectionController {
   bool _authBlocked = false;
   _LiveGeneration? _live;
 
-  /// 网关已拒绝当前令牌(401)。为 true 时重试循环已停,
+  /// 网关已拒绝当前凭据(401)。为 true 时重试循环已停,
   /// 重新登录(刷新令牌)后调 [resume] 恢复。
   bool get authBlocked => _authBlocked;
 
@@ -97,24 +125,31 @@ class ConnectionController {
   /// 代际快照流(connecting → ready → down → connecting ...)。
   Stream<ConnectionSnapshot> get snapshots => _snapshots.stream;
 
-  /// 当前代际的 mux 帧(广播;重连后自动切换到新一代的帧)。
+  /// 当前代际的 mux 帧(合成:session/control + waterfall + follow 事件)。
   Stream<MuxFrame> get muxFrames => _muxFrames.stream;
 
-  /// 当前代际的 host 帧。
+  /// 当前代际的 host 帧(合成:$events emit)。
   Stream<HostFrame> get hostFrames => _hostFrames.stream;
 
   /// 协议级畸形帧上报(不杀连接)。
   Stream<Object> get protocolErrors => _protocolErrors.stream;
 
-  /// 可应答帧(rpcId 来自信封,payload 为 MuxFrame):审批/问答 UI 的数据源。
-  /// 非可应答 mux 帧也会出现(推送帧 rpcId 仍回显,应答它们只会 not-pending)。
+  /// 可应答帧(rpcId 槽 = waterfall eventId):审批/问答 UI 的数据源。
   Stream<AddressedMuxFrame> get addressedMuxFrames => _addressedMux.stream;
+
+  /// waterfall 被 host 取消(eventId):应答侧清场信号
+  /// (对应旧 approval/resolved、question/resolved 的清场职责)。
+  Stream<String> get waterfallCancels => _waterfallCancels.stream;
+
+  /// api-session/activity 广播(侧栏时间推进)。
+  Stream<AlphaActivity> get activity => _activity.stream;
+
+  /// 当前 $events 代际的 clientId($events/result 应答必须回带)。
+  String? get eventClientId => _live?.clientId;
 
   ConnectionSnapshot? get current => _current;
   ConnectionSnapshot? _current;
 
-  Uri get _muxUri => _wsUri('/api/events.mux');
-  Uri get _hostUri => _wsUri('/api/events.host');
   Uri _wsUri(String path) => _baseUri.replace(scheme: _baseUri.scheme == 'https' ? 'wss' : 'ws', path: path);
 
   void start() {
@@ -131,7 +166,10 @@ class ConnectionController {
     await _hostFrames.close();
     await _protocolErrors.close();
     await _addressedMux.close();
+    await _waterfallCancels.close();
+    await _activity.close();
     apiClient.dispose();
+    hostAuth.dispose();
     _wsClient.close();
   }
 
@@ -145,60 +183,106 @@ class ConnectionController {
     _generation += 1;
     final gen = _generation;
     _emit(ConnectionSnapshot(generation: gen, phase: ConnectionPhase.connecting));
-    final live = _LiveGeneration(gen, _muxFrames, _hostFrames, _protocolErrors, _addressedMux);
-    _live = live;
 
-    // 各腿错误旁路登记:eagerError 只抛先到的错,晚到的 401(如 describe)
-    // 会被吞掉 —— 网关 401 判定必须看全部腿。
+    // 各腿错误旁路登记:eagerError 只抛先到的错,晚到的 401(如探测)
+    // 会被吞掉 —— 401 判定必须看全部腿。
     final legErrors = <Object>[];
     Future<T> tracked<T>(Future<T> f) => f.catchError((Object e) {
           legErrors.add(e);
           throw e;
         });
 
-    final describeFuture = tracked(apiClient.call(
-      RpcMethods.hostDescribe,
-      <String, dynamic>{},
-      parse: HostDescribeValue.fromJson,
-      timeout: _probeTimeout,
+    // cookie 就绪(alpha 前置鉴权)。铸造失败**不阻断**代际:宿主可能
+    // 不需要 cookie(旧版宿主/无鉴权形态);真需要时探测腿 401 →
+    // ApiClient 重铸重试一次 → 仍 401 走 unauthorized 停循环。
+    final Future<void> authFuture = hostAuth.ensure().then(
+      (_) {},
+      onError: (Object e) {
+        if (!_protocolErrors.isClosed) _protocolErrors.add(e);
+      },
+    );
+
+    // HTTP 探测:过鉴权的廉价 unary(alpha 无 host.describe,以
+    // session/modelCatalog 充当探测腿;401 → unauthorized 停循环)。
+    final probeFuture = tracked(authFuture.then(
+      (_) => apiClient.callValue<dynamic>(
+        'session/modelCatalog',
+        <String, dynamic>{},
+        parse: (dynamic v) => v,
+        timeout: _probeTimeout,
+      ),
     ));
 
-    final muxFuture = tracked(Downlink.connect('mux', _muxUri,
-        customClient: _wsClient, headers: _authHeaders?.call() ?? const {}));
-    final hostFuture = tracked(Downlink.connect('host', _hostUri,
-        customClient: _wsClient, headers: _authHeaders?.call() ?? const {}));
+    // WS 腿:cookie 就绪后连 remote.mux。
+    final socketFuture = tracked(authFuture.then(
+      (_) => RemoteMuxSocket.connect(
+        _wsUri('/api/remote.mux'),
+        customClient: _wsClient,
+        headers: {
+          ...?_authHeaders?.call(),
+          ...hostAuth.headers(),
+        },
+      ),
+    ));
+    // 立即挂 no-op 监听:WS 腿(单往返)常先于探测腿(含 401 重铸重试)
+    // 拒绝 —— rejected future 长时间无监听者会触发 zone 未处理错误报告,
+    // 判死测试/污染生产日志。正式消费在下方 try 与 catch 中。
+    socketFuture.ignore();
 
     try {
-      final results = await Future.wait(<Future<Object>>[
-        describeFuture,
-        muxFuture,
-        hostFuture,
-      ], eagerError: true);
-      final describe = results[0] as HostDescribeValue;
-      final mux = results[1] as Downlink;
-      final host = results[2] as Downlink;
+      await authFuture;
+      await probeFuture;
+      final socket = await socketFuture;
+      final live = _LiveGeneration(
+        gen,
+        socket,
+        _muxFrames,
+        _hostFrames,
+        _addressedMux,
+        _waterfallCancels,
+        _activity,
+        _protocolError,
+      );
+      // $events ready 帧到达才算就绪(带超时;socket 断/超时先到即抛)。
+      final ready = await live.awaitReady(_probeTimeout);
       if (_disposed || _generation != gen) {
-        await live.adoptAndTeardown(describe, mux, host, 'superseded');
+        await live.teardown('superseded');
         return;
       }
-      live.adopt(describe, mux, host);
+      _live = live;
       _attempt = 0;
       _emit(ConnectionSnapshot(
         generation: gen,
         phase: ConnectionPhase.ready,
-        describe: describe,
+        // describe 已无 RPC 对应物:home 来自 ready 帧,其余字段给
+        // 恒真占位(消费方仅剩 attachedSessions >= 0 的兜底判定)。
+        describe: HostDescribeValue(
+          version: 'alpha',
+          cwd: '/',
+          attachedSessions: 0,
+          home: ready.home,
+          canOpenPath: false,
+        ),
       ));
       live.watchInvalidations((reason) => _invalidate(gen, reason, legErrors: const []));
     } catch (e) {
-      // 握手失败:两条 socket 都可能开了一半,全部拆掉,退避重试。
-      await live.teardown('handshake-failed: ' + e.toString());
+      // 握手失败:socket 可能开了一半,拆掉退避重试。close 不阻塞
+      // (WebSocket.close 的 future 在对端不完成挥手时可长期悬置,
+      // 不能让它卡住退避重建)。
+      unawaited(socketFuture.then((s) => s.close(), onError: (_) {}));
       _invalidate(gen, 'handshake failed: ' + e.toString(), legErrors: legErrors);
+      return;
     }
+  }
+
+  void _protocolError(Object e) {
+    if (!_protocolErrors.isClosed) _protocolErrors.add(e);
   }
 
   void _invalidate(int gen, String reason, {List<Object> legErrors = const []}) {
     if (_disposed || _generation != gen) return;
-    // 网关 401:令牌被拒,退避重试没有意义 —— 停循环等重新登录。
+    // 401:凭据被拒(cookie 失效/令牌吊销),退避重试没有意义 ——
+    // 停循环等重新铸造(ApiClient 已重试过一次)或重新登录。
     if (_isAuthRejection(reason, legErrors)) {
       _authBlocked = true;
       _emit(ConnectionSnapshot(
@@ -217,19 +301,113 @@ class ConnectionController {
     Timer(backoff, _spawnGeneration);
   }
 
-  /// 网关 401 判定:任一腿的 CarrierError 带 httpStatus 401,
-  /// 或失败串中含 401(WS 升级错误不携带状态码,由 describe 兜住)。
+  /// 401 判定:任一腿的 CarrierError 带 httpStatus 401,或失败串/腿错误
+  /// 里含 WS 升级 401(dart:io 的 WebSocketException 不携带状态码字段,
+  /// 文本里带「HTTP status code: 401」—— 探测腿与 WS 腿谁先到都成立)。
   bool _isAuthRejection(String reason, List<Object> legErrors) {
     for (final e in legErrors) {
       if (e is CarrierError && e.httpStatus == 401) return true;
+      if (e.toString().contains('HTTP status code: 401')) return true;
     }
-    return reason.contains('http 401');
+    return reason.contains('http 401') ||
+        reason.contains('HTTP status code: 401');
   }
 
-  /// 测试钩子:模拟网络拔线 —— 主动关闭两条下行 socket(不通知服务端),
+  /// 测试钩子:模拟网络拔线 —— 主动关闭 socket(不通知服务端),
   /// 触发与真实断网相同的整代重建路径。生产代码不得调用。
   Future<void> debugDropDownlinks() async {
-    await _live?._dropSockets();
+    await _live?._dropSocket();
+  }
+
+  // ── 逻辑流 API(follow 等;整代重建时各 handle 的 frames 被 close)─────
+
+  int _streamSeq = 0;
+
+  /// 开一条 session/follow 流(快照 + 追加事件)。消费方负责在代际翻转后
+  /// 重开(订阅 snapshots;与旧「重连=上层重取」同纪律)。
+  ///
+  /// 追加事件同时合成为旧 MuxFrameSessionEvent 流入 muxFrames ——
+  /// SessionStore/SubagentStore 的懒注册投递(只向已打开日志追加)照旧。
+  AlphaStreamHandle<AlphaFollowFrame> openFollow(String sessionId,
+          {int? maxMessages}) {
+    final live = _live;
+    if (live == null) {
+      return AlphaStreamHandle<AlphaFollowFrame>.closed();
+    }
+    final id = 'f${_streamSeq += 1}';
+    final handle = live.openStream<AlphaFollowFrame>(
+      id,
+      'session/follow',
+      <String, dynamic>{
+        'args': <String, dynamic>{
+          'request': <String, dynamic>{
+            'address': <String, dynamic>{'kind': 'session', 'sessionId': sessionId},
+            if (maxMessages != null) 'maxMessages': maxMessages,
+          },
+        },
+      },
+      decodeAlphaFollow,
+    );
+    live._watchers.add(handle.frames.listen((frame) {
+      if (frame is AlphaFollowEvent) {
+        live._emitMux(MuxFrameSessionEvent(sessionId: sessionId, event: frame.event));
+      }
+    }, onError: (Object _) {
+      // 错误由消费方句柄处理;合成订阅只吞掉,防未处理广播错误。
+    }));
+    return handle;
+  }
+
+  /// 开一条 subagent 地址的 session/follow 流(子会话实时增量;
+  /// address = {kind:'subagent', parentSessionId, childSessionId, mode})。
+  AlphaStreamHandle<AlphaFollowFrame> openFollowAddress(
+      Map<String, dynamic> address,
+      {int? maxMessages}) {
+    final live = _live;
+    if (live == null) {
+      return AlphaStreamHandle<AlphaFollowFrame>.closed();
+    }
+    final id = 'f${_streamSeq += 1}';
+    final owner = (address['kind'] == 'subagent'
+            ? address['childSessionId']
+            : address['sessionId']) as String? ??
+        '';
+    final handle = live.openStream<AlphaFollowFrame>(
+      id,
+      'session/follow',
+      <String, dynamic>{
+        'args': <String, dynamic>{
+          'request': <String, dynamic>{
+            'address': address,
+            if (maxMessages != null) 'maxMessages': maxMessages,
+          },
+        },
+      },
+      decodeAlphaFollow,
+    );
+    live._watchers.add(handle.frames.listen((frame) {
+      if (frame is AlphaFollowEvent) {
+        live._emitMux(MuxFrameSessionEvent(sessionId: owner, event: frame.event));
+      }
+    }, onError: (Object _) {
+      // 同上:错误由消费方句柄处理。
+    }));
+    return handle;
+  }
+
+  /// 开一条 workspace/follow 流(基线 + 增量)。
+  AlphaStreamHandle<AlphaWorkspaceFrame> openWorkspaceFollow() {
+    final live = _live;
+    if (live == null) {
+      return AlphaStreamHandle<AlphaWorkspaceFrame>.closed();
+    }
+    final id = 'w${_streamSeq += 1}';
+    return live.openStream<AlphaWorkspaceFrame>(
+      id,
+      'workspace/follow',
+      const <String, dynamic>{'args': <String, dynamic>{}},
+      decodeAlphaWorkspace,
+    );
   }
 
   Duration _nextBackoff() {
@@ -248,29 +426,54 @@ class AddressedMuxFrame {
   final MuxFrame frame;
 }
 
-/// 一次代际的活体资源:两条 socket + 帧订阅。
+/// 一次代际的活体资源:remote.mux socket + 流路由 + 旧帧合成。
 class _LiveGeneration {
-  _LiveGeneration(this.generation, this._muxSink, this._hostSink, this._errors, this._addressedSink);
+  _LiveGeneration(
+    this.generation,
+    this._socket,
+    this._muxSink,
+    this._hostSink,
+    this._addressedSink,
+    this._waterfallCancelSink,
+    this._activitySink,
+    this._onProtocolError,
+  ) {
+    _readyCompleter = Completer<AlphaEventReady>();
+  }
 
   final int generation;
+  final RemoteMuxSocket _socket;
   final StreamController<MuxFrame> _muxSink;
   final StreamController<HostFrame> _hostSink;
-  final StreamController<Object> _errors;
   final StreamController<AddressedMuxFrame> _addressedSink;
-  static const _parser = DownlinkParser();
+  final StreamController<String> _waterfallCancelSink;
+  final StreamController<AlphaActivity> _activitySink;
+  final void Function(Object) _onProtocolError;
 
-  Downlink? _mux;
-  Downlink? _host;
+  late final Completer<AlphaEventReady> _readyCompleter;
   final _watchers = <StreamSubscription<void>>[];
+  final _streams = <String, StreamController<Object?>>{};
   bool _tearingDown = false;
 
-  void adopt(HostDescribeValue describe, Downlink mux, Downlink host) {
-    _mux = mux;
-    _host = host;
-    _watchers.add(mux.rawFrames.listen(_onMuxRaw, onError: _errors.add));
-    _watchers.add(mux.done.then((_) => _notify('mux down')).asStream().listen((_) {}));
-    _watchers.add(host.rawFrames.listen(_onHostRaw, onError: _errors.add));
-    _watchers.add(host.done.then((_) => _notify('host down')).asStream().listen((_) {}));
+  /// 本代 $events clientId($events/result 应答回带)。
+  String? clientId;
+
+  /// 握手:开 $events + session/control,等 ready 帧。
+  Future<AlphaEventReady> awaitReady(Duration timeout) async {
+    _socket.open('ev', r'$events', const <String, dynamic>{'args': <String, dynamic>{}});
+    _socket.open('ctl', 'session/control', const <String, dynamic>{'args': <String, dynamic>{}});
+    _watchers.add(_socket.frames.listen(_onFrame, onError: _onProtocolError));
+    _watchers.add(_socket.done.then((_) {
+      if (!_readyCompleter.isCompleted) {
+        _readyCompleter.completeError(
+          _socket.failure ?? const CarrierError('remote.mux closed'),
+        );
+      }
+      _notify('remote.mux down');
+    }).asStream().listen((_) {}));
+    return _readyCompleter.future.timeout(timeout, onTimeout: () {
+      throw CarrierError('events ready timeout');
+    });
   }
 
   void watchInvalidations(void Function(String reason) onInvalid) {
@@ -284,51 +487,283 @@ class _LiveGeneration {
     _onInvalidated?.call(reason);
   }
 
-  void _onMuxRaw(Map<String, dynamic> raw) {
-    final rpcId = raw['rpcId'] is String ? raw['rpcId'] as String : '';
-    final payload = _parser.parseEnvelope(raw, _errors.add);
-    if (payload == null) return;
-    try {
-      final frame = MuxFrame.fromJson(payload);
-      if (!_muxSink.isClosed) _muxSink.add(frame);
-      if (!_addressedSink.isClosed) _addressedSink.add(AddressedMuxFrame(rpcId: rpcId, frame: frame));
-    } on FormatException catch (e) {
-      _errors.add(CarrierError('mux frame parse: ' + e.message));
-    } on TypeError catch (e) {
-      _errors.add(CarrierError('mux frame shape: ' + e.toString()));
+  void _onFrame(RemoteMuxFrame frame) {
+    if (_tearingDown) return;
+    switch (frame) {
+      case RemoteMuxItem(:final streamId, :final value):
+        if (streamId == 'ev') {
+          _onEventItem(value);
+        } else if (streamId == 'ctl') {
+          _onControlItem(value);
+        } else {
+          final sink = _streams[streamId];
+          if (sink != null && !sink.isClosed) sink.add(value);
+        }
+      case RemoteMuxStreamError(:final streamId, :final error):
+        if (streamId == 'ev' || streamId == 'ctl') {
+          // 握手腿的流错误 = 代际失效(host 拒绝/内部错)。
+          final code = error['code'];
+          _onProtocolError(CarrierError('stream $streamId error: ' + code.toString()));
+          _notify('stream $streamId error: ' + code.toString());
+        } else {
+          final sink = _streams[streamId];
+          if (sink != null && !sink.isClosed) {
+            // 业务码原样携带(store 侧折叠为 RpcBusinessError)。
+            sink.addError(CarrierError(
+              (error['code']?.toString() ?? 'stream-error') +
+                  ':' +
+                  (error['message']?.toString() ?? ''),
+            ));
+          }
+        }
+      case RemoteMuxEnd(:final streamId):
+        if (streamId == 'ev' || streamId == 'ctl') {
+          _notify('stream $streamId ended');
+        } else {
+          final sink = _streams.remove(streamId);
+          if (sink != null && !sink.isClosed) sink.close();
+        }
     }
   }
 
-  void _onHostRaw(Map<String, dynamic> raw) {
-    final payload = _parser.parseEnvelope(raw, _errors.add);
-    if (payload == null) return;
-    try {
-      if (!_hostSink.isClosed) _hostSink.add(HostFrame.fromJson(payload));
-    } on FormatException catch (e) {
-      _errors.add(CarrierError('host frame parse: ' + e.message));
-    } on TypeError catch (e) {
-      _errors.add(CarrierError('host frame shape: ' + e.toString()));
+  // ── $events 帧路由 + 旧帧合成 ─────────────────────────────────────────
+
+  void _onEventItem(Object? value) {
+    final decoded = decodeAlphaEvent(value);
+    if (decoded == null) {
+      _onProtocolError(const CarrierError(r'malformed $events frame'));
+      return;
     }
+    switch (decoded) {
+      case AlphaEventReady(:final clientId, :final home):
+        this.clientId = clientId;
+        if (!_readyCompleter.isCompleted) {
+          _readyCompleter.complete(decoded);
+        }
+      case AlphaEventEmit(:final event, :final args):
+        _routeEmit(event, args);
+      case AlphaEventWaterfall(
+          :final event, :final eventId, :final agentId, :final request):
+        _routeWaterfall(event, eventId, agentId, request);
+      case AlphaEventCancel(:final eventId):
+        if (!_waterfallCancelSink.isClosed) _waterfallCancelSink.add(eventId);
+    }
+  }
+  void _routeEmit(String event, List<dynamic> args) {
+    try {
+      switch (event) {
+        case 'api-session/added':
+          final summary = args.isNotEmpty && args[0] is Map<String, dynamic>
+              ? args[0] as Map<String, dynamic>
+              : const <String, dynamic>{};
+          _emitHost(HostFrameHostSessionAdded(
+            sessionId: summary['sessionId'] as String? ?? '',
+            blank: summary['blank'] as bool? ?? true,
+            parentSessionId: summary['parentSessionId'] as String?,
+            origin: summary['origin'] as String?,
+            cwd: summary['cwd'] as String?,
+            agentPreset: summary['agentPreset'] as String?,
+          ));
+        case 'api-session/removed':
+          _emitHost(HostFrameHostSessionRemoved(
+            sessionId: args.isNotEmpty ? args[0].toString() : '',
+          ));
+        case 'api-session/status':
+          _emitHost(HostFrameHostSessionStatus(
+            sessionId: args.isNotEmpty ? args[0].toString() : '',
+            running: args.length > 1 && args[1] == true,
+          ));
+        case 'api-session/error':
+          _emitHost(HostFrameHostAgentError(
+            sessionId: args.isNotEmpty ? args[0].toString() : '',
+            message: args.length > 1 ? args[1].toString() : '',
+          ));
+        case 'api-session/activity':
+          if (!_activitySink.isClosed &&
+              args.length >= 2 &&
+              args[0] is String &&
+              args[1] is num) {
+            _activitySink.add(AlphaActivity(
+              sessionId: args[0] as String,
+              updatedAt: (args[1] as num).toDouble(),
+            ));
+          }
+        default:
+          // settings/document-updated、credentials/reference-updated、
+          // llm/adapters-updated、commands/change、agent-preset/selected、
+          // cordis/*:旧 host/remote-event 同形(event + 位置参数)。
+          _emitHost(HostFrameHostRemoteEvent(event: event, args: args));
+      }
+    } on Object catch (e) {
+      _onProtocolError(CarrierError('emit $event synth: ' + e.toString()));
+    }
+  }
+
+  void _routeWaterfall(
+    String event,
+    String eventId,
+    String agentId,
+    Map<String, dynamic> request,
+  ) {
+    try {
+      // eventId 充当旧 rpcId(应答回显);agentId = 会话身份。
+      switch (event) {
+        case 'approval/request':
+          final frame = MuxFrameApprovalRequested(
+            sessionId: agentId,
+            approvalId: eventId,
+            toolName: request['toolName'] as String? ?? '',
+            callId: request['callId'] as String?,
+            reason: request['reason'] as String?,
+          );
+          _emitMux(frame);
+          _emitAddressed(eventId, frame);
+        case 'user-questions/request':
+          final questions = request['questions'];
+          final frame = MuxFrameQuestionRequested(
+            sessionId: agentId,
+            questions: [
+              for (final q in questions is List ? questions : const <dynamic>[])
+                if (q is Map<String, dynamic>) AskUserQuestionItem.fromJson(q),
+            ],
+          );
+          _emitMux(frame);
+          _emitAddressed(eventId, frame);
+        default:
+          _onProtocolError(CarrierError('unknown waterfall event ' + event));
+      }
+    } on Object catch (e) {
+      _onProtocolError(CarrierError('waterfall $event synth: ' + e.toString()));
+    }
+  }
+
+  // ── session/control 帧路由 + 旧 mux 帧合成 ────────────────────────────
+
+  void _onControlItem(Object? value) {
+    final decoded = decodeAlphaControl(value);
+    if (decoded == null) {
+      _onProtocolError(const CarrierError('malformed session/control frame'));
+      return;
+    }
+    try {
+      switch (decoded) {
+        case AlphaControlBaseline(:final value):
+          final queues = value['queues'];
+          if (queues is Map<String, dynamic>) {
+            queues.forEach((sid, items) {
+              _emitMux(MuxFrameSessionQueue(
+                sessionId: sid,
+                items: [
+                  for (final e in items is List ? items : const <dynamic>[])
+                    if (e is Map<String, dynamic>) e,
+                ],
+              ));
+            });
+          }
+          final jobs = value['jobs'];
+          if (jobs is Map<String, dynamic>) {
+            jobs.forEach((sid, list) {
+              _emitMux(MuxFrameSessionJobs(
+                sessionId: sid,
+                jobs: [
+                  for (final e in list is List ? list : const <dynamic>[])
+                    if (e is Map<String, dynamic>) TaskView.fromJson(e),
+                ],
+              ));
+            });
+          }
+          final projections = value['projections'];
+          if (projections is Map<String, dynamic>) {
+            projections.forEach((sid, perSession) {
+              if (perSession is! Map<String, dynamic>) return;
+              final asOf = perSession['asOfSeq'];
+              final values = perSession['values'];
+              if (asOf is num && values is Map<String, dynamic>) {
+                values.forEach((key, v) {
+                  _emitMux(MuxFrameSessionProjection(
+                    sessionId: sid,
+                    key: key,
+                    value: v,
+                    seq: asOf.toInt(),
+                  ));
+                });
+              }
+            });
+          }
+        case AlphaControlQueue(:final sessionId, :final items):
+          _emitMux(MuxFrameSessionQueue(sessionId: sessionId, items: items));
+        case AlphaControlJobs(:final sessionId, :final jobs):
+          _emitMux(MuxFrameSessionJobs(
+            sessionId: sessionId,
+            jobs: [for (final j in jobs) TaskView.fromJson(j)],
+          ));
+        case AlphaControlProjection(
+            :final sessionId, :final key, :final value, :final seq):
+          _emitMux(MuxFrameSessionProjection(
+            sessionId: sessionId,
+            key: key,
+            value: value,
+            seq: seq,
+          ));
+      }
+    } on Object catch (e) {
+      _onProtocolError(CarrierError('control synth: ' + e.toString()));
+    }
+  }
+
+  void _emitHost(HostFrame frame) {
+    if (!_hostSink.isClosed) _hostSink.add(frame);
+  }
+
+  void _emitMux(MuxFrame frame) {
+    if (!_muxSink.isClosed) _muxSink.add(frame);
+    // control 合成帧同步进 addressed 流(InteractorStore 的队列消费走
+    // addressedMuxFrames;rpcId 槽留空 —— 队列帧不可应答)。
+    if (frame is MuxFrameSessionQueue || frame is MuxFrameSessionJobs) {
+      _emitAddressed('', frame);
+    }
+  }
+
+  void _emitAddressed(String rpcId, MuxFrame frame) {
+    if (!_addressedSink.isClosed) {
+      _addressedSink.add(AddressedMuxFrame(rpcId: rpcId, frame: frame));
+    }
+  }
+
+  // ── 逻辑流句柄 ────────────────────────────────────────────────────────
+
+  AlphaStreamHandle<T> openStream<T>(
+    String streamId,
+    String endpoint,
+    Map<String, dynamic> payload,
+    T? Function(Object?) decode,
+  ) {
+    // broadcast:控制器内部(follow 事件合成)与消费方句柄各自订阅。
+    final controller = StreamController<Object?>.broadcast();
+    _streams[streamId] = controller;
+    _socket.open(streamId, endpoint, payload);
+    return AlphaStreamHandle<T>(
+      streamId: streamId,
+      frames: controller.stream.map((v) {
+        final decoded = decode(v);
+        if (decoded == null) {
+          throw CarrierError('malformed $endpoint frame');
+        }
+        return decoded;
+      }),
+      onCancel: _cancelStream,
+    );
+  }
+
+  void _cancelStream(String streamId) {
+    final sink = _streams.remove(streamId);
+    sink?.close();
+    _socket.cancel(streamId);
   }
 
   /// 只关 socket、不动订阅:watchInvalidations 会照常触发代际翻转。
-  Future<void> _dropSockets() async {
-    final mux = _mux;
-    final host = _host;
-    _mux = null;
-    _host = null;
-    await mux?.close();
-    await host?.close();
-  }
-
-  Future<void> adoptAndTeardown(
-    HostDescribeValue describe,
-    Downlink mux,
-    Downlink host,
-    String reason,
-  ) async {
-    adopt(describe, mux, host);
-    await teardown(reason);
+  Future<void> _dropSocket() async {
+    await _socket.close();
   }
 
   Future<void> teardown(String reason) async {
@@ -338,7 +773,10 @@ class _LiveGeneration {
       await w.cancel();
     }
     _watchers.clear();
-    await _mux?.close();
-    await _host?.close();
+    for (final sink in _streams.values) {
+      if (!sink.isClosed) await sink.close();
+    }
+    _streams.clear();
+    await _socket.close();
   }
 }

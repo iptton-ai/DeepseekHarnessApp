@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/alpha_mux_server.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/sessions/settings_store.dart';
@@ -13,7 +15,7 @@ import 'package:singleman/sessions/settings_store.dart';
 // 最小假 DSH 主机:describe + 双 WS 下行 + settings/credentials/llm 五方法。
 // 只覆盖本测试所需面;CAS 冲突与业务错误可编程注入。
 // ---------------------------------------------------------------------------
-class _FakeSettingsHost {
+class _FakeSettingsHost with AlphaMuxServer {
   _FakeSettingsHost._(this._server);
   final HttpServer _server;
   final muxSockets = <WebSocket>[];
@@ -50,21 +52,14 @@ class _FakeSettingsHost {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (req.method == 'POST' && path == '/api/host.describe') {
+    if (await handleAlphaCommon(req)) return;
+    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      await _ok(req, envelope['rpcId'] as String, {
-        'version': '0.0.1-fake',
-        'cwd': '/tmp/fake',
-        'provider': 'fake',
-        'model': 'fake-model',
-        'attachedSessions': 0,
-        'home': '/tmp/fake',
-        'canOpenPath': false,
-      });
+      await handleProbe(req, rpcId: envelope['rpcId'] as String);
       return;
     }
-    if (req.method == 'POST' && path == '/api/settings.describe') {
+    if (req.method == 'POST' && path == '/api/settings/describe') {
       describeCalls += 1;
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
@@ -85,11 +80,12 @@ class _FakeSettingsHost {
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/settings.mutate') {
+    if (req.method == 'POST' && path == '/api/settings/mutate') {
       mutateCalls += 1;
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+      final payload = (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>;
       mutateRequests.add(payload);
       final ns = payload['ns'] as String;
       final state = namespaces[ns]!;
@@ -130,10 +126,11 @@ class _FakeSettingsHost {
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/credentials.describe') {
+    if (req.method == 'POST' && path == '/api/credentials/describe') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+      final payload = (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>;
       final refs = (payload['refs'] as List).cast<String>();
       final out = <String, dynamic>{};
       for (final ref in refs) {
@@ -143,10 +140,11 @@ class _FakeSettingsHost {
       await _ok(req, envelope['rpcId'] as String, {'credentials': out});
       return;
     }
-    if (req.method == 'POST' && path == '/api/credentials.set') {
+    if (req.method == 'POST' && path == '/api/credentials/set') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+      final payload = (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>;
       credentialSetRequests.add(payload);
       credentials[payload['ref'] as String] = <String, dynamic>{
         'configured': true,
@@ -156,15 +154,16 @@ class _FakeSettingsHost {
       await _ok(req, envelope['rpcId'] as String, <String, dynamic>{});
       sendHostFrame({
         'type': 'host/remote-event',
-        'event': 'credentials/updated',
+        'event': 'credentials/reference-updated',
         'args': [payload['ref']],
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/credentials.unset') {
+    if (req.method == 'POST' && path == '/api/credentials/unset') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+      final payload = (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>;
       credentialUnsetRequests.add(payload);
       credentials[payload['ref'] as String] = <String, dynamic>{
         'configured': false,
@@ -173,22 +172,30 @@ class _FakeSettingsHost {
       await _ok(req, envelope['rpcId'] as String, <String, dynamic>{});
       sendHostFrame({
         'type': 'host/remote-event',
-        'event': 'credentials/updated',
+        'event': 'credentials/reference-updated',
         'args': [payload['ref']],
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/llm.providers') {
+    if (req.method == 'POST' && path == '/api/llm/listConfigurableProviders') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
       await _ok(req, envelope['rpcId'] as String, {'providers': providers});
       return;
     }
-    if (req.method == 'POST' && path == '/api/llm.discoverModels') {
+    if (req.method == 'POST' && path == '/api/llm/discoverModels') {
       discoverCalls += 1;
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      discoverRequests.add(envelope['payload'] as Map<String, dynamic>);
+      {
+        // 记录形状 = {settingsNs, ...request}(扁平视图,断言语义不变)。
+        final args = (envelope['payload'] as Map<String, dynamic>)['args']
+            as Map<String, dynamic>;
+        final request = args['request'] as Map<String, dynamic>? ??
+            <String, dynamic>{};
+        discoverRequests.add(<String, dynamic>{...args, ...request}
+          ..remove('request'));
+      }
       await _ok(req, envelope['rpcId'] as String, {
         'models': [
           <String, dynamic>{
@@ -207,18 +214,11 @@ class _FakeSettingsHost {
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/settings.openDocument') {
+    if (req.method == 'POST' && path == '/api/settings/openSettingsDocument') {
       openDocumentCalls += 1;
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
       await _ok(req, envelope['rpcId'] as String, {'opened': true});
-      return;
-    }
-    if (path == '/api/events.mux' || path == '/api/events.host') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      _allSockets.add(ws);
-      (path.endsWith('mux') ? muxSockets : hostSockets).add(ws);
-      ws.listen((_) {}, onDone: () => _allSockets.remove(ws));
       return;
     }
     req.response.statusCode = 404;
@@ -226,16 +226,9 @@ class _FakeSettingsHost {
     await req.response.close();
   }
 
-  /// host 下行推帧(server-request 信封)。
+  /// 旧 host 帧 → alpha 广播映射。
   void sendHostFrame(Map<String, dynamic> payload) {
-    for (final ws in hostSockets) {
-      ws.add(jsonEncode(<String, dynamic>{
-        'type': 'server-request',
-        'rpcId': 'host-${DateTime.now().microsecondsSinceEpoch}',
-        'method': payload['type'] as String,
-        'payload': payload,
-      }));
-    }
+    pushLegacyHostFrame(payload);
   }
 
   Future<void> _ok(HttpRequest req, String rpcId, Map<String, dynamic> value) async {

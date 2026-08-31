@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/alpha_mux_server.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/sessions/feedback_store.dart';
@@ -17,11 +19,9 @@ enum _PutMode { ok, versionConflict, noteTooLarge, innerError }
 enum _DeleteMode { okAbsent, okDeleted, innerError }
 
 /// 最小假主机:describe + messageFeedback/list|put|delete + 双 WS。
-class _FakeHost {
+class _FakeHost with AlphaMuxServer {
   _FakeHost._(this._server);
   final HttpServer _server;
-  final List<WebSocket> _mux = <WebSocket>[];
-  final List<WebSocket> _host = <WebSocket>[];
 
   _ListMode listMode = _ListMode.ok;
   List<Map<String, dynamic>> listItems = <Map<String, dynamic>>[];
@@ -43,24 +43,8 @@ class _FakeHost {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (req.method == 'POST' && path == '/api/host.describe') {
-      final envelope = await _readJson(req);
-      await _respond(req, {
-        'type': 'server-response',
-        'rpcId': envelope['rpcId'],
-        'result': {
-          'ok': true,
-          'value': {
-            'version': '0.0.1-fake',
-            'cwd': '/tmp/fake',
-            'provider': 'fake',
-            'model': 'fake-model',
-            'attachedSessions': 0,
-            'home': '/tmp/fake',
-            'canOpenPath': false,
-          },
-        },
-      });
+    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+      await handleProbe(req);
       return;
     }
     if (req.method == 'POST' && path == '/api/messageFeedback/list') {
@@ -205,10 +189,8 @@ class _FakeHost {
       }
       return;
     }
-    if (path == '/api/events.mux' || path == '/api/events.host') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      (path.endsWith('mux') ? _mux : _host).add(ws);
-      ws.listen((_) {}, onDone: () {});
+    if (path == '/api/remote.mux') {
+      await handleRemoteMux(req);
       return;
     }
     req.response.statusCode = 404;
@@ -228,11 +210,7 @@ class _FakeHost {
   }
 
   Future<void> stop() async {
-    for (final ws in [..._mux, ..._host]) {
-      try {
-        await ws.close();
-      } catch (_) {}
-    }
+    await closeMux();
     await _server.close(force: true);
   }
 }

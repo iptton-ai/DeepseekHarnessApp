@@ -29,16 +29,6 @@ class _RecordingApi extends ApiClient {
   bool acceptNext = true;
 
   @override
-  Future<Map<String, dynamic>> postRespond(
-    Map<String, dynamic> clientResponseEnvelope,
-  ) async {
-    responds.add(clientResponseEnvelope);
-    return acceptNext
-        ? {'accepted': true}
-        : {'accepted': false, 'reason': 'not-pending'};
-  }
-
-  @override
   Future<T> call<T>(
     String method,
     Map<String, dynamic> payload, {
@@ -46,6 +36,17 @@ class _RecordingApi extends ApiClient {
     Duration? timeout,
   }) async {
     rpcCalls.add((method, payload));
+    if (method == r'$events/result') {
+      responds.add(payload);
+      if (!acceptNext) {
+        // waterfall 已终结 → 网关业务错误(interactor 折叠 not-pending)。
+        throw RpcBusinessError(RpcError.fromJson(const {
+          'code': 'bad-request',
+          'message': 'not-pending',
+          'details': <String, dynamic>{},
+        }));
+      }
+    }
     return parse(<String, dynamic>{'accepted': true});
   }
 }
@@ -203,9 +204,9 @@ void main() {
     await submit(tester);
     await tester.pump(const Duration(milliseconds: 50));
     final env = api.responds.single;
-    expect(env['rpcId'], 'qr-b');
+    expect(env['eventId'], 'qr-b');
     final answer =
-        (((env['result'] as Map)['value'] as Map)['answer'] as Map)['answers'] as List;
+        ((env['outcome'] as Map)['value'] as Map)['answers'] as List;
     expect(answer.single['selected'], ['芝士']);
   });
 
@@ -220,7 +221,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     final env = api.responds.single;
     final answer =
-        (((env['result'] as Map)['value'] as Map)['answer'] as Map)['answers'] as List;
+        ((env['outcome'] as Map)['value'] as Map)['answers'] as List;
     expect(answer.single['selected'], ['停止']);
   });
 
@@ -238,7 +239,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     final env = api.responds.single;
     final answer =
-        (((env['result'] as Map)['value'] as Map)['answer'] as Map)['answers'] as List;
+        ((env['outcome'] as Map)['value'] as Map)['answers'] as List;
     final a = answer.single as Map;
     expect(a['selected'], ['蘑菇']);
     expect(a['custom'], '加辣');
@@ -292,9 +293,8 @@ void main() {
     await tester.tap(find.text('允许一次'));
     await tester.pump(const Duration(milliseconds: 50));
     final env = api.responds.single;
-    expect(env['rpcId'], 'appr-1');
-    final value = (env['result'] as Map)['value'] as Map;
-    expect(value['outcome'], 'allowed-once');
+    expect(env['eventId'], 'appr-1');
+    expect((env['outcome'] as Map)['value'], 'allowed-once');
     // resolved 帧清场。
     store.debugFeed(const AddressedMuxFrame(
       rpcId: 'appr-1',

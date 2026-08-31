@@ -1,16 +1,17 @@
 // WorkspaceStore — W1-A workspace 分组域状态。
 //
-// 契约(DSH-PROTOCOL §3/§4 + workspace.schema.js,同 SessionStore 模式):
-// - 代际 ready → 全量重取 workspace.list(无 since 续传,重连=重开流+重取)
-// - host/workspace-changed、workspace-removed、workspace-order-changed、
-//   archived-sessions-changed → 全量重取(简单收敛,不等帧内数据)
+// 契约(DSH-PROTOCOL §3/§4;dsh 0.1.2-alpha 形态):
+// - 代际 ready → 开 workspace/follow 流:baseline = 全量(items +
+//   archivedSessionIds);增量 upsert/remove/order/archived 就地应用
+//   (alpha 已删 workspace.list RPC,列表唯一来源就是这条流)
 // - 变更方法(create/rename/delete/insertBefore/insertSessionBefore/
-//   archiveSession)成功后以响应回带的数据落地并广播,不等重取
-// - archivedSessionIds 集合暴露,归档会话从分组视图消失由 UI 过滤
+//   archiveSession)成功后以响应回带的数据落地并广播,不等流增量
+//   (流的后续帧是权威收敛)
 //
 // 不变式:列表顺序即 wire 顺序;本地落地只发生在 RPC 成功之后。
 import 'dart:async';
 
+import 'package:singleman/connection/alpha_wire.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
@@ -54,7 +55,8 @@ class WorkspaceStore implements WorkspaceStoreView {
   List<WorkspaceView> _workspaces = <WorkspaceView>[];
   List<String> _archivedIds = <String>[];
   StreamSubscription<ConnectionSnapshot>? _snapshotsSub;
-  StreamSubscription<HostFrame>? _hostSub;
+  AlphaStreamHandle<AlphaWorkspaceFrame>? _follow;
+  StreamSubscription<AlphaWorkspaceFrame>? _followSub;
   int _lastReadyGeneration = 0;
   bool _started = false;
   bool _disposed = false;
@@ -87,45 +89,82 @@ class WorkspaceStore implements WorkspaceStoreView {
           snap.phase == ConnectionPhase.ready &&
           snap.generation > _lastReadyGeneration) {
         _lastReadyGeneration = snap.generation;
-        // 重连=全量重取(无 since);失败由下一次代际重试。
-        unawaited(refresh().catchError((Object _) {}));
+        // 重连=重开流(baseline 重建全量)。
+        _openFollow();
       }
     });
-    _hostSub = connection.hostFrames.listen(_onHostFrame);
     final current = connection.current;
     if (current != null &&
         current.phase == ConnectionPhase.ready &&
         current.generation > _lastReadyGeneration) {
       _lastReadyGeneration = current.generation;
-      unawaited(refresh());
+      _openFollow();
     }
   }
 
   Future<void> dispose() async {
     _disposed = true;
     await _snapshotsSub?.cancel();
-    await _hostSub?.cancel();
+    await _followSub?.cancel();
+    final follow = _follow;
+    _follow = null;
+    await follow?.cancel();
     await _workspacesController.close();
     await _archivedController.close();
   }
 
-  /// 全量重取 workspace.list(items + archivedSessionIds)。
+  /// 开(或重开)workspace/follow 流。
+  void _openFollow() {
+    if (_disposed) return;
+    unawaited(_followSub?.cancel());
+    unawaited(_follow?.cancel());
+    final follow = connection.openWorkspaceFollow();
+    _follow = follow;
+    _followSub = follow.frames.listen(_onFrame, onError: (Object _) {
+      // 流错误 → 代际失效路径兜底重开;这里不重复处理。
+    }, onDone: () {
+      if (_disposed) return;
+      // 代际翻转的清场走 snapshots;同代意外 end 由下一次代际兜。
+    });
+  }
+
+  void _onFrame(AlphaWorkspaceFrame frame) {
+    if (_disposed) return;
+    switch (frame) {
+      case AlphaWorkspaceBaseline(:final items, :final archivedSessionIds):
+        _workspaces = items;
+        _archivedIds = archivedSessionIds;
+        listCalls += 1;
+        _emitWorkspaces();
+        _emitArchived();
+      case AlphaWorkspaceUpsert(:final workspace):
+        _upsert(workspace);
+      case AlphaWorkspaceRemove(:final workspaceId):
+        _workspaces =
+            _workspaces.where((w) => w.workspaceId != workspaceId).toList();
+        _emitWorkspaces();
+      case AlphaWorkspaceOrder(:final workspaceIds):
+        final byId = <String, WorkspaceView>{
+          for (final w in _workspaces) w.workspaceId: w,
+        };
+        final next = <WorkspaceView>[];
+        for (final id in workspaceIds) {
+          final w = byId.remove(id);
+          if (w != null) next.add(w);
+        }
+        next.addAll(byId.values);
+        _workspaces = next;
+        _emitWorkspaces();
+      case AlphaWorkspaceArchived(:final archivedSessionIds):
+        _archivedIds = archivedSessionIds;
+        _emitArchived();
+    }
+  }
+
+  /// 全量刷新(baseline 重放;代际翻转之外的显式刷新入口)。
   Future<void> refresh() async {
     if (_disposed) return;
-    final value = await api.call(
-      RpcMethods.workspaceList,
-      <String, dynamic>{},
-      parse: WorkspaceListValue.fromJson,
-    );
-    _workspaces = value.items;
-    _archivedIds = value.archivedSessionIds;
-    listCalls += 1;
-    if (!_workspacesController.isClosed) {
-      _workspacesController.add(List<WorkspaceView>.unmodifiable(_workspaces));
-    }
-    if (!_archivedController.isClosed) {
-      _archivedController.add(List<String>.unmodifiable(_archivedIds));
-    }
+    _openFollow();
   }
 
   @override
@@ -240,13 +279,9 @@ class WorkspaceStore implements WorkspaceStoreView {
     }
   }
 
-  void _onHostFrame(HostFrame frame) {
-    if (frame is HostFrameHostWorkspaceChanged ||
-        frame is HostFrameHostWorkspaceRemoved ||
-        frame is HostFrameHostWorkspaceOrderChanged ||
-        frame is HostFrameHostArchivedSessionsChanged) {
-      // 简单收敛:任意 workspace 域变更整表重取(无 since 续传)。
-      unawaited(refresh().catchError((Object _) {}));
+  void _emitArchived() {
+    if (!_archivedController.isClosed) {
+      _archivedController.add(List<String>.unmodifiable(_archivedIds));
     }
   }
 }

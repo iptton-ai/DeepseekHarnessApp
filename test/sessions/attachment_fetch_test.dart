@@ -52,11 +52,13 @@ class _FakeHost {
   }
 
   Future<void> _handle(HttpRequest req) async {
-    if (req.method == 'POST' && req.uri.path == '/api/session.attachment') {
+    if (req.method == 'POST' && req.uri.path == '/api/session/attachment') {
       requestCount += 1;
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      final payload = envelope['payload'] as Map<String, dynamic>;
+      final args = (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>;
+      final payload = args['request'] as Map<String, dynamic>;
       final attachmentId = payload['attachmentId'] as String;
       requestedAttachmentIds.add(attachmentId);
       req.response.statusCode = 200;

@@ -40,17 +40,14 @@ void main() {
       final res = req.response;
       res.headers.contentType = ContentType.json;
       final rpcId = body['rpcId'] as String;
-      if (req.uri.path == '/api/host.describe') {
+      if (req.uri.path == '/api/session/modelCatalog') {
         res.write(jsonEncode(_ok(rpcId, <String, dynamic>{
-          'version': '0.1.0-rc.6',
-          'cwd': '/tmp',
-          'provider': 'p',
-          'model': 'm',
-          'attachedSessions': 0,
-          'home': '/tmp/fake',
-          'canOpenPath': false,
+          'default': <String, dynamic>{'provider': 'p', 'model': 'm'},
+          'routableProviders': <String>['p'],
+          'groups': <Map<String, dynamic>>[],
+          'failures': <Map<String, dynamic>>[],
         })));
-      } else if (req.uri.path == '/api/session.list') {
+      } else if (req.uri.path == '/api/session/list') {
         res.write(jsonEncode(_ok(rpcId, <String, dynamic>{
           'items': <Map<String, dynamic>>[
             <String, dynamic>{
@@ -61,9 +58,11 @@ void main() {
             }
           ]
         })));
-      } else if (req.uri.path == '/api/session.history') {
-        historyRequests.add(Map<String, dynamic>.from(body['payload'] as Map));
-        final before = (body['payload'] as Map)['beforeSeq'] as int?;
+      } else if (req.uri.path == '/api/session/page') {
+        final request = ((body['payload'] as Map)['args'] as Map)['request']
+            as Map<String, dynamic>;
+        historyRequests.add(Map<String, dynamic>.from(request));
+        final before = request['beforeSeq'] as int?;
         final all = List<int>.generate(150, (i) => i + 1);
         final visible = before == null ? all : all.where((s) => s < before).toList();
         final page =

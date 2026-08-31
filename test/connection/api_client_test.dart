@@ -29,15 +29,17 @@ void main() {
     client.close();
   });
 
-  test('describe round trip: envelope + typed value', () async {
+  test(r'probe round trip: envelope + typed value(modelCatalog = host.describe 的 alpha 归宿)', () async {
+    // host.describe 已退役;探测腿 = session/modelCatalog,值经归一
+    // (default→current)后按 SessionModelsValue 解析。
     final value = await client.call(
       RpcMethods.hostDescribe,
       <String, dynamic>{},
-      parse: HostDescribeValue.fromJson,
+      parse: SessionModelsValue.fromJson,
     );
-    expect(value.version, '0.0.1-fake');
-    expect(value.cwd, '/tmp/fake');
-    expect(value.canOpenPath, isFalse);
+    expect(value.current.provider, 'fake');
+    expect(value.current.model, 'fake-model');
+    expect(value.groups.first.models, isNotEmpty);
   });
 
   test('business error folds into RpcBusinessError(RpcErrorBadRequest)', () async {

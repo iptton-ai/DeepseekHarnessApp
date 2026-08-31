@@ -26,15 +26,19 @@ Map<String, dynamic> userMessageOf(int seq, int time) => <String, dynamic>{
       },
     };
 
+/// 旧 host 帧 → alpha $events 广播(语义不变,载体换新)。
 void sendHostFrame(FakeDshHost host, Map<String, dynamic> payload) {
-  final raw = jsonEncode(<String, dynamic>{
-    'type': 'server-request',
-    'rpcId': 'fake-host-frame-' + DateTime.now().microsecondsSinceEpoch.toString(),
-    'method': payload['type'] as String,
-    'payload': payload,
-  });
-  for (final ws in host.hostSockets) {
-    ws.add(raw);
+  switch (payload['type'] as String) {
+    case 'host/session-status':
+      host.pushRemoteEvent('api-session/status', [payload['sessionId'], payload['running']]);
+    case 'host/session-added':
+      host.pushRemoteEvent('api-session/added', [payload]);
+    case 'host/session-removed':
+      host.pushRemoteEvent('api-session/removed', [payload['sessionId']]);
+    case 'host/remote-event':
+      host.pushRemoteEvent(payload['event'] as String, (payload['args'] as List).toList());
+    default:
+      fail('unsupported legacy host frame: ' + (payload['type'] as String));
   }
 }
 
@@ -111,15 +115,16 @@ void main() {
     await store.summaries.first.timeout(const Duration(seconds: 3));
     expect(store.currentSummaries.first.updatedAt, 1000);
 
-    // web 端 prompt 终止会话 → 手机收 user/message 事件(活体实测 seq=21 形状)。
+    // web 端 prompt 终止会话 → 手机收 api-session/activity 广播(alpha:
+    // 未打开会话的活动信号;旧形态由全局 mux user/message 事件推导)。
     final next = store.summaries.first
         .timeout(const Duration(seconds: 3))
         .then((l) => l.first.updatedAt);
-    host.pushSessionEvent('session-s1', userMessageOf(21, 5000));
+    host.pushRemoteEvent('api-session/activity', ['session-s1', 5000]);
     expect(await next, 5000, reason: 'web 侧消息应推进手机摘要的活动时间');
 
     // 低时间重放(重连重放帧)不回退。
-    host.pushSessionEvent('session-s1', userMessageOf(21, 4000));
+    host.pushRemoteEvent('api-session/activity', ['session-s1', 4000]);
     await Future<void>.delayed(const Duration(milliseconds: 150));
     expect(store.currentSummaries.first.updatedAt, 5000);
   });

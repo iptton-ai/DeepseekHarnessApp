@@ -1,9 +1,11 @@
 // JobStore 域测试(W1-B):帧收敛、排序、角标、耗时边界、clock 注入;
 // 附 360dp 窄屏 widget 测试(行高≥44、无任务不渲染触发器)。
-// 模式:自建最小假主机(describe + 双 WS 下行),不 import 共享 helper。
+// 模式:自建最小假主机(modelCatalog 探测 + remote.mux 单流),复用
+// AlphaMuxServer mixin(与真 alpha 路由同形)。
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
+
+import '../helpers/alpha_mux_server.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,13 +15,10 @@ import 'package:singleman/sessions/job_store.dart';
 import 'package:singleman/ui/jobs_sheet.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
-/// 最小假主机:host.describe + 双 WS 下行;可编程推 mux 帧。
-class _FakeHost {
+/// 最小假主机:modelCatalog 探测 + remote.mux 单流;可编程推 control 帧。
+class _FakeHost with AlphaMuxServer {
   _FakeHost._(this._server);
   final HttpServer _server;
-  final List<WebSocket> _mux = <WebSocket>[];
-  final List<WebSocket> _host = <WebSocket>[];
-  int _frameNo = 0;
 
   Uri get baseUri => Uri.parse('http://127.0.0.1:${_server.port}');
 
@@ -32,77 +31,35 @@ class _FakeHost {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (req.method == 'POST' && path == '/api/host.describe') {
-      final body = await utf8.decoder.bind(req).join();
-      final envelope = jsonDecode(body) as Map<String, dynamic>;
-      req.response.statusCode = 200;
-      req.response.headers.contentType = ContentType.json;
-      req.response.write(jsonEncode({
-        'type': 'server-response',
-        'rpcId': envelope['rpcId'],
-        'result': {
-          'ok': true,
-          'value': {
-            'version': '0.0.1-fake',
-            'cwd': '/tmp/fake',
-            'provider': 'fake',
-            'model': 'fake-model',
-            'attachedSessions': 0,
-            'home': '/tmp/fake',
-            'canOpenPath': false,
-          },
-        },
-      }));
-      await req.response.close();
+    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+      await handleProbe(req);
       return;
     }
-    if (path == '/api/events.mux' || path == '/api/events.host') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      (path.endsWith('mux') ? _mux : _host).add(ws);
-      ws.listen((_) {}, onDone: () {});
+    if (path == '/api/remote.mux') {
+      await handleRemoteMux(req);
       return;
     }
     req.response.statusCode = 404;
     await req.response.close();
   }
 
-  /// 推一条 session/jobs 帧(server-request 信封,mux 流)。
+  /// 推一条 session/jobs 帧(session/control 流)。
   void pushJobs(String sessionId, List<Map<String, dynamic>> jobs) {
-    _frameNo += 1;
-    final payload = <String, dynamic>{
-      'type': 'session/jobs',
-      'sessionId': sessionId,
-      'jobs': jobs,
-    };
-    for (final ws in _mux) {
-      ws.add(jsonEncode({
-        'type': 'server-request',
-        'rpcId': 'fake-jobs-$_frameNo',
-        'method': 'session/jobs',
-        'payload': payload,
-      }));
-    }
+    pushControl({'type': 'jobs', 'sessionId': sessionId, 'jobs': jobs});
   }
 
-  /// 推一条任意 mux 帧(验证非 jobs 帧被忽略)。
+  /// 推非 jobs 载荷(验证 JobStore 忽略无关帧:queue 帧与广播事件)。
   void pushFrame(Map<String, dynamic> payload) {
-    _frameNo += 1;
-    for (final ws in _mux) {
-      ws.add(jsonEncode({
-        'type': 'server-request',
-        'rpcId': 'fake-frame-$_frameNo',
-        'method': payload['type'],
-        'payload': payload,
-      }));
-    }
+    pushControl({
+      'type': 'queue',
+      'sessionId': payload['sessionId'] as String? ?? 'session-s1',
+      'items': const <Map<String, dynamic>>[],
+    });
+    pushEmit('settings/document-updated', ['ui-theme']);
   }
 
   Future<void> stop() async {
-    for (final ws in [..._mux, ..._host]) {
-      try {
-        await ws.close();
-      } catch (_) {}
-    }
+    await closeMux();
     await _server.close(force: true);
   }
 }

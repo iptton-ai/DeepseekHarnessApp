@@ -26,30 +26,32 @@ void main() {
     await host.stop();
   });
 
-  test('ready handshake: both sockets + describe → ready snapshot', () async {
+  test(r'ready handshake: remote.mux + $events ready → ready snapshot', () async {
     controller.start();
     final snap = await controller.snapshots
         .firstWhere((s) => s.phase == ConnectionPhase.ready)
         .timeout(const Duration(seconds: 3));
     expect(snap.describe, isNotNull);
-    expect(snap.describe!.version, '0.0.1-fake');
+    expect(snap.describe!.home, '/home/fake');
     expect(snap.generation, 1);
   });
 
-  test('frames flow: fake mux frame reaches muxFrames broadcast', () async {
+  test('frames flow: control queue frame synthesizes mux broadcast', () async {
     controller.start();
     await controller.snapshots
         .firstWhere((s) => s.phase == ConnectionPhase.ready)
         .timeout(const Duration(seconds: 3));
     final frameFuture = controller.muxFrames.first.timeout(const Duration(seconds: 3));
-    host.sendMuxFrame({
-      'type': 'session/subscribed',
-      'sessionId': 'session-frame-test',
-      'lastSeq': 7,
-    });
+    host.pushQueueFrame(sessionId: 'session-frame-test', items: const [
+      {'id': 'q1', 'placement': 'queued', 'message': {
+        'id': 'm1', 'content': [
+          {'type': 'text', 'text': '排队消息'},
+        ],
+      }},
+    ]);
     final frame = await frameFuture;
-    expect(frame, isA<MuxFrameSessionSubscribed>());
-    expect((frame as MuxFrameSessionSubscribed).lastSeq, 7);
+    expect(frame, isA<MuxFrameSessionQueue>());
+    expect((frame as MuxFrameSessionQueue).items, hasLength(1));
   });
 
   test('unplug one socket: generation invalidates and rebuilds', () async {
@@ -93,7 +95,7 @@ void main() {
     final ready = await controller.snapshots
         .firstWhere((s) => s.phase == ConnectionPhase.ready && s.generation > down.generation)
         .timeout(const Duration(seconds: 10));
-    expect(ready.describe!.version, '0.0.1-fake');
+    expect(ready.describe!.home, '/home/fake');
   });
 
   test('handshake timeout counts as invalidation and retries', () async {

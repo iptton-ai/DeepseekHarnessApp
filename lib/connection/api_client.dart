@@ -1,8 +1,13 @@
 // ApiClient — M1 连接控制器的上行一半。
 //
-// 职责(DSH-PROTOCOL §1/§2/§5):
+// 职责(DSH-PROTOCOL §1/§2/§5;dsh 0.1.2-alpha 适配):
 // - rpcId mint(UUIDv4,只由发起方造,响应必须回显)
-// - 信封 wrap(POST /api/<method>,Content-Type: application/json,否则 415)
+// - 信封 wrap(POST /api/<endpoint>,Content-Type: application/json,否则 415)
+// - alpha 方法翻译:旧点命名(hostListDirectory 等)→ 新斜杠端点
+//   (directoryPicker/list 等)+ payload 包裹({args:{...}} / {args:{request:...}})
+//   + 响应值归一(bare string → {path} 等生成模型同形化)—— 全部集中在本文件
+//   的翻译表,store 层继续按旧方法名调用
+// - cookie 鉴权头注入(hostAuth;401 → 重铸一次重试)
 // - 两级解析:先 RpcMessage 信封,再业务 value(调用方给 parse)
 // - 30s 默认 unary 超时(host.pickDirectory 等用户节奏方法由调用方放宽)
 // - 错误折叠:载波层(CarrierError/ApiTimeout)+ 业务层(RpcBusinessError,
@@ -12,6 +17,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:singleman/connection/host_auth.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// 载波/传输层失败(连接拒绝、HTTP 非 200、信封畸形、rpcId 不回显)。
@@ -55,12 +61,288 @@ HttpClient createDirectHttpClient() {
 /// 直连策略函数(独立可测;DIRECT = 永不走代理)。
 String directProxy(Uri url) => 'DIRECT';
 
+/// ── alpha 端点翻译表(旧点命名 → 新 <ns>/<method>)────────────────────
+/// args 形态:flat = 逐字透传为 args;request = 包 {request:payload};
+/// agentRequest = 包 {agentId:sessionId, request:余字段}(goals 系列);
+/// 其余特例在 [_wireArgsFor] 内联处理。值归一见 [_normalizeValue]。
+const Map<String, String> _methodMap = <String, String>{
+  RpcMethods.sessionList: 'session/list',
+  RpcMethods.sessionCreate: 'session/create',
+  RpcMethods.sessionPrompt: 'session/prompt',
+  RpcMethods.sessionAttachment: 'session/attachment',
+  RpcMethods.sessionUpdateQueue: 'session/updateQueue',
+  RpcMethods.sessionCancel: 'session/cancel',
+  RpcMethods.sessionRename: 'session/rename',
+  RpcMethods.sessionFork: 'session/fork',
+  RpcMethods.sessionSearch: 'session/search',
+  RpcMethods.sessionSelectModel: 'session/selectModel',
+  RpcMethods.sessionHistory: 'session/page',
+  RpcMethods.sessionModels: 'session/modelCatalog',
+  RpcMethods.workspaceCreate: 'workspace/create',
+  RpcMethods.workspaceRename: 'workspace/rename',
+  RpcMethods.workspaceDelete: 'workspace/delete',
+  RpcMethods.workspaceInsertBefore: 'workspace/insertBefore',
+  RpcMethods.workspaceInsertSessionBefore: 'workspace/insertSessionBefore',
+  RpcMethods.workspaceArchiveSession: 'workspace/archiveSession',
+  RpcMethods.settingsDescribe: 'settings/describe',
+  RpcMethods.settingsMutate: 'settings/mutate',
+  RpcMethods.settingsReplace: 'settings/replace',
+  RpcMethods.settingsUpdate: 'settings/update',
+  RpcMethods.settingsOpenDocument: 'settings/openSettingsDocument',
+  RpcMethods.credentialsDescribe: 'credentials/describe',
+  RpcMethods.credentialsSet: 'credentials/set',
+  RpcMethods.credentialsUnset: 'credentials/unset',
+  RpcMethods.llmProviders: 'llm/listConfigurableProviders',
+  RpcMethods.llmDiscoverModels: 'llm/discoverModels',
+  RpcMethods.skillList: 'skills/list',
+  RpcMethods.subagentList: 'subagents/list',
+  RpcMethods.subagentPrompt: 'subagents/prompt',
+  RpcMethods.subagentInterrupt: 'subagents/interruptByParent',
+  RpcMethods.subagentHistory: 'session/page',
+  RpcMethods.agentPresetList: 'agentPresets/list',
+  RpcMethods.agentPresetRead: 'agentPresets/read',
+  RpcMethods.agentPresetCopy: 'agentPresets/copy',
+  RpcMethods.agentPresetSelect: 'agentPresets/select',
+  RpcMethods.agentPresetRemove: 'agentPresets/deletePreset',
+  RpcMethods.agentPresetOpenDocument: 'settings/openAgentPresetDirectory',
+  RpcMethods.goalCreate: 'goals/create',
+  RpcMethods.goalEdit: 'goals/edit',
+  RpcMethods.goalComplete: 'goals/complete',
+  RpcMethods.goalPause: 'goals/pause',
+  RpcMethods.goalResume: 'goals/resume',
+  RpcMethods.goalClear: 'goals/clear',
+  RpcMethods.hostPickDirectory: 'directoryPicker/pick',
+  RpcMethods.hostListDirectory: 'directoryPicker/list',
+  RpcMethods.hostCreateDirectory: 'directoryPicker/createDirectory',
+  RpcMethods.hostOpenPath: 'session/openWorkspacePath',
+  RpcMethods.hostDescribe: 'session/modelCatalog',
+};
+
+/// payload 包 {request:...} 的方法集。
+const Set<String> _requestWrapped = <String>{
+  RpcMethods.sessionCreate,
+  RpcMethods.sessionPrompt,
+  RpcMethods.sessionAttachment,
+  RpcMethods.sessionUpdateQueue,
+  RpcMethods.sessionCancel,
+  RpcMethods.sessionRename,
+  RpcMethods.sessionFork,
+  RpcMethods.sessionSearch,
+  RpcMethods.sessionSelectModel,
+  RpcMethods.skillList,
+  RpcMethods.workspaceCreate,
+  RpcMethods.workspaceRename,
+  RpcMethods.workspaceDelete,
+  RpcMethods.workspaceInsertBefore,
+  RpcMethods.workspaceInsertSessionBefore,
+  RpcMethods.workspaceArchiveSession,
+  RpcMethods.hostOpenPath,
+  RpcMethods.subagentPrompt,
+};
+
+/// alpha wire args(按旧方法名 + 旧 payload 形状)。特例方法在此展开;
+/// 未命中特例的按 [_methodMap]/[_requestWrapped] 机械翻译。
+/// **已预包裹规则**:payload 恰好只含一个 `args` 键 = 调用方(commands/*
+/// 等斜杠直连端点)已按 alpha 形状自裹,原样透传。
+Map<String, dynamic> alphaWireArgs(String method, Map<String, dynamic> payload) {
+  if (payload.length == 1 && payload.containsKey('args')) return payload;
+  switch (method) {
+    case RpcMethods.llmDiscoverModels:
+      // {settingsNs, provider?, baseURL?, api?, apiKey?} → settingsNs 平铺 +
+      // 其余进 request。
+      return <String, dynamic>{
+        'args': <String, dynamic>{
+          'settingsNs': payload['settingsNs'],
+          'request': <String, dynamic>{
+            for (final key in const ['provider', 'baseURL', 'api', 'apiKey'])
+              if (payload[key] != null) key: payload[key],
+          },
+        },
+      };
+    case RpcMethods.sessionList:
+      // host 侧参数名就叫 _request(framework 逐字上 wire)。
+      return <String, dynamic>{'args': <String, dynamic>{'_request': <String, dynamic>{}}};
+    case RpcMethods.sessionModels:
+    case RpcMethods.hostDescribe:
+    case RpcMethods.settingsOpenDocument:
+    case RpcMethods.agentPresetList:
+    case RpcMethods.hostPickDirectory:
+      return const <String, dynamic>{'args': <String, dynamic>{}};
+    case RpcMethods.sessionHistory:
+      // {sessionId,maxMessages,beforeSeq} + store 注入的 throughSeq → page。
+      return <String, dynamic>{
+        'args': <String, dynamic>{
+          'request': <String, dynamic>{
+            'address': <String, dynamic>{'kind': 'session', 'sessionId': payload['sessionId']},
+            'throughSeq': payload['throughSeq'],
+            if (payload['beforeSeq'] != null) 'beforeSeq': payload['beforeSeq'],
+            if (payload['maxMessages'] != null) 'maxMessages': payload['maxMessages'],
+          },
+        },
+      };
+    case RpcMethods.subagentHistory:
+      // {parentSessionId,childSessionId,mode,maxMessages,beforeSeq} + throughSeq。
+      return <String, dynamic>{
+        'args': <String, dynamic>{
+          'request': <String, dynamic>{
+            'address': <String, dynamic>{
+              'kind': 'subagent',
+              'parentSessionId': payload['parentSessionId'],
+              'childSessionId': payload['childSessionId'],
+              'mode': payload['mode'],
+            },
+            'throughSeq': payload['throughSeq'],
+            if (payload['beforeSeq'] != null) 'beforeSeq': payload['beforeSeq'],
+            if (payload['maxMessages'] != null) 'maxMessages': payload['maxMessages'],
+          },
+        },
+      };
+    case RpcMethods.subagentList:
+      return <String, dynamic>{
+        'args': <String, dynamic>{'parentSessionId': payload['parentSessionId']},
+      };
+    case RpcMethods.subagentInterrupt:
+      return <String, dynamic>{
+        'args': <String, dynamic>{
+          'childSessionId': payload['childSessionId'],
+          'parentSessionId': payload['parentSessionId'],
+          'mode': 'continuable',
+        },
+      };
+    case RpcMethods.agentPresetSelect:
+      return <String, dynamic>{
+        'args': <String, dynamic>{
+          'agentId': payload['sessionId'],
+          'agentPreset': payload['agentPreset'],
+        },
+      };
+    case RpcMethods.agentPresetRemove:
+      return <String, dynamic>{
+        'args': <String, dynamic>{'id': payload['id']},
+      };
+    case RpcMethods.agentPresetOpenDocument:
+      return <String, dynamic>{
+        'args': <String, dynamic>{'agentPreset': payload['agentPreset']},
+      };
+    case RpcMethods.goalCreate:
+      return <String, dynamic>{
+        'args': <String, dynamic>{
+          'agentId': payload['sessionId'],
+          'request': <String, dynamic>{
+            'objective': payload['objective'],
+            if (payload['maxRounds'] != null) 'maxGoalRounds': payload['maxRounds'],
+          },
+        },
+      };
+    case RpcMethods.goalEdit:
+    case RpcMethods.goalComplete:
+    case RpcMethods.goalPause:
+    case RpcMethods.goalResume:
+    case RpcMethods.goalClear:
+      return <String, dynamic>{
+        'args': <String, dynamic>{
+          'agentId': payload['sessionId'],
+          'ref': <String, dynamic>{'id': payload['goalId'], 'revision': payload['revision']},
+          if (payload['objective'] != null || payload['maxRounds'] != null)
+            'request': <String, dynamic>{
+              if (payload['objective'] != null) 'objective': payload['objective'],
+              if (payload['maxRounds'] != null) 'maxGoalRounds': payload['maxRounds'],
+            },
+        },
+      };
+    default:
+      break;
+  }
+  if (_requestWrapped.contains(method)) {
+    return <String, dynamic>{
+      'args': <String, dynamic>{'request': payload},
+    };
+  }
+  // flat(settings/credentials/llm/directoryPicker/agentPresets 其余/未列出)。
+  return <String, dynamic>{'args': payload};
+}
+
+/// alpha wire method(旧点命名 → <ns>/<method>;未知原样)。
+String alphaWireMethod(String method) => _methodMap[method] ?? method;
+
+/// 响应值归一:alpha 裸形状 → 生成模型 fromJson 同形。
+/// [method] 为**旧**方法名(store 调用面)。
+dynamic alphaNormalizeValue(String method, dynamic value) {
+  switch (method) {
+    case RpcMethods.goalCreate:
+    case RpcMethods.goalEdit:
+    case RpcMethods.goalComplete:
+    case RpcMethods.goalPause:
+    case RpcMethods.goalResume:
+    case RpcMethods.goalClear:
+      // alpha 回裸 GoalView(或 clear 的 tombstone);旧模型 create/edit 要
+      // {ref} 包裹,clear 要 {cleared}。
+      if (value is Map<String, dynamic>) {
+        if (value.containsKey('id') && !value.containsKey('ref')) {
+          return <String, dynamic>{'ref': value};
+        }
+        if (value.containsKey('revision') && !value.containsKey('cleared')) {
+          return <String, dynamic>{'cleared': true};
+        }
+      }
+      return value;
+    case RpcMethods.sessionModels:
+    case RpcMethods.hostDescribe:
+      // {default, routableProviders} → {current, routable}。
+      if (value is Map<String, dynamic>) {
+        return <String, dynamic>{
+          ...value,
+          'current': value['default'],
+          'routable': (value['routableProviders'] as List?)?.isNotEmpty ?? false,
+        };
+      }
+      return value;
+    case RpcMethods.llmProviders:
+      // 裸数组 → {providers:[...]};条目补 active(alpha 无此字段)。
+      if (value is List) {
+        return <String, dynamic>{
+          'providers': [
+            for (final e in value)
+              if (e is Map<String, dynamic>) <String, dynamic>{...e, 'active': true} else e,
+          ],
+        };
+      }
+      return value;
+    case RpcMethods.hostPickDirectory:
+    case RpcMethods.hostCreateDirectory:
+      // 裸 string|null → {path};对象形态直通(测试假主机/宽容宿主)。
+      if (value is Map<String, dynamic>) return value;
+      return <String, dynamic>{'path': value};
+    case RpcMethods.sessionHistory:
+    case RpcMethods.subagentHistory:
+      // {records,hasMore} → {events,hasMore}(chunkrow 透传为 SessionEvent;
+      // 无 event 的畸形记录丢弃)。已是 events 形状的直通。
+      if (value is Map<String, dynamic> && value.containsKey('records')) {
+        final events = <Map<String, dynamic>>[];
+        for (final r in (value['records'] as List? ?? const <dynamic>[])) {
+          if (r is! Map<String, dynamic>) continue;
+          final e = r['event'];
+          // HistoryEntry 形状:{event: <SessionEvent>, view?}。
+          if (e is Map<String, dynamic>) events.add(<String, dynamic>{'event': e});
+        }
+        return <String, dynamic>{
+          'events': events,
+          'hasMore': value['hasMore'] == true,
+        };
+      }
+      return value;
+    default:
+      return value;
+  }
+}
+
 class ApiClient {
   ApiClient({
     required Uri baseUri,
     Duration defaultTimeout = const Duration(seconds: 30),
     HttpClient? httpClient,
     Map<String, String> Function()? authHeaders,
+    this.hostAuth,
   })  : _baseUri = baseUri,
         _defaultTimeout = defaultTimeout,
         _authHeaders = authHeaders,
@@ -75,13 +357,15 @@ class ApiClient {
   /// 远程网关形态:每次请求注入 Authorization: Bearer(M6)。
   /// null/空 map = 直连形态,不加头。
   final Map<String, String> Function()? _authHeaders;
+
+  /// alpha browser-session cookie 供给(HTTP 全量注入;401 重铸重试)。
+  final HostAuth? hostAuth;
   final HttpClient _httpClient;
   final Random _random = Random.secure();
 
   void _applyAuth(HttpClientRequest req) {
-    final headers = _authHeaders?.call();
-    if (headers == null) return;
-    headers.forEach(req.headers.set);
+    _authHeaders?.call().forEach(req.headers.set);
+    hostAuth?.headers().forEach(req.headers.set);
   }
 
   /// 单方法调用(对象 value 形态):信封 wrap → POST → 信封 unwrap → 业务
@@ -187,7 +471,31 @@ class ApiClient {
     String rpcId,
     T Function(dynamic value) parse,
   ) async {
-    final uri = _baseUri.replace(path: '/api/' + method);
+    try {
+      return await _roundTripOnce<T>(method, payload, rpcId, parse);
+    } on CarrierError catch (e) {
+      // 401 = cookie 缺失/失效/宿主凭据重置:重铸一次再试(ApiClient 层
+      // 单次;无 cookie 也尝试首铸 —— 裸 ApiClient 无需显式 ensure)。
+      // 仍 401 则上抛,由 ConnectionController 判 unauthorized 停循环。
+      final auth = hostAuth;
+      if (e.httpStatus != 401 || auth == null) {
+        rethrow;
+      }
+      final reminted = await auth.reensure();
+      if (!reminted) rethrow;
+      return _roundTripOnce<T>(method, payload, rpcId, parse);
+    }
+  }
+
+  Future<T> _roundTripOnce<T>(
+    String method,
+    Map<String, dynamic> payload,
+    String rpcId,
+    T Function(dynamic value) parse,
+  ) async {
+    final endpoint = alphaWireMethod(method);
+    final wirePayload = alphaWireArgs(method, payload);
+    final uri = _baseUri.replace(path: '/api/' + endpoint);
     final HttpClientRequest req;
     try {
       req = await _httpClient.postUrl(uri);
@@ -199,8 +507,8 @@ class ApiClient {
     req.write(jsonEncode(<String, dynamic>{
       'type': 'client-request',
       'rpcId': rpcId,
-      'method': method,
-      'payload': payload,
+      'method': endpoint,
+      'payload': wirePayload,
     }));
     final res = await req.close();
     final body = await res.transform(utf8.decoder).join();
@@ -234,43 +542,26 @@ class ApiClient {
       throw CarrierError('result not an object');
     }
     if (result['ok'] == true) {
-      return parse(result['value']);
+      return parse(alphaNormalizeValue(method, result['value']));
     }
     final errorJson = result['error'];
     if (errorJson is! Map<String, dynamic>) {
       throw CarrierError('ok:false without error body');
     }
-    throw RpcBusinessError(RpcError.fromJson(errorJson));
-  }
-
-  /// POST /api/respond —— 响应体不是 server-response,而是回执 JSON
-  /// ({accepted} | {accepted:false, reason});信封是 client-response。
-  Future<Map<String, dynamic>> postRespond(Map<String, dynamic> clientResponseEnvelope) async {
-    final uri = _baseUri.replace(path: '/api/respond');
-    final HttpClientRequest req;
+    // 未知错误码(alpha 新增码不在生成目录里)折叠为 internal 携原文,
+    // 不炸信封解析(调用方仍按业务错误处理)。
     try {
-      req = await _httpClient.postUrl(uri);
-    } on SocketException catch (e) {
-      throw CarrierError('connect refused: ' + e.message);
+      throw RpcBusinessError(RpcError.fromJson(errorJson));
+    } on RpcBusinessError {
+      rethrow;
+    } on Object {
+      throw RpcBusinessError(RpcError.fromJson(<String, dynamic>{
+        'code': 'bad-request',
+        'message':
+            '${errorJson['code'] ?? 'unknown'}: ${errorJson['message'] ?? ''}',
+        'details': <String, dynamic>{},
+      }));
     }
-    req.headers.contentType = ContentType.json;
-    _applyAuth(req);
-    req.write(jsonEncode(clientResponseEnvelope));
-    final res = await req.close();
-    final body = await res.transform(utf8.decoder).join();
-    if (res.statusCode != 200) {
-      throw CarrierError('http ' + res.statusCode.toString(), httpStatus: res.statusCode);
-    }
-    final dynamic decoded;
-    try {
-      decoded = jsonDecode(body);
-    } on FormatException catch (e) {
-      throw CarrierError('non-json receipt: ' + e.message);
-    }
-    if (decoded is! Map<String, dynamic>) {
-      throw CarrierError('receipt not an object');
-    }
-    return decoded;
   }
 
   /// GET 下载面(非 RPC):流式响应逐块写给 [consume]。

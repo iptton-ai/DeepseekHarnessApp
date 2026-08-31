@@ -21,15 +21,19 @@ Map<String, dynamic> eventOf(int seq, String type, {Map<String, dynamic>? data})
     };
 
 /// FakeDshHost 缺 host 帧推送(仅 mux);测试内直连 hostSockets 补一帧。
+/// 旧 host 帧 → alpha $events 广播(语义不变,载体换新)。
 void sendHostFrame(FakeDshHost host, Map<String, dynamic> payload) {
-  final raw = jsonEncode(<String, dynamic>{
-    'type': 'server-request',
-    'rpcId': 'fake-host-frame-' + DateTime.now().microsecondsSinceEpoch.toString(),
-    'method': payload['type'] as String,
-    'payload': payload,
-  });
-  for (final ws in host.hostSockets) {
-    ws.add(raw);
+  switch (payload['type'] as String) {
+    case 'host/session-status':
+      host.pushRemoteEvent('api-session/status', [payload['sessionId'], payload['running']]);
+    case 'host/session-added':
+      host.pushRemoteEvent('api-session/added', [payload]);
+    case 'host/session-removed':
+      host.pushRemoteEvent('api-session/removed', [payload['sessionId']]);
+    case 'host/remote-event':
+      host.pushRemoteEvent(payload['event'] as String, (payload['args'] as List).toList());
+    default:
+      fail('unsupported legacy host frame: ' + (payload['type'] as String));
   }
 }
 

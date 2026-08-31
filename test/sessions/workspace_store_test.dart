@@ -1,9 +1,11 @@
-// WorkspaceStore 域测试(W1-A):自建最小假主机(不 import 共享 helper)。
-// 覆盖:list 装载分组、create/rename/delete/insertBefore/insertSessionBefore/
-// archiveSession 的信封与落地(不等重取)、host 帧触发全量重取、
-// 代际翻转重取、业务错误(title-invalid)传播。
+// WorkspaceStore 域测试(W1-A):最小假主机(AlphaMuxServer mixin +
+// workspace/* RPC)。覆盖:follow baseline 装载分组、create/rename/delete/
+// insertBefore/insertSessionBefore/archiveSession 的信封与落地(不等流)、
+// 流增量应用、代际翻转重开、业务错误(title-invalid)传播。
 import 'dart:convert';
 import 'dart:io';
+
+import '../helpers/alpha_mux_server.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/connection/api_client.dart';
@@ -14,12 +16,15 @@ import 'package:singleman/wire/generated/wire_generated.dart';
 /// 最小假主机:describe + 双 WS + workspace.* RPC(可编程业务错误)。
 /// 所有信封回显 rpcId;workspace 变更方法在服务端侧真实落地,
 /// 便于断言"本地落地 = 服务端权威"。
-class FakeWorkspaceHost {
+class FakeWorkspaceHost with AlphaMuxServer {
   FakeWorkspaceHost._(this._server);
   final HttpServer _server;
-  final muxSockets = <WebSocket>[];
-  final hostSockets = <WebSocket>[];
-  int _frameNo = 0;
+
+  @override
+  Map<String, dynamic> workspaceBaseline() => <String, dynamic>{
+        'items': workspaces,
+        'archivedSessionIds': archivedSessionIds,
+      };
 
   int listCalls = 0;
   final createRequests = <Map<String, dynamic>>[];
@@ -61,39 +66,20 @@ class FakeWorkspaceHost {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    // WS 升级优先处理(读取 body 会破坏 upgrade)。
-    if (path == '/api/events.mux' || path == '/api/events.host') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      final sink = path.endsWith('mux') ? muxSockets : hostSockets;
-      sink.add(ws);
-      ws.listen((_) {}, onDone: () => sink.remove(ws));
-      return;
-    }
+    // 公共前置(mint/WS;GET 无 body,upgrade 读 body 会破坏握手)。
+    if (await handleAlphaCommon(req)) return;
     final body = await utf8.decoder.bind(req).join();
     final envelope = jsonDecode(body) as Map<String, dynamic>;
     final rpcId = envelope['rpcId'] as String;
-    final payload =
-        (envelope['payload'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final args = ((envelope['payload'] as Map<String, dynamic>?)?['args']
+            as Map<String, dynamic>?) ??
+        <String, dynamic>{};
+    final payload = (args['request'] as Map<String, dynamic>?) ?? args;
     switch (path) {
-      case '/api/host.describe':
-        await _ok(req, rpcId, <String, dynamic>{
-          'version': '0.0.1-fake',
-          'cwd': '/tmp/fake',
-          'provider': 'fake',
-          'model': 'fake-model',
-          'attachedSessions': 0,
-          'home': '/tmp/fake',
-          'canOpenPath': false,
-        });
+      case '/api/session/modelCatalog':
+        await handleProbe(req, rpcId: rpcId);
         return;
-      case '/api/workspace.list':
-        listCalls += 1;
-        await _ok(req, rpcId, <String, dynamic>{
-          'items': workspaces,
-          'archivedSessionIds': archivedSessionIds,
-        });
-        return;
-      case '/api/workspace.create':
+      case '/api/workspace/create':
         createRequests.add(payload);
         final ws = <String, dynamic>{
           'workspaceId': 'ws-new',
@@ -104,12 +90,13 @@ class FakeWorkspaceHost {
           'updatedAt': '2026-08-15T00:00:00Z',
         };
         workspaces = List<Map<String, dynamic>>.of(workspaces)..add(ws);
+        pushWorkspace(<String, dynamic>{'type': 'upsert', 'workspace': ws});
         await _ok(req, rpcId, <String, dynamic>{
           'workspace': ws,
           'created': true,
         });
         return;
-      case '/api/workspace.rename':
+      case '/api/workspace/rename':
         renameRequests.add(payload);
         final title = (payload['title'] as String).trim();
         if (title.isEmpty || rejectRename) {
@@ -121,17 +108,22 @@ class FakeWorkspaceHost {
           'title': title,
         };
         _replace(updated);
+        pushWorkspace(<String, dynamic>{'type': 'upsert', 'workspace': updated});
         await _ok(req, rpcId, <String, dynamic>{'workspace': updated});
         return;
-      case '/api/workspace.delete':
+      case '/api/workspace/delete':
         deleteRequests.add(payload);
         workspaces = <Map<String, dynamic>>[
           for (final w in workspaces)
             if (w['workspaceId'] != payload['workspaceId']) w,
         ];
+        pushWorkspace(<String, dynamic>{
+          'type': 'remove',
+          'workspaceId': payload['workspaceId'],
+        });
         await _ok(req, rpcId, <String, dynamic>{'deleted': true});
         return;
-      case '/api/workspace.insertBefore':
+      case '/api/workspace/insertBefore':
         insertBeforeRequests.add(payload);
         final ids = <String>[for (final w in workspaces) w['workspaceId'] as String];
         ids.remove(payload['workspaceId'] as String);
@@ -141,9 +133,10 @@ class FakeWorkspaceHost {
         } else {
           ids.insert(0, payload['workspaceId'] as String);
         }
+        pushWorkspace(<String, dynamic>{'type': 'order', 'workspaceIds': ids});
         await _ok(req, rpcId, <String, dynamic>{'workspaceIds': ids});
         return;
-      case '/api/workspace.insertSessionBefore':
+      case '/api/workspace/insertSessionBefore':
         insertSessionBeforeRequests.add(payload);
         final updated = <String, dynamic>{
           ..._workspaceById(payload['workspaceId'] as String),
@@ -158,14 +151,19 @@ class FakeWorkspaceHost {
         }
         updated['sessionIds'] = sids;
         _replace(updated);
+        pushWorkspace(<String, dynamic>{'type': 'upsert', 'workspace': updated});
         await _ok(req, rpcId, <String, dynamic>{'workspace': updated});
         return;
-      case '/api/workspace.archiveSession':
+      case '/api/workspace/archiveSession':
         archiveRequests.add(payload);
         final sid = payload['sessionId'] as String;
         if (!archivedSessionIds.contains(sid)) {
           archivedSessionIds = List<String>.of(archivedSessionIds)..add(sid);
         }
+        pushWorkspace(<String, dynamic>{
+          'type': 'archived',
+          'archivedSessionIds': archivedSessionIds,
+        });
         await _ok(req, rpcId,
             <String, dynamic>{'archivedSessionIds': archivedSessionIds});
         return;
@@ -215,16 +213,30 @@ class FakeWorkspaceHost {
     await req.response.close();
   }
 
-  /// 从 host 流推一帧(server-request 信封)。
+  /// 旧 host 帧映射:workspace 域帧 → follow 增量;其余 → 广播事件。
   void sendHostFrame(Map<String, dynamic> payload) {
-    _frameNo += 1;
-    for (final ws in hostSockets) {
-      ws.add(jsonEncode(<String, dynamic>{
-        'type': 'server-request',
-        'rpcId': 'host-frame-$_frameNo',
-        'method': payload['type'] as String,
-        'payload': payload,
-      }));
+    switch (payload['type'] as String) {
+      case 'host/workspace-changed':
+        final changed = (payload['workspace'] as Map<String, dynamic>?) ??
+            _workspaceById(payload['workspaceId'] as String);
+        pushWorkspace(<String, dynamic>{'type': 'upsert', 'workspace': changed});
+      case 'host/workspace-removed':
+        pushWorkspace(<String, dynamic>{
+          'type': 'remove',
+          'workspaceId': payload['workspaceId'],
+        });
+      case 'host/workspace-order-changed':
+        pushWorkspace(<String, dynamic>{
+          'type': 'order',
+          'workspaceIds': payload['workspaceIds'] as List<String>,
+        });
+      case 'host/archived-sessions-changed':
+        pushWorkspace(<String, dynamic>{
+          'type': 'archived',
+          'archivedSessionIds': payload['archivedSessionIds'] as List<String>,
+        });
+      default:
+        pushLegacyHostFrame(payload);
     }
   }
 
@@ -414,10 +426,11 @@ void main() {
       'type': 'host/workspace-changed',
       'workspace': updated,
     });
-    await waitFor(() => host.listCalls > before);
-    expect(host.listCalls, greaterThan(before));
+    // alpha:增量帧直接应用(不再触发全量重取 —— follow 流即权威)。
     await waitFor(() => store.currentWorkspaces.first.title == 'A2');
     expect(store.currentWorkspaces.first.title, 'A2');
+    expect(store.listCalls, before,
+        reason: 'alpha:增量帧直接应用,不触发 baseline 重开');
   });
 
   test('host/archived-sessions-changed 帧触发重取并更新归档集合', () async {
@@ -430,7 +443,7 @@ void main() {
       'type': 'host/archived-sessions-changed',
       'archivedSessionIds': <String>['s-9'],
     });
-    await waitFor(() => host.listCalls > before);
+    // alpha:归档增量帧直接应用(不重取)。
     await waitFor(() => store.isArchived('s-9'));
     expect(store.isArchived('s-9'), isTrue);
     expect(store.currentArchivedSessionIds, contains('s-9'));

@@ -1,18 +1,19 @@
 // InteractorStore — M3 交互帧域层:审批、问答、队列快照的收敛。
 //
-// 契约(DSH-PROTOCOL §1/§4/§5 + approvals/questions.schema.js):
-// - approval/question 帧是可应答 ServerRequest:rpcId 回显进 /api/respond 的
-//   client-response 信封;payload 放 result.value 槽
-// - approval 应答值:{sessionId, approvalId, outcome: allowed-once|rejected}
-// - question 应答值:{sessionId, answer:{answers:[{id, selected, custom?}]}}
-//   服务端极严校验:label 精确匹配、批次完整、单选互斥、空 custom 拒
-// - respond 回执:{accepted} 或 {accepted:false, reason:not-pending|bad-response}
-//   —— 第一个应答赢;迟到者 not-pending,畸形者 bad-response
-// - approval/resolved、question/resolved 帧负责清场;重连重放未决帧(同 rpcId)
-//   —— 但 resolved 只 broadcast 一次、绝不重放:断线窗口错过的 resolved
-//   帧没有补偿,靠「新代际清场 + 基线重放重建」对账(web Session.resync
-//   的 pending.clear 同款),not-pending 回执是第二道清场信号
-// - session/queue 是完整快照(整帧收敛,直接替换)
+// 契约(DSH-PROTOCOL §1/§4/§5;dsh 0.1.2-alpha 形态):
+// - approval/question 是 $events 上的 waterfall:帧由控制器合成为旧
+//   MuxFrame 流入(rpcId 槽 = eventId);应答不再走 /api/respond,而是
+//   POST /api/$events/result {clientId, eventId, outcome:{kind:'result', value}}
+//   - approval value:'allowed-once' | 'rejected'(裸字符串)
+//   - question value:{answers:[{id, selected, custom?}]}
+//     服务端极严校验:label 精确匹配、批次完整、单选互斥、空 custom 拒
+// - 业务错误 = waterfall 已不存在(另一端先答/代际已换/被取消)→ 折叠为
+//   not-pending 回执;本地立即清场
+// - host 取消 waterfall($events cancel 帧,连接层转发为 waterfallCancels)
+//   负责清场;新代际(connecting)同样清场 —— alpha 不再重放未决帧,
+//   断线窗口的取消没有补偿,靠清场 + 重新提问对账
+// - session/queue 是完整快照(整帧收敛,直接替换;控制器把 session/control
+//   的 baseline/queue 帧合成旧 MuxFrameSessionQueue 流入)
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -67,22 +68,27 @@ class PendingQuestion {
 }
 
 class InteractorStore {
-  InteractorStore({required this.api, required ConnectionController? connection}) {
+  InteractorStore({required this.api, ConnectionController? connection})
+      : _connection = connection {
     _approvalsController = StreamController<List<PendingApproval>>.broadcast();
     _questionsController = StreamController<List<PendingQuestion>>.broadcast();
     _queueController = StreamController<Map<String, List<Map<String, dynamic>>>>.broadcast();
     if (connection != null) {
       _muxSub = connection.addressedMuxFrames.listen(_onAddressedFrame);
       _genSub = connection.snapshots.listen(_onGeneration);
+      // host 取消 waterfall(代际切换/权威侧 resolve)→ 本地清场。
+      _cancelSub = connection.waterfallCancels.listen(_onWaterfallCancel);
     }
   }
 
   final ApiClient api;
+  final ConnectionController? _connection;
   late final StreamController<List<PendingApproval>> _approvalsController;
   late final StreamController<List<PendingQuestion>> _questionsController;
   late final StreamController<Map<String, List<Map<String, dynamic>>>> _queueController;
   StreamSubscription<AddressedMuxFrame>? _muxSub;
   StreamSubscription<ConnectionSnapshot>? _genSub;
+  StreamSubscription<String>? _cancelSub;
 
   final Map<String, PendingApproval> _approvals = {};
   final Map<String, PendingQuestion> _questions = {};
@@ -96,17 +102,12 @@ class InteractorStore {
   List<PendingQuestion> get currentQuestions => List.unmodifiable(_questions.values);
   Map<String, List<Map<String, dynamic>>> get currentQueues => Map.unmodifiable(_queues);
 
-  /// 审批应答:rpcId 回显帧的;value 槽装 {sessionId, approvalId, outcome}。
-  /// not-pending 回执 = host 侧已 resolved(另一端先答/turn 取消)——
-  /// resolved 帧只 broadcast 一次,若已错过(断线窗口),这是最后的权威
-  /// 清场信号,本地立即移除,卡片不再滞留。
+  /// 审批应答:rpcId 槽 = waterfall eventId;value 为裸 outcome 字符串。
+  /// 成功/迟到都清场(成功时 waterfall 已完结,host 不再发任何帧 ——
+  /// 旧形态的 approval/resolved 清场职责由本端承担)。
   Future<RespondReceipt> respondApproval(String rpcId, String sessionId, String approvalId, {required bool allow}) async {
-    final receipt = await _respond(rpcId, <String, dynamic>{
-      'sessionId': sessionId,
-      'approvalId': approvalId,
-      'outcome': allow ? 'allowed-once' : 'rejected',
-    });
-    if (receipt.late && _approvals.containsKey(rpcId)) {
+    final receipt = await _respondOutcome(rpcId, allow ? 'allowed-once' : 'rejected');
+    if (_approvals.containsKey(rpcId)) {
       _approvals.remove(rpcId);
       _approvalsController.add(currentApprovals);
     }
@@ -146,33 +147,38 @@ class InteractorStore {
       );
 
   /// 问答应答:批次必须完整(每个 questionId 一条),label 精确匹配,
-  /// multiSelect 才可多选 + custom;custom 空串拒。
-  /// not-pending 同 respondApproval:权威已 resolved,本地清场。
+  /// multiSelect 才可多选 + custom;custom 空串拒。成功/迟到都清场。
   Future<RespondReceipt> respondQuestions(String rpcId, String sessionId, List<Map<String, dynamic>> answers) async {
-    final receipt = await _respond(rpcId, <String, dynamic>{
-      'sessionId': sessionId,
-      'answer': <String, dynamic>{
-        'answers': answers,
-      },
+    final receipt = await _respondOutcome(rpcId, <String, dynamic>{
+      'answers': answers,
     });
-    if (receipt.late && _questions.containsKey(rpcId)) {
+    if (_questions.containsKey(rpcId)) {
       _questions.remove(rpcId);
       _questionsController.add(currentQuestions);
     }
     return receipt;
   }
 
-  Future<RespondReceipt> _respond(String rpcId, Map<String, dynamic> value) async {
-    // /api/respond 的响应体不是 server-response,而是回执 JSON。
-    final raw = await api.postRespond(<String, dynamic>{
-      'type': 'client-response',
-      'rpcId': rpcId,
-      'result': <String, dynamic>{'ok': true, 'value': value},
-    });
-    return RespondReceipt(
-      accepted: raw['accepted'] == true,
-      reason: raw['reason'] as String?,
-    );
+  /// $events/result 应答:outcome 恒 {kind:'result', value}。
+  /// clientId 缺席(代际切换窗口)发空串 —— 网关按未知 clientId 折业务
+  /// 错误,本地收敛为迟到;不预先短路(无连接的纯域测试也要打得到 API)。
+  Future<RespondReceipt> _respondOutcome(String eventId, Object value) async {
+    final clientId = _connection?.eventClientId ?? '';
+    try {
+      await api.call<void>(
+        r'$events/result',
+        <String, dynamic>{
+          'clientId': clientId,
+          'eventId': eventId,
+          'outcome': <String, dynamic>{'kind': 'result', 'value': value},
+        },
+        parse: (dynamic _) => null,
+      );
+      return const RespondReceipt(accepted: true);
+    } on RpcBusinessError {
+      // 网关对未知 clientId/eventId 回业务错误(waterfall 已终结)。
+      return const RespondReceipt(accepted: false, reason: 'not-pending');
+    }
   }
 
   /// 本地预校验(纪律:先 fixture 测试再 UI;服务端是权威)。
@@ -260,9 +266,22 @@ class InteractorStore {
     _queueController.add(currentQueues);
   }
 
+  /// host 取消 waterfall(权威侧 resolve / 代际终结):按 eventId 清场
+  /// (approval 与 question 共用 eventId 空间,双侧都试)。
+  void _onWaterfallCancel(String eventId) {
+    var changed = false;
+    if (_approvals.remove(eventId) != null) changed = true;
+    if (_questions.remove(eventId) != null) changed = true;
+    if (changed) {
+      _approvalsController.add(currentApprovals);
+      _questionsController.add(currentQuestions);
+    }
+  }
+
   Future<void> dispose() async {
     await _muxSub?.cancel();
     await _genSub?.cancel();
+    await _cancelSub?.cancel();
     await _approvalsController.close();
     await _questionsController.close();
     await _queueController.close();

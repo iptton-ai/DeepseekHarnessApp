@@ -47,14 +47,16 @@ class _FakeHost {
     final body = await utf8.decoder.bind(req).join();
     final envelope = jsonDecode(body) as Map<String, dynamic>;
     final method = envelope['method'] as String;
-    final payload = (envelope['payload'] as Map<String, dynamic>?) ?? const {};
+    var payload = (envelope['payload'] as Map<String, dynamic>?) ?? const {};
+    // alpha 信封:payload = {args:{...}}(directoryPicker/* 平铺 args)。
+    payload = payload['args'] as Map<String, dynamic>? ?? const {};
     calls.add((method: method, payload: payload));
 
     final Map<String, dynamic> result;
-    if (method == 'host.listDirectory') {
+    if (method == 'directoryPicker/list') {
       final key = payload['path'] as String? ?? '<home>';
       result = _routeResult(listRoutes, key, payload, '<home>');
-    } else if (method == 'host.createDirectory') {
+    } else if (method == 'directoryPicker/createDirectory') {
       final key = "${payload['path']}|${payload['name']}";
       final route = createRoutes[key];
       if (route is Map<String, dynamic> && route.containsKey('code')) {
@@ -63,8 +65,7 @@ class _FakeHost {
         result = {'ok': true, 'value': route};
       } else {
         // 创建默认成功(错误由路由注入)。
-        result = {'ok': true,
-            'value': {'path': "${payload['path']}/${payload['name']}"}};
+        result = {'ok': true, 'value': "${payload['path']}/${payload['name']}"};
       }
     } else {
       result = _errorResult('internal', 'unknown method: $method');
@@ -283,7 +284,7 @@ void main() {
         entries: [_entry('docs', '/home/docs'), _entry('notes.txt', '/home/notes.txt')],
       );
       final value = await store.listDirectory();
-      expect(host.calls.single.method, 'host.listDirectory');
+      expect(host.calls.single.method, 'directoryPicker/list');
       expect(host.calls.single.payload.containsKey('path'), isFalse);
       expect(value.path, '/home');
       expect(store.current.currentPath, '/home');
@@ -305,7 +306,7 @@ void main() {
       );
       await store.listDirectory(path: '/home/a');
       final last = host.calls.last;
-      expect(last.method, 'host.listDirectory');
+      expect(last.method, 'directoryPicker/list');
       expect(last.payload['path'], '/home/a');
       expect(store.current.currentPath, '/home/a');
       expect(store.current.crumbs.map((c) => c.name).toList(), ['home', 'a']);
@@ -392,7 +393,7 @@ void main() {
       await store.listDirectory();
       final value = await store.createDirectory('/home', 'newdir');
       final call = host.calls.last;
-      expect(call.method, 'host.createDirectory');
+      expect(call.method, 'directoryPicker/createDirectory');
       expect(call.payload, {'path': '/home', 'name': 'newdir'});
       expect(value.path, '/home/newdir');
       expect(store.createCalls, 1);

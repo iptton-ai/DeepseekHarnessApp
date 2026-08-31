@@ -17,15 +17,19 @@ Map<String, dynamic> eventOf(int seq, String type) => <String, dynamic>{
       'data': <String, dynamic>{'n': seq},
     };
 
+/// 旧 host 帧名 → alpha $events 广播(测试语义不变,载体换新)。
 void sendHostFrame(FakeDshHost host, Map<String, dynamic> payload) {
-  final raw = jsonEncode(<String, dynamic>{
-    'type': 'server-request',
-    'rpcId': 'fake-host-frame-' + DateTime.now().microsecondsSinceEpoch.toString(),
-    'method': payload['type'] as String,
-    'payload': payload,
-  });
-  for (final ws in host.hostSockets) {
-    ws.add(raw);
+  switch (payload['type'] as String) {
+    case 'host/session-status':
+      host.pushRemoteEvent('api-session/status', [payload['sessionId'], payload['running']]);
+    case 'host/session-added':
+      host.pushSessionAddedFrame(payload);
+    case 'host/session-removed':
+      host.pushRemoteEvent('api-session/removed', [payload['sessionId']]);
+    case 'host/remote-event':
+      host.pushRemoteEvent(payload['event'] as String, (payload['args'] as List).toList());
+    default:
+      fail('unsupported legacy host frame: ' + (payload['type'] as String));
   }
 }
 
@@ -142,12 +146,8 @@ void main() {
     await events3;
     expect(log.events, hasLength(3));
 
-    // 重放:同 seq 重复帧不产生重复条目。
-    host.sendMuxFrame(<String, dynamic>{
-      'type': 'session/event',
-      'sessionId': 'session-s1',
-      'event': eventOf(3, 'assistant/message'),
-    });
+    // 重放:同 seq 重复推送不产生重复条目(follow 事件路径)。
+    host.pushSessionEvent('session-s1', eventOf(3, 'assistant/message'));
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(log.events, hasLength(3));
   });
@@ -193,10 +193,8 @@ void main() {
     store.start();
     await store.summaries.first.timeout(const Duration(seconds: 3));
 
-    final wss = await store.workspaceList();
-    expect(wss.items, hasLength(1));
-    expect(wss.items.first.workspaceId, 'ws-default');
-    expect(wss.items.first.title, 'fake workspace');
+    // workspace.list 已退役(alpha):列表经 WorkspaceStore 的 follow 流;
+    // 这里只验证会话创建闭环(refresh 拉到新行)。
 
     final created = await store.createSession();
     expect(created.sessionId, startsWith('session-fake-'));

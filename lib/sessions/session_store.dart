@@ -1,21 +1,22 @@
 // SessionStore — M2 会话领域状态。
 //
-// 职责(PLAN M2 / DSH-PROTOCOL §5):
+// 职责(PLAN M2 / DSH-PROTOCOL §5;dsh 0.1.2-alpha 形态):
 // - 代际 ready → 全量重取 session.list(无 since 续传,重连=重开流+重取)
-// - session.history 尾页(beforeSeq 缺席)装载事件日志 + projections 水位
-// - mux session/event 增量按 seq 去重追加(重连重放安全)
-// - session/projection 高 seq 覆盖低 seq;host/session-status 折叠 running
-// - 多客户端折叠(2026-08-15 bug 修复,对齐 web recordMutation 语义):
-//   host/session-added → 新会话即时入列(web 端新建的手机可见);
-//   host/session-removed → 普通会话移出、subagent 只折 running;
-//   user/message 事件 → 摘要 updatedAt 推进(终止会话被 web 端重启后
-//   手机侧栏时间/运行态随之刷新 —— 此前完全不更新,即本修复的 bug)
-// - session.prompt(mode:queue)上行
+// - 历史首页 = session/follow 快照(开流即得初始窗口 + cursor/hasMore);
+//   更早页 = session/page HTTP(throughSeq 取 follow 快照 cursor)
+// - follow 追加事件按 seq 去重合并(重连重放安全;代际翻转重开 follow)
+// - session/projection 高 seq 覆盖低 seq;api-session/* 折叠 running/增删
+// - 多客户端折叠:api-session/added → 新会话即时入列(web 端新建的手机
+//   可见);api-session/removed → 普通会话移出、subagent 只折 running;
+//   api-session/activity → 摘要 updatedAt 推进(旧形态由 mux user/message
+//   事件推导;alpha 有专门广播,且覆盖未打开会话)
+// - session.prompt(mode:queue)上行(带 requestId;alpha 必填,队列项回带)
 //
 // 上层(UI)只消费广播流,不碰 wire。
 import 'dart:async';
 import 'dart:io';
 
+import 'package:singleman/connection/alpha_wire.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/connection/connection_controller.dart';
@@ -106,6 +107,10 @@ class SessionLog {
   /// 服务端还有更早的历史(loadHistory 尾页 hasMore 回填;loadOlder 消费)。
   bool hasOlder = false;
 
+  /// follow 快照回带的服务端日志游标(session/page 的 throughSeq 锚点;
+  /// -1 = 未知,page 请求用大哨兵替代)。
+  int cursor = -1;
+
   /// 投影单元覆盖:高 seq 赢,低 seq/同 seq 丢弃。
   void applyProjection(String key, dynamic value, int seq) {
     if (seq < projectionWatermark) return;
@@ -159,9 +164,15 @@ class SessionStore implements SessionStoreView {
   StreamSubscription<ConnectionSnapshot>? _snapshotsSub;
   StreamSubscription<MuxFrame>? _muxSub;
   StreamSubscription<HostFrame>? _hostSub;
+  StreamSubscription<AlphaActivity>? _activitySub;
   int _lastReadyGeneration = 0;
   bool _started = false;
   int listCalls = 0;
+
+  // ── session/follow 流(每打开的日志一条;代际翻转重开)────────────────
+  final Map<String, AlphaStreamHandle<AlphaFollowFrame>> _follows = {};
+  final Map<String, StreamSubscription<AlphaFollowFrame>> _followSubs = {};
+  int _requestSeq = 0;
 
   /// 会话列表快照流。
   Stream<List<SessionSummary>> get summaries => _summariesController.stream;
@@ -186,16 +197,21 @@ class SessionStore implements SessionStoreView {
         unawaited(refresh().catchError((Object e) {
           // dispose 竞态下的连接取消不外泄(refresh 由下一次代际重试)。
         }));
+        _reopenFollows();
       }
     });
     _muxSub = connection.muxFrames.listen(_onMuxFrame);
     _hostSub = connection.hostFrames.listen(_onHostFrame);
+    _activitySub = connection.activity.listen((a) {
+      if (!_disposed) _bumpActivity(a.sessionId, a.updatedAt);
+    });
     final current = connection.current;
     if (current != null &&
         current.phase == ConnectionPhase.ready &&
         current.generation > _lastReadyGeneration) {
       _lastReadyGeneration = current.generation;
       unawaited(refresh());
+      _reopenFollows();
     }
   }
 
@@ -204,6 +220,15 @@ class SessionStore implements SessionStoreView {
     await _snapshotsSub?.cancel();
     await _muxSub?.cancel();
     await _hostSub?.cancel();
+    await _activitySub?.cancel();
+    for (final sub in _followSubs.values) {
+      await sub.cancel();
+    }
+    for (final handle in _follows.values) {
+      unawaited(handle.cancel());
+    }
+    _followSubs.clear();
+    _follows.clear();
     for (final log in _logs.values) {
       await log.dispose();
     }
@@ -382,7 +407,30 @@ class SessionStore implements SessionStoreView {
   /// 拉单页并落地;返回服务端 hasMore(空页视作无更多)。
   /// 超时/载波故障自动退避重试,重试耗尽抛最后错误(调用方决定提示与
   /// 手动重试入口 —— 见 ChatViewModel.retryHistory)。
+  ///
+  /// alpha 形态:首页(beforeSeq 缺席)= session/follow 快照(开流即得
+  /// 初始窗口,顺带 cursor);更早页 = session/page HTTP(throughSeq =
+  /// follow cursor)。
   Future<bool> _fetchPage(
+    String sessionId,
+    SessionLog log, {
+    required int maxMessages,
+    int? beforeSeq,
+  }) async {
+    if (beforeSeq == null) {
+      // follow 依赖活代际(远程经 WS);连接未就绪(桌面直连裸 ApiClient /
+      // 代际重建窗口)回落 HTTP 首页 —— page 携带 sentinel throughSeq。
+      if (connection.current?.phase != ConnectionPhase.ready) {
+        return _fetchHttpPage(sessionId, log, maxMessages: maxMessages);
+      }
+      return _fetchFirstPageViaFollow(sessionId, log, maxMessages: maxMessages);
+    }
+    return _fetchHttpPage(sessionId, log,
+        maxMessages: maxMessages, beforeSeq: beforeSeq);
+  }
+
+  /// HTTP session/page 单次尝试循环(首页回落与 loadOlder 共用)。
+  Future<bool> _fetchHttpPage(
     String sessionId,
     SessionLog log, {
     required int maxMessages,
@@ -390,6 +438,7 @@ class SessionStore implements SessionStoreView {
   }) async {
     final payload = <String, dynamic>{
       'sessionId': sessionId,
+      'throughSeq': log.cursor > 0 ? log.cursor : _kThroughSeqSentinel,
       'maxMessages': maxMessages,
       if (beforeSeq != null) 'beforeSeq': beforeSeq,
     };
@@ -457,12 +506,163 @@ class SessionStore implements SessionStoreView {
     throw lastError!;
   }
 
-  /// workspace.list(只读;M2 UI 的会话创建入口之一)。
-  Future<WorkspaceListValue> workspaceList() => api.call(
-        RpcMethods.workspaceList,
-        <String, dynamic>{},
-        parse: WorkspaceListValue.fromJson,
-      );
+  /// 大哨兵:cursor 未知时把 page 的 throughSeq 当 +inf(服务端只做
+  /// seq <= cut 的包含比较)。
+  static const int _kThroughSeqSentinel = 1 << 40;
+
+  /// 首页 = follow 快照。开流(或复用已开流)等第一帧 snapshot:
+  /// 记录 cursor、追加记录、seed 投影;事件帧由常驻订阅持续合并。
+  Future<bool> _fetchFirstPageViaFollow(
+    String sessionId,
+    SessionLog log, {
+    required int maxMessages,
+  }) async {
+    Object? lastError;
+    for (var attempt = 0; attempt < _kHistoryAttempts; attempt++) {
+      try {
+        final snapshot =
+            await _awaitFollowSnapshot(sessionId, log, maxMessages: maxMessages);
+        log.cursor = snapshot.cursor;
+        log.appendAll(snapshot.records);
+        final block = snapshot.projections;
+        if (block != null) {
+          final asOf = block['asOfSeq'];
+          final values = block['values'];
+          if (asOf is num && values is Map<String, dynamic>) {
+            var overlayChanged = false;
+            values.forEach((key, v) {
+              log.projections[key] = v;
+              if (_applyProjectionValue(sessionId, key, v, asOf.toInt())) {
+                overlayChanged = true;
+              }
+            });
+            // 快照块与旧尾页块同为「全量基线」:块中缺席且 seq 不高于切面的
+            // overlay 键 = 该能力在切面处已缺席,清除防幻影键;更新的
+            // 推送帧(seq > 切面)保留。
+            final valuesMap = _projectionValues[sessionId];
+            final seqsMap = _projectionSeqs[sessionId];
+            if (valuesMap != null && seqsMap != null) {
+              final dead = <String>[
+                for (final key in valuesMap.keys)
+                  if (!values.containsKey(key) &&
+                      (seqsMap[key] ?? -1) <= asOf.toInt())
+                    key,
+              ];
+              for (final key in dead) {
+                valuesMap.remove(key);
+                seqsMap.remove(key);
+                overlayChanged = true;
+              }
+            }
+            if (asOf.toInt() > log.projectionWatermark) {
+              log.projectionWatermark = asOf.toInt();
+            }
+            if (overlayChanged) _emitSummaries();
+          }
+        }
+        log.hasOlder = snapshot.hasMore && snapshot.records.isNotEmpty;
+        return log.hasOlder;
+      } on ApiTimeout catch (e) {
+        lastError = e;
+      } on CarrierError catch (e) {
+        lastError = e;
+      }
+      if (attempt < _kHistoryAttempts - 1) {
+        await Future<void>.delayed(_kHistoryBackoff[attempt]);
+      }
+    }
+    throw lastError!;
+  }
+
+  /// 开/复用 follow 并等首个 snapshot。在飞等待者共享(并发首页装载);
+  /// 已开流(快照已被消费)则重开一条取新快照。
+  Future<AlphaFollowSnapshot> _awaitFollowSnapshot(String sessionId,
+      SessionLog log,
+      {int? maxMessages}) async {
+    final pending = _snapshotWaiters[sessionId];
+    if (pending != null) return pending.future;
+    if (_follows.containsKey(sessionId)) {
+      // 先关旧再开新:unawaited 交错会把新等待者/新订阅连带清掉。
+      await _closeFollow(sessionId);
+    }
+    _openFollow(sessionId, maxMessages: maxMessages);
+    final completer = Completer<AlphaFollowSnapshot>();
+    _snapshotWaiters[sessionId] = completer;
+    // 超时由调用方的重试循环兜(这里不另设计时器)。
+    return completer.future;
+  }
+
+  final Map<String, Completer<AlphaFollowSnapshot>> _snapshotWaiters = {};
+
+  /// 开流并常驻订阅(快照 → waiter;追加事件由控制器合成旧 mux 帧流入
+  /// _onMuxFrame,这里只管快照等待与错误上抛)。
+  AlphaStreamHandle<AlphaFollowFrame> _openFollow(String sessionId,
+      {int? maxMessages}) {
+    final handle = connection.openFollow(sessionId, maxMessages: maxMessages);
+    _follows[sessionId] = handle;
+    _followSubs[sessionId]?.cancel();
+    _followSubs[sessionId] = handle.frames.listen(
+      (frame) {
+        if (_disposed) return;
+        if (frame is AlphaFollowSnapshot) {
+          final waiter = _snapshotWaiters.remove(sessionId);
+          logFor(sessionId).cursor = frame.cursor;
+          if (waiter != null && !waiter.isCompleted) {
+            waiter.complete(frame);
+          }
+        }
+        // AlphaFollowEvent:控制器已合成 mux 帧,_onMuxFrame 投递日志。
+      },
+      onError: (Object e) {
+        final waiter = _snapshotWaiters.remove(sessionId);
+        if (waiter != null && !waiter.isCompleted) {
+          waiter.completeError(_followError(e));
+        }
+      },
+      onDone: () {
+        final waiter = _snapshotWaiters.remove(sessionId);
+        if (waiter != null && !waiter.isCompleted) {
+          waiter.completeError(const CarrierError('follow ended before snapshot'));
+        }
+      },
+    );
+    return handle;
+  }
+
+  /// follow 流错误折叠:业务码(host 明确拒绝)→ RpcBusinessError,
+  /// 其余保持载波错误(重试循环处理)。
+  Object _followError(Object e) {
+    if (e is CarrierError && e.reason.contains(':')) {
+      final code = e.reason.split(':').first;
+      if (!code.startsWith('stream-') &&
+          code != 'unavailable' &&
+          code != 'bad-request-generic') {
+        try {
+          return RpcBusinessError(RpcError.fromJson(
+              {'code': code, 'message': e.reason, 'details': <String, dynamic>{}}));
+        } on Object {
+          // 未知码:保持载波错误。
+        }
+      }
+    }
+    return e is CarrierError ? e : CarrierError('follow: ' + e.toString());
+  }
+
+  Future<void> _closeFollow(String sessionId) async {
+    await _followSubs.remove(sessionId)?.cancel();
+    final handle = _follows.remove(sessionId);
+    await handle?.cancel();
+    _snapshotWaiters.remove(sessionId);
+  }
+
+  /// 代际翻转:已打开的日志全部重开 follow(快照 seq 去重合并,幂等)。
+  void _reopenFollows() {
+    for (final sessionId in _logs.keys.toList()) {
+      unawaited(_closeFollow(sessionId).then((_) {
+        if (!_disposed) _openFollow(sessionId);
+      }));
+    }
+  }
 
   /// session.create:workspaceId 与 cwd 至多一个(服务端 refine,双侧都发必被拒)。
   /// 创建后立刻 refresh 列表并把新会话登记进日志表。
@@ -612,6 +812,8 @@ class SessionStore implements SessionStoreView {
       'content': buildPromptContent(text, images),
     };
     if (clientTimeZone != null) request['clientTimeZone'] = clientTimeZone;
+    // alpha 必填:requestId 客户端自铸(队列项回带同 id,本地 echo 退休用)。
+    request['requestId'] = _mintRequestId();
     return api.call(
       RpcMethods.sessionPrompt,
       request,
@@ -630,12 +832,16 @@ class SessionStore implements SessionStoreView {
       ],
     };
     if (clientTimeZone != null) request['clientTimeZone'] = clientTimeZone;
+    request['requestId'] = _mintRequestId();
     return api.call(
       RpcMethods.sessionPrompt,
       request,
       parse: SessionPromptValue.fromJson,
     );
   }
+
+  /// SessionRequestId:进程内唯一即可(web 用 crypto uuid;host 只回显)。
+  String _mintRequestId() => 'app-${DateTime.now().microsecondsSinceEpoch}-${_requestSeq += 1}';
 
   void _onMuxFrame(MuxFrame frame) {
     // 懒注册:只向「已打开」的日志投递(UI 经 logFor/loadHistory 打开后才存在)。

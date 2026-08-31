@@ -27,8 +27,9 @@ void main() {
     expect(res.statusCode, 200);
     final body = await res.transform(utf8.decoder).join();
     expect(body, contains('GET /api/host.describe HTTP/1.1'));
-    expect(body, contains('X-Probe: 1'), reason: 'Dart 会规范化请求头名大小写');
-    expect(body, contains('Host: 127.0.0.1:${proxy.port}'),
+    // Dart 把下行请求头名规范化为小写回显;断言按小写。
+    expect(body, contains('x-probe: 1'));
+    expect(body.toLowerCase(), contains('host: 127.0.0.1:${proxy.port}'),
         reason: 'Host 头天然 loopback(dsh 信任围栏前提)');
 
     await proxy.dispose();

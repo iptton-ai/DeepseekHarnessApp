@@ -12,6 +12,7 @@ import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/connection/credentials.dart';
 import 'package:singleman/connection/credentials_path.dart';
 import 'package:singleman/connection/device_identity.dart';
+import 'package:singleman/connection/host_auth.dart';
 import 'package:singleman/connection/host_book.dart';
 import 'package:singleman/connection/host_info.dart';
 import 'package:singleman/connection/p2p/p2p_link.dart';
@@ -293,10 +294,13 @@ void boot({
   // 机制把旧界面整体过继回来,毁掉换键重挂)。
   final navKey = GlobalKey<NavigatorState>();
 
-  final api = ApiClient(baseUri: base, authHeaders: authHeaders);
+  // alpha cookie 铸造(HTTP/WS 共用同一把;代理端口代内恒定,authority 绑定稳定)。
+  final hostAuth = HostAuth(baseUri: base, bearer: authHeaders);
+  final api = ApiClient(baseUri: base, authHeaders: authHeaders, hostAuth: hostAuth);
   final connection = ConnectionController(
     baseUri: base,
     authHeaders: authHeaders,
+    hostAuth: hostAuth,
   );
   final store = SessionStore(api: api, connection: connection);
   final interactor = InteractorStore(api: api, connection: connection);

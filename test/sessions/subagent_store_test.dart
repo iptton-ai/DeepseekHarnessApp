@@ -12,12 +12,27 @@ import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/sessions/subagent_store.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
+import '../helpers/alpha_mux_server.dart';
+
 /// 最小假主机:host.describe + 双 WS 下行 + subagent 四方法,可编程业务错误。
-class FakeSubagentHost {
+class FakeSubagentHost with AlphaMuxServer {
   FakeSubagentHost._(this._server);
   final HttpServer _server;
-  final muxSockets = <WebSocket>[];
-  final hostSockets = <WebSocket>[];
+
+  @override
+  List<Map<String, dynamic>> sessionEventsOf(String sessionId) =>
+      childEvents[sessionId] ?? const <Map<String, dynamic>>[];
+
+  @override
+  String? followErrorFor(String sessionId) {
+    // 一次性历史错误注入对快照路径同样生效(首页 = follow 快照)。
+    final err = nextHistoryError;
+    if (err != null) {
+      nextHistoryError = null;
+      return err;
+    }
+    return null;
+  }
 
   int subagentListCalls = 0;
   final listRequests = <Map<String, dynamic>>[];
@@ -48,23 +63,17 @@ class FakeSubagentHost {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (req.method == 'POST' && path == '/api/host.describe') {
+    if (await handleAlphaCommon(req)) return;
+    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
       final envelope = await _readEnvelope(req);
-      await _ok(req, envelope['rpcId'] as String, {
-        'version': '0.0.1-fake',
-        'cwd': '/tmp/fake',
-        'provider': 'fake',
-        'model': 'fake-model',
-        'attachedSessions': 0,
-        'home': '/tmp/fake',
-        'canOpenPath': false,
-      });
+      await handleProbe(req, rpcId: envelope['rpcId'] as String);
       return;
     }
-    if (req.method == 'POST' && path == '/api/subagent.list') {
+    if (req.method == 'POST' && path == '/api/subagents/list') {
       subagentListCalls += 1;
       final envelope = await _readEnvelope(req);
-      listRequests.add(envelope['payload'] as Map<String, dynamic>);
+      listRequests.add((envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>);
       final err = nextListError;
       if (err != null) {
         nextListError = null;
@@ -77,9 +86,11 @@ class FakeSubagentHost {
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/subagent.history') {
+    if (req.method == 'POST' && path == '/api/session/page') {
       final envelope = await _readEnvelope(req);
-      final payload = envelope['payload'] as Map<String, dynamic>;
+      final args = (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>;
+      final payload = args['request'] as Map<String, dynamic>;
       historyRequests.add(payload);
       final err = nextHistoryError;
       if (err != null) {
@@ -87,7 +98,8 @@ class FakeSubagentHost {
         await _bizError(req, envelope['rpcId'] as String, err);
         return;
       }
-      final childId = payload['childSessionId'] as String;
+      final address = payload['address'] as Map<String, dynamic>;
+      final childId = address['childSessionId'] as String;
       final events = childEvents[childId] ?? <Map<String, dynamic>>[];
       final before = payload['beforeSeq'] as int?;
       final max = (payload['maxMessages'] as num?)?.toInt() ?? 50;
@@ -100,14 +112,15 @@ class FakeSubagentHost {
       final start = pool.length > max ? pool.length - max : 0;
       final page = pool.sublist(start);
       await _ok(req, envelope['rpcId'] as String, {
-        'events': [for (final e in page) <String, dynamic>{'event': e}],
+        'records': [for (final e in page) <String, dynamic>{'type': 'event', 'event': e}],
         'hasMore': start > 0,
       });
       return;
     }
-    if (req.method == 'POST' && path == '/api/subagent.prompt') {
+    if (req.method == 'POST' && path == '/api/subagents/prompt') {
       final envelope = await _readEnvelope(req);
-      promptRequests.add(envelope['payload'] as Map<String, dynamic>);
+      promptRequests.add(((envelope['payload'] as Map<String, dynamic>)['args']
+              as Map<String, dynamic>)['request'] as Map<String, dynamic>);
       final err = nextPromptError;
       if (err != null) {
         nextPromptError = null;
@@ -118,9 +131,10 @@ class FakeSubagentHost {
           {'messageId': 'msg-${nextPromptNo++}'});
       return;
     }
-    if (req.method == 'POST' && path == '/api/subagent.interrupt') {
+    if (req.method == 'POST' && path == '/api/subagents/interruptByParent') {
       final envelope = await _readEnvelope(req);
-      interruptRequests.add(envelope['payload'] as Map<String, dynamic>);
+      interruptRequests.add((envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>);
       final err = nextInterruptError;
       if (err != null) {
         nextInterruptError = null;
@@ -128,12 +142,6 @@ class FakeSubagentHost {
         return;
       }
       await _ok(req, envelope['rpcId'] as String, {'accepted': true});
-      return;
-    }
-    if (path == '/api/events.mux' || path == '/api/events.host') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      (path.endsWith('mux') ? muxSockets : hostSockets).add(ws);
-      ws.listen((_) {});
       return;
     }
     req.response.statusCode = 404;
@@ -171,46 +179,24 @@ class FakeSubagentHost {
     await req.response.close();
   }
 
-  /// 往 mux 流推一帧(server-request 信封)。
-  void sendMuxFrame(Map<String, dynamic> payload) {
-    for (final ws in muxSockets) {
-      ws.add(jsonEncode({
-        'type': 'server-request',
-        'rpcId': 'fake-frame',
-        'method': payload['type'] as String,
-        'payload': payload,
-      }));
-    }
-  }
-
-  /// 往 host 流推一帧。
+  /// 旧 host 帧 → alpha 广播映射。
   void sendHostFrame(Map<String, dynamic> payload) {
-    for (final ws in hostSockets) {
-      ws.add(jsonEncode({
-        'type': 'server-request',
-        'rpcId': 'fake-frame',
-        'method': payload['type'] as String,
-        'payload': payload,
-      }));
-    }
+    pushLegacyHostFrame(payload);
   }
 
-  /// 追加子会话事件并推 mux session/event 帧。
+  /// 追加子会话事件并推 follow event 帧。
   void pushSessionEvent(String sessionId, Map<String, dynamic> event) {
     childEvents.putIfAbsent(sessionId, () => <Map<String, dynamic>>[]).add(event);
-    sendMuxFrame({
-      'type': 'session/event',
-      'sessionId': sessionId,
-      'event': event,
-    });
+    pushFollowEvent(sessionId, event);
   }
 
-  /// 拔线:只关 mux socket(留 host 存活),触发整代重建。
+  /// 拔线:关 remote.mux socket,触发整代重建。
   void unplugMux() {
     for (final ws in muxSockets.toList()) {
       ws.close(1001, 'unplugged');
     }
     muxSockets.clear();
+    hostSockets.clear();
   }
 
   Future<void> stop() async {
@@ -390,7 +376,8 @@ void main() {
     final events = await store.readTranscript('parent-1', 'child-1',
         mode: 'continuable', maxMessages: 2);
     expect(events.map((e) => e.seq).toList(), [2, 3]); // 尾页
-    expect(host.historyRequests, hasLength(1)); // 不再自动翻页
+    expect(host.historyRequests.length + host.followSnapshotCalls, 1,
+        reason: '首页 = follow 快照(alpha 不走 HTTP page);不再自动翻页');
     expect(store.transcriptFor('child-1').hasOlder, isTrue);
 
     // loadOlder 向前补一页(beforeSeq=尾页最早 seq)。
@@ -400,14 +387,14 @@ void main() {
     expect(host.historyRequests.last['beforeSeq'], 2);
     expect(store.transcriptFor('child-1').hasOlder, isFalse);
 
-    // 幂等:重复装载只重取尾页(事件靠 seq 去重);无更早 loadOlder no-op。
-    final before = host.historyRequests.length;
+    // 幂等:重复装载只重取尾页(follow 快照;事件靠 seq 去重);无更早 loadOlder no-op。
+    final before = host.historyRequests.length + host.followSnapshotCalls;
     final again = await store.readTranscript('parent-1', 'child-1',
         mode: 'continuable');
     expect(again.map((e) => e.seq).toList(), [1, 2, 3]);
-    expect(host.historyRequests.length, before + 1); // 尾页刷新一次
+    expect(host.historyRequests.length + host.followSnapshotCalls, before + 1); // 尾页刷新一次
     await store.loadOlderTranscript('parent-1', 'child-1', mode: 'continuable');
-    expect(host.historyRequests.length, before + 1); // no-op 零请求
+    expect(host.historyRequests.length + host.followSnapshotCalls, before + 1); // no-op 零请求
   });
 
   test('mux session/event 帧增量追加到已缓存 transcript', () async {

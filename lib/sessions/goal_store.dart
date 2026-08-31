@@ -1,5 +1,7 @@
 // GoalStore(M4):goal 六方法。goal 是目标对象的引用操作面(id+revision 乐观锁),
 // create/edit/pause/resume/complete 各回 GoalRef(revision 递增);clear 无引用。
+// alpha 形态:全部按 agentId(= 会话身份)寻址 —— goal 是 agent 域状态,
+// rc.6 时代由隐式上下文绑定,现在显式随请求携带。
 // SkillMenu:skill.list 一次拉取;/name 调用即普通 prompt(无专线,DSH-PROTOCOL §5)。
 import 'dart:async';
 
@@ -10,18 +12,20 @@ class GoalStore {
   GoalStore({required this.api});
   final ApiClient api;
 
-  Future<GoalRef> create(String objective, {int? maxRounds}) => api.call(
+  Future<GoalRef> create(String sessionId, String objective, {int? maxRounds}) => api.call(
         RpcMethods.goalCreate,
         <String, dynamic>{
+          'sessionId': sessionId,
           'objective': objective,
           if (maxRounds != null) 'maxRounds': maxRounds,
         },
         parse: GoalCreateValue.fromJson,
       ).then((v) => v.ref);
 
-  Future<GoalRef> edit(GoalRef ref, {String? objective, int? maxRounds}) => api.call(
+  Future<GoalRef> edit(String sessionId, GoalRef ref, {String? objective, int? maxRounds}) => api.call(
         RpcMethods.goalEdit,
         <String, dynamic>{
+          'sessionId': sessionId,
           'goalId': ref.id,
           'revision': ref.revision,
           if (objective != null) 'objective': objective,
@@ -30,19 +34,27 @@ class GoalStore {
         parse: GoalEditValue.fromJson,
       ).then((v) => v.ref);
 
-  Future<GoalRef> pause(GoalRef ref) => _refOp(RpcMethods.goalPause, ref);
-  Future<GoalRef> resume(GoalRef ref) => _refOp(RpcMethods.goalResume, ref);
-  Future<GoalRef> complete(GoalRef ref) => _refOp(RpcMethods.goalComplete, ref);
+  Future<GoalRef> pause(String sessionId, GoalRef ref) => _refOp(sessionId, RpcMethods.goalPause, ref);
+  Future<GoalRef> resume(String sessionId, GoalRef ref) => _refOp(sessionId, RpcMethods.goalResume, ref);
+  Future<GoalRef> complete(String sessionId, GoalRef ref) => _refOp(sessionId, RpcMethods.goalComplete, ref);
 
-  Future<GoalRef> _refOp(String method, GoalRef ref) => api.call(
+  Future<GoalRef> _refOp(String sessionId, String method, GoalRef ref) => api.call(
         method,
-        <String, dynamic>{'goalId': ref.id, 'revision': ref.revision},
+        <String, dynamic>{
+          'sessionId': sessionId,
+          'goalId': ref.id,
+          'revision': ref.revision,
+        },
         parse: (j) => GoalRef.fromJson(j['ref'] as Map<String, dynamic>),
       );
 
-  Future<void> clear() => api.call(
+  Future<void> clear(String sessionId, GoalRef ref) => api.call(
         RpcMethods.goalClear,
-        <String, dynamic>{},
+        <String, dynamic>{
+          'sessionId': sessionId,
+          'goalId': ref.id,
+          'revision': ref.revision,
+        },
         parse: GoalClearValue.fromJson,
       );
 }

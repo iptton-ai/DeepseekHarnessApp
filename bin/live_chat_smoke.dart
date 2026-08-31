@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/connection/host_auth.dart';
 import 'package:singleman/sessions/session_store.dart';
 import 'package:singleman/sessions/event_text.dart';
 
@@ -21,9 +22,12 @@ const promptText =
 
 Future<void> main() async {
   final uri = Uri.parse(base);
-  final api = ApiClient(baseUri: uri);
+  // alpha cookie 铸造共享一把(HTTP/WS 同 authority)。
+  final hostAuth = HostAuth(baseUri: uri);
+  final api = ApiClient(baseUri: uri, hostAuth: hostAuth);
   final connection = ConnectionController(
     baseUri: uri,
+    hostAuth: hostAuth,
     initialBackoff: const Duration(milliseconds: 300),
     maxBackoff: const Duration(seconds: 3),
   );
@@ -36,9 +40,8 @@ Future<void> main() async {
       .firstWhere((s) => s.phase == ConnectionPhase.ready)
       .timeout(const Duration(seconds: 10));
   print('READY gen=' + ready1.generation.toString() +
-      ' host=' + (ready1.describe?.version ?? '?') +
-      ' provider=' + (ready1.describe?.provider ?? '?') +
-      ' model=' + (ready1.describe?.model ?? '?'));
+      ' home=' + (ready1.describe?.home ?? '?') +
+      ' cookie=' + (hostAuth.hasCookie ? 'minted' : 'none'));
 
   // 2. 新建会话
   final created = await store.createSession();

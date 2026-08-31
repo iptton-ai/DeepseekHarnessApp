@@ -369,12 +369,15 @@ class SettingsStore implements SettingsStoreView {
         parse: SettingsOpenDocumentValue.fromJson,
       );
 
-  /// 失效事件三件套:settings/document-updated、credentials/updated、
-  /// llm/adapters-updated → 收到即重拉对应目录(describe 是全局读,一次全拉)。
+  /// 失效事件三件套:settings/document-updated、
+  /// credentials/reference-updated(alpha 改名;旧名 credentials/updated
+  /// 兼容)、llm/adapters-updated → 收到即重拉对应目录(describe 是全局
+  /// 读,一次全拉)。
   void _onHostFrame(HostFrame frame) {
     if (frame is! HostFrameHostRemoteEvent) return;
     final event = frame.event;
     if (event == 'settings/document-updated' ||
+        event == 'credentials/reference-updated' ||
         event == 'credentials/updated' ||
         event == 'llm/adapters-updated') {
       unawaited(refresh().catchError((Object _) {}));
