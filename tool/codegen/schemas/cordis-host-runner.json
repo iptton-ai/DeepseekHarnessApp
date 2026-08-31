@@ -1,0 +1,2312 @@
+{
+  "module": "cordis-host-runner",
+  "dshVersion": "0.1.2-alpha.3",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "CordisDynamicPluginId": {
+      "type": "string"
+    },
+    "CordisDynamicPluginRunId": {
+      "type": "string"
+    },
+    "DynamicCordisRunnerGetClientCodeArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "pluginId": {
+          "type": "string"
+        },
+        "pluginRunId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId",
+        "pluginId",
+        "pluginRunId"
+      ],
+      "additionalProperties": false
+    },
+    "DynamicCordisClientSource": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pluginId": {
+          "type": "string"
+        },
+        "packageId": {
+          "type": "string"
+        },
+        "pluginRunId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "pluginId",
+        "packageId",
+        "pluginRunId"
+      ],
+      "additionalProperties": false
+    },
+    "dynamicCordisRunner/inventory:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string"
+          },
+          "agentId": {
+            "type": "string"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "packageId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string"
+                },
+                "hasHostHalf": {
+                  "type": "boolean"
+                },
+                "hasClientHalf": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "packageId",
+                "name",
+                "purpose",
+                "hasHostHalf",
+                "hasClientHalf"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currentPackageId": {
+            "type": "string"
+          },
+          "nextPackageId": {
+            "type": "string"
+          },
+          "activeRun": {
+            "type": "object",
+            "properties": {
+              "pluginRunId": {
+                "type": "string"
+              },
+              "packageId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pluginRunId",
+              "packageId"
+            ],
+            "additionalProperties": false
+          },
+          "latestRun": {
+            "type": "object",
+            "properties": {
+              "pluginRunId": {
+                "type": "string"
+              },
+              "packageId": {
+                "type": "string"
+              },
+              "mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "run"
+                  },
+                  {
+                    "type": "string",
+                    "const": "update"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "running"
+                  },
+                  {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "rejected"
+                  },
+                  {
+                    "type": "string",
+                    "const": "awaiting-approval"
+                  },
+                  {
+                    "type": "string",
+                    "const": "cancelled"
+                  },
+                  {
+                    "type": "string",
+                    "const": "starting-host"
+                  },
+                  {
+                    "type": "string",
+                    "const": "client-pending"
+                  },
+                  {
+                    "type": "string",
+                    "const": "waiting"
+                  },
+                  {
+                    "type": "string",
+                    "const": "stopped"
+                  }
+                ]
+              },
+              "approvalRequestId": {
+                "type": "string"
+              },
+              "requiresApproval": {
+                "type": "boolean"
+              },
+              "host": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "pending"
+                      },
+                      {
+                        "type": "string",
+                        "const": "running"
+                      },
+                      {
+                        "type": "string",
+                        "const": "failed"
+                      },
+                      {
+                        "type": "string",
+                        "const": "waiting"
+                      },
+                      {
+                        "type": "string",
+                        "const": "stopped"
+                      },
+                      {
+                        "type": "string",
+                        "const": "absent"
+                      }
+                    ]
+                  },
+                  "waitingFor": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "error": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "waitingFor"
+                ],
+                "additionalProperties": false
+              },
+              "client": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "pending"
+                      },
+                      {
+                        "type": "string",
+                        "const": "running"
+                      },
+                      {
+                        "type": "string",
+                        "const": "failed"
+                      },
+                      {
+                        "type": "string",
+                        "const": "waiting"
+                      },
+                      {
+                        "type": "string",
+                        "const": "stopped"
+                      },
+                      {
+                        "type": "string",
+                        "const": "absent"
+                      }
+                    ]
+                  },
+                  "waitingFor": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "error": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "waitingFor"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "object",
+                "properties": {
+                  "phase": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "approval"
+                      },
+                      {
+                        "type": "string",
+                        "const": "host-load"
+                      },
+                      {
+                        "type": "string",
+                        "const": "host-apply"
+                      },
+                      {
+                        "type": "string",
+                        "const": "client-load"
+                      },
+                      {
+                        "type": "string",
+                        "const": "client-apply"
+                      },
+                      {
+                        "type": "string",
+                        "const": "client-render"
+                      }
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "stack": {
+                    "type": "string"
+                  },
+                  "pluginId": {
+                    "type": "string"
+                  },
+                  "packageId": {
+                    "type": "string"
+                  },
+                  "pluginRunId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "phase",
+                  "message",
+                  "pluginId",
+                  "packageId",
+                  "pluginRunId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "pluginRunId",
+              "packageId",
+              "mode",
+              "status",
+              "host",
+              "client"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "pluginId",
+          "agentId",
+          "packages"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "dynamicCordisRunner/invoke:method": {
+      "type": "string"
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean",
+          "const": false
+        },
+        {
+          "type": "boolean",
+          "const": true
+        },
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              },
+              {
+                "type": "boolean",
+                "const": true
+              },
+              {
+                "type": "array",
+                "items": {}
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              },
+              {
+                "type": "boolean",
+                "const": true
+              },
+              {
+                "type": "array",
+                "items": {}
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "DynamicCordisRunnerInvokeArgs": {
+      "type": "object",
+      "properties": {
+        "pluginId": {
+          "type": "string"
+        },
+        "pluginRunId": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "args": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean",
+              "const": false
+            },
+            {
+              "type": "boolean",
+              "const": true
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  {
+                    "type": "array",
+                    "items": {}
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                ]
+              }
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  {
+                    "type": "array",
+                    "items": {}
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "args",
+        "method",
+        "pluginId",
+        "pluginRunId"
+      ],
+      "additionalProperties": false
+    },
+    "DynamicCordisInvokeResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {}
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {}
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "ok",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "code": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "plugin-not-running"
+                },
+                {
+                  "type": "string",
+                  "const": "stale-run"
+                },
+                {
+                  "type": "string",
+                  "const": "method-not-found"
+                },
+                {
+                  "type": "string",
+                  "const": "handler-error"
+                }
+              ]
+            },
+            "message": {
+              "type": "string"
+            },
+            "stack": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "code",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "CordisErrorDetails": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "stack": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "DynamicCordisRunnerReportClientGuardFailureArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "pluginId": {
+          "type": "string"
+        },
+        "pluginRunId": {
+          "type": "string"
+        },
+        "failure": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string"
+            },
+            "stack": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "failure",
+        "pluginId",
+        "pluginRunId"
+      ],
+      "additionalProperties": false
+    },
+    "dynamicCordisRunner/reportClientGuardFailure:result": {
+      "type": "null"
+    },
+    "DynamicCordisRenderFailure": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "stack": {
+          "type": "string"
+        },
+        "abdicated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slot",
+        "message",
+        "abdicated"
+      ],
+      "additionalProperties": false
+    },
+    "DynamicCordisRunnerReportRenderFailureArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "pluginId": {
+          "type": "string"
+        },
+        "pluginRunId": {
+          "type": "string"
+        },
+        "failure": {
+          "type": "object",
+          "properties": {
+            "slot": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "stack": {
+              "type": "string"
+            },
+            "abdicated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "slot",
+            "message",
+            "abdicated"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "failure",
+        "pluginId",
+        "pluginRunId"
+      ],
+      "additionalProperties": false
+    },
+    "dynamicCordisRunner/reportRenderFailure:result": {
+      "type": "null"
+    },
+    "CordisInspectRequestId": {
+      "type": "string"
+    },
+    "CordisInspectQueryResolution": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "data": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {}
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {}
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "ok",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "cancelled"
+                },
+                {
+                  "type": "string",
+                  "const": "provider-missing"
+                },
+                {
+                  "type": "string",
+                  "const": "method-missing"
+                },
+                {
+                  "type": "string",
+                  "const": "invalid-input"
+                },
+                {
+                  "type": "string",
+                  "const": "provider-error"
+                }
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "reason",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DynamicCordisRunnerResolveInspectQueryArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "data": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {}
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {}
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "ok",
+                "data"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "cancelled"
+                    },
+                    {
+                      "type": "string",
+                      "const": "provider-missing"
+                    },
+                    {
+                      "type": "string",
+                      "const": "method-missing"
+                    },
+                    {
+                      "type": "string",
+                      "const": "invalid-input"
+                    },
+                    {
+                      "type": "string",
+                      "const": "provider-error"
+                    }
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "reason",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "agentId",
+        "requestId",
+        "resolution"
+      ],
+      "additionalProperties": false
+    },
+    "CordisInspectResolveAck": {
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "accepted"
+      ],
+      "additionalProperties": false
+    },
+    "ApprovalRequestId": {
+      "type": "string"
+    },
+    "DynamicCordisRunResolution": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "pluginRunId": {
+              "type": "string"
+            },
+            "waitingFor": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "ok",
+            "pluginRunId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "rejected"
+                },
+                {
+                  "type": "string",
+                  "const": "host-half-failed"
+                },
+                {
+                  "type": "string",
+                  "const": "client-half-failed"
+                }
+              ]
+            },
+            "pluginRunId": {
+              "type": "string"
+            },
+            "startedHere": {
+              "type": "boolean"
+            },
+            "message": {
+              "type": "string"
+            },
+            "stack": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DynamicCordisRunnerResolveRequestRunArgs": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string"
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "pluginRunId": {
+                  "type": "string"
+                },
+                "waitingFor": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "ok",
+                "pluginRunId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "rejected"
+                    },
+                    {
+                      "type": "string",
+                      "const": "host-half-failed"
+                    },
+                    {
+                      "type": "string",
+                      "const": "client-half-failed"
+                    }
+                  ]
+                },
+                "pluginRunId": {
+                  "type": "string"
+                },
+                "startedHere": {
+                  "type": "boolean"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "stack": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "requestId",
+        "resolution"
+      ],
+      "additionalProperties": false
+    },
+    "DynamicCordisResolveAck": {
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "accepted"
+      ],
+      "additionalProperties": false
+    },
+    "CordisDynamicPackageId": {
+      "type": "string"
+    },
+    "CordisDynamicRunMode": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "run"
+        },
+        {
+          "type": "string",
+          "const": "update"
+        }
+      ]
+    },
+    "dynamicCordisRunner/runHostHalf:requestId": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "dynamicCordisRunner/runHostHalf:approveFutureVersions": {
+      "type": "boolean"
+    },
+    "DynamicCordisRunnerRunHostHalfArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "pluginId": {
+          "type": "string"
+        },
+        "packageId": {
+          "type": "string"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "run"
+            },
+            {
+              "type": "string",
+              "const": "update"
+            }
+          ]
+        },
+        "requestId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "approveFutureVersions": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "agentId",
+        "approveFutureVersions",
+        "mode",
+        "packageId",
+        "pluginId",
+        "requestId"
+      ],
+      "additionalProperties": false
+    },
+    "DynamicCordisHostHalfResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "pluginId": {
+              "type": "string"
+            },
+            "packageId": {
+              "type": "string"
+            },
+            "pluginRunId": {
+              "type": "string"
+            },
+            "waitingFor": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "startedHere": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok",
+            "pluginId",
+            "packageId",
+            "pluginRunId",
+            "waitingFor",
+            "startedHere"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "message": {
+              "type": "string"
+            },
+            "stack": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DynamicCordisRunnerSettleUserRunArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "pluginId": {
+          "type": "string"
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "pluginRunId": {
+                  "type": "string"
+                },
+                "waitingFor": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "ok",
+                "pluginRunId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "rejected"
+                    },
+                    {
+                      "type": "string",
+                      "const": "host-half-failed"
+                    },
+                    {
+                      "type": "string",
+                      "const": "client-half-failed"
+                    }
+                  ]
+                },
+                "pluginRunId": {
+                  "type": "string"
+                },
+                "startedHere": {
+                  "type": "boolean"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "stack": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "agentId",
+        "pluginId",
+        "resolution"
+      ],
+      "additionalProperties": false
+    },
+    "DynamicCordisRunResponse": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "status": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "running"
+                },
+                {
+                  "type": "string",
+                  "const": "awaiting-approval"
+                },
+                {
+                  "type": "string",
+                  "const": "starting"
+                }
+              ]
+            },
+            "pluginId": {
+              "type": "string"
+            },
+            "packageId": {
+              "type": "string"
+            },
+            "pluginRunId": {
+              "type": "string"
+            },
+            "waitingFor": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "clientWaitingFor": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "currentPackageId": {
+              "type": "string"
+            },
+            "nextPackageId": {
+              "type": "string"
+            },
+            "mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "run"
+                },
+                {
+                  "type": "string",
+                  "const": "update"
+                }
+              ]
+            }
+          },
+          "required": [
+            "ok",
+            "status",
+            "pluginId",
+            "packageId",
+            "pluginRunId",
+            "waitingFor",
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "plugin-missing"
+                },
+                {
+                  "type": "string",
+                  "const": "rejected"
+                },
+                {
+                  "type": "string",
+                  "const": "host-half-failed"
+                },
+                {
+                  "type": "string",
+                  "const": "client-half-failed"
+                },
+                {
+                  "type": "string",
+                  "const": "package-missing"
+                },
+                {
+                  "type": "string",
+                  "const": "invalid-mode"
+                },
+                {
+                  "type": "string",
+                  "const": "transition-in-flight"
+                },
+                {
+                  "type": "string",
+                  "const": "cancelled"
+                },
+                {
+                  "type": "string",
+                  "const": "not-running"
+                }
+              ]
+            },
+            "message": {
+              "type": "string"
+            },
+            "stack": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "reason",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DynamicCordisRunnerStopFromPanelArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "pluginId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId",
+        "pluginId"
+      ],
+      "additionalProperties": false
+    },
+    "DynamicCordisStopResponse": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "plugin-missing"
+                },
+                {
+                  "type": "string",
+                  "const": "not-running"
+                }
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "reason",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "dynamicCordisRunner/syncInspectManifest:providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "inputSchema": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {}
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {}
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "outputSchema": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {}
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean",
+                            "const": false
+                          },
+                          {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          {
+                            "type": "array",
+                            "items": {}
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "description",
+                "inputSchema",
+                "outputSchema"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "methods"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "DynamicCordisRunnerSyncInspectManifestArgs": {
+      "type": "object",
+      "properties": {
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "inputSchema": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean",
+                          "const": false
+                        },
+                        {
+                          "type": "boolean",
+                          "const": true
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean",
+                                "const": false
+                              },
+                              {
+                                "type": "boolean",
+                                "const": true
+                              },
+                              {
+                                "type": "array",
+                                "items": {}
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean",
+                                "const": false
+                              },
+                              {
+                                "type": "boolean",
+                                "const": true
+                              },
+                              {
+                                "type": "array",
+                                "items": {}
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    "outputSchema": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean",
+                          "const": false
+                        },
+                        {
+                          "type": "boolean",
+                          "const": true
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean",
+                                "const": false
+                              },
+                              {
+                                "type": "boolean",
+                                "const": true
+                              },
+                              {
+                                "type": "array",
+                                "items": {}
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean",
+                                "const": false
+                              },
+                              {
+                                "type": "boolean",
+                                "const": true
+                              },
+                              {
+                                "type": "array",
+                                "items": {}
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "description",
+                    "inputSchema",
+                    "outputSchema"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "description",
+              "methods"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "providers"
+      ],
+      "additionalProperties": false
+    },
+    "dynamicCordisRunner/syncInspectManifest:result": {
+      "type": "null"
+    },
+    "DynamicCordisRunnerUndefineFromPanelArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "pluginId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId",
+        "pluginId"
+      ],
+      "additionalProperties": false
+    },
+    "DynamicCordisUndefineReceipt": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "wasRunning": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok",
+            "wasRunning"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "reason": {
+              "type": "string",
+              "const": "plugin-missing"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "reason",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

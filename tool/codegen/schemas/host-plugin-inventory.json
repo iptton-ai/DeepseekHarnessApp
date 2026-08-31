@@ -1,0 +1,179 @@
+{
+  "module": "host-plugin-inventory",
+  "dshVersion": "0.1.2-alpha.3",
+  "schemas": {
+    "PluginInventorySnapshot": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entryId": {
+                "type": "string"
+              },
+              "moduleName": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "fiberPhase": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "const": "pending"
+                  },
+                  {
+                    "type": "string",
+                    "const": "active"
+                  },
+                  {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "loading"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unloading"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "entryId",
+              "moduleName",
+              "enabled",
+              "fiberPhase"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "agentPresets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "trust": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "system"
+                  },
+                  {
+                    "type": "string",
+                    "const": "user"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "isDefault": {
+                "type": "boolean"
+              },
+              "broken": {
+                "type": "string"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "entryId": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "moduleName": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "anyOf": [
+                        {
+                          "type": "boolean",
+                          "const": false
+                        },
+                        {
+                          "type": "boolean",
+                          "const": true
+                        },
+                        {
+                          "type": "string",
+                          "const": "conditional"
+                        }
+                      ]
+                    },
+                    "condition": {
+                      "type": "string"
+                    },
+                    "fiberPhase": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "const": "pending"
+                        },
+                        {
+                          "type": "string",
+                          "const": "active"
+                        },
+                        {
+                          "type": "string",
+                          "const": "failed"
+                        },
+                        {
+                          "type": "string",
+                          "const": "loading"
+                        },
+                        {
+                          "type": "string",
+                          "const": "unloading"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "entryId",
+                    "moduleName",
+                    "enabled",
+                    "fiberPhase"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "trust",
+              "isDefault",
+              "rows"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

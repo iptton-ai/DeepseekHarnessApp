@@ -1,256 +1,1551 @@
 {
-  "generatedAt": "2026-08-21T14:53:19.823Z",
-  "dshVersion": "0.1.1-rc.2",
-  "zodVersion": "4.4.3",
-  "methodCount": 52,
+  "generatedAt": "2026-08-31T21:07:19.953Z",
+  "dshVersion": "0.1.2-alpha.3",
+  "zodVersion": "4.5.4",
+  "source": "typert-runtime",
+  "methodCount": 74,
   "methods": [
-    "session.list",
-    "session.search",
-    "session.create",
-    "session.history",
-    "session.models",
-    "session.selectModel",
-    "session.rename",
-    "session.fork",
-    "session.prompt",
-    "session.attachment",
-    "session.updateQueue",
-    "session.cancel",
-    "subagent.list",
-    "subagent.history",
-    "subagent.prompt",
-    "subagent.interrupt",
-    "host.describe",
-    "host.pickDirectory",
-    "host.listDirectory",
-    "host.createDirectory",
-    "host.openPath",
-    "workspace.list",
-    "workspace.create",
-    "workspace.rename",
-    "workspace.delete",
-    "workspace.insertBefore",
-    "workspace.insertSessionBefore",
-    "workspace.archiveSession",
-    "skill.list",
-    "agentPreset.list",
-    "agentPreset.select",
-    "agentPreset.read",
-    "agentPreset.copy",
-    "agentPreset.openDocument",
-    "agentPreset.remove",
-    "goal.create",
-    "goal.edit",
-    "goal.pause",
-    "goal.resume",
-    "goal.complete",
-    "goal.clear",
-    "settings.describe",
-    "settings.openDocument",
-    "settings.update",
-    "settings.replace",
-    "settings.mutate",
-    "credentials.describe",
-    "credentials.set",
-    "credentials.unset",
-    "llm.providers",
-    "llm.models",
-    "llm.discoverModels"
+    "agentPresets/copy",
+    "agentPresets/deletePreset",
+    "agentPresets/list",
+    "agentPresets/read",
+    "agentPresets/select",
+    "commands/execute",
+    "commands/list",
+    "credentials/describe",
+    "credentials/set",
+    "credentials/unset",
+    "directoryPicker/createDirectory",
+    "directoryPicker/list",
+    "directoryPicker/pick",
+    "dynamicCordisRunner/getClientCode",
+    "dynamicCordisRunner/inventory",
+    "dynamicCordisRunner/invoke",
+    "dynamicCordisRunner/reportClientGuardFailure",
+    "dynamicCordisRunner/reportRenderFailure",
+    "dynamicCordisRunner/resolveInspectQuery",
+    "dynamicCordisRunner/resolveRequestRun",
+    "dynamicCordisRunner/runHostHalf",
+    "dynamicCordisRunner/settleUserRun",
+    "dynamicCordisRunner/stopFromPanel",
+    "dynamicCordisRunner/syncInspectManifest",
+    "dynamicCordisRunner/undefineFromPanel",
+    "fileReferences/list",
+    "goals/clear",
+    "goals/complete",
+    "goals/create",
+    "goals/edit",
+    "goals/pause",
+    "goals/resume",
+    "llm/discoverModels",
+    "llm/listConfigurableProviders",
+    "llm/listProviders",
+    "messageFeedback/delete",
+    "messageFeedback/list",
+    "messageFeedback/put",
+    "pluginInventory/list",
+    "session/attachment",
+    "session/cancel",
+    "session/canOpenWorkspacePath",
+    "session/control",
+    "session/create",
+    "session/follow",
+    "session/fork",
+    "session/list",
+    "session/modelCatalog",
+    "session/openWorkspacePath",
+    "session/page",
+    "session/prompt",
+    "session/rename",
+    "session/search",
+    "session/selectModel",
+    "session/updateQueue",
+    "sessionReferenceResolver/candidates",
+    "settings/canOpenAgentPresetDirectory",
+    "settings/describe",
+    "settings/mutate",
+    "settings/openAgentPresetDirectory",
+    "settings/openSettingsDocument",
+    "settings/replace",
+    "settings/update",
+    "skills/list",
+    "subagents/interruptByParent",
+    "subagents/list",
+    "subagents/prompt",
+    "workspace/archiveSession",
+    "workspace/create",
+    "workspace/delete",
+    "workspace/follow",
+    "workspace/insertBefore",
+    "workspace/insertSessionBefore",
+    "workspace/rename"
+  ],
+  "endpoints": [
+    {
+      "endpoint": "agentPresets/copy",
+      "package": "dsh-agent-presets",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "from",
+          "wire": "from",
+          "source": "json",
+          "schema": "agentPresets/copy:from"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "agentPresets/copy:id"
+        },
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "agentPresets/copy:name"
+        }
+      ],
+      "resultSchema": "agentPresets/copy:result"
+    },
+    {
+      "endpoint": "agentPresets/deletePreset",
+      "package": "dsh-agent-presets",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "agentPresets/deletePreset:id"
+        }
+      ],
+      "resultSchema": "agentPresets/deletePreset:result"
+    },
+    {
+      "endpoint": "agentPresets/list",
+      "package": "dsh-agent-presets",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "AgentPresetRoster"
+    },
+    {
+      "endpoint": "agentPresets/read",
+      "package": "dsh-agent-presets",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agentPreset",
+          "wire": "agentPreset",
+          "source": "json",
+          "schema": "agentPresets/read:agentPreset"
+        }
+      ],
+      "resultSchema": "AgentPresetDocument"
+    },
+    {
+      "endpoint": "agentPresets/select",
+      "package": "dsh-agent-presets",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "agentPreset",
+          "wire": "agentPreset",
+          "source": "json",
+          "schema": "agentPresets/select:agentPreset"
+        }
+      ],
+      "resultSchema": "agentPresets/select:result"
+    },
+    {
+      "endpoint": "commands/execute",
+      "package": "dsh-commands",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "line",
+          "wire": "line",
+          "source": "json",
+          "schema": "commands/execute:line"
+        },
+        {
+          "name": "images",
+          "wire": "images",
+          "source": "json",
+          "schema": "commands/execute:images"
+        }
+      ],
+      "resultSchema": "commands/execute:result"
+    },
+    {
+      "endpoint": "commands/list",
+      "package": "dsh-commands",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "commands/list:result"
+    },
+    {
+      "endpoint": "credentials/describe",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "refs",
+          "wire": "refs",
+          "source": "json",
+          "schema": "credentials/describe:refs"
+        }
+      ],
+      "resultSchema": "credentials/describe:result"
+    },
+    {
+      "endpoint": "credentials/set",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "ref",
+          "wire": "ref",
+          "source": "json",
+          "schema": "credentials/set:ref"
+        },
+        {
+          "name": "value",
+          "wire": "value",
+          "source": "json",
+          "schema": "credentials/set:value"
+        }
+      ],
+      "resultSchema": "credentials/set:result"
+    },
+    {
+      "endpoint": "credentials/unset",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "ref",
+          "wire": "ref",
+          "source": "json",
+          "schema": "credentials/unset:ref"
+        }
+      ],
+      "resultSchema": "credentials/unset:result"
+    },
+    {
+      "endpoint": "directoryPicker/createDirectory",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "directoryPicker/createDirectory:path"
+        },
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "directoryPicker/createDirectory:name"
+        }
+      ],
+      "resultSchema": "directoryPicker/createDirectory:result"
+    },
+    {
+      "endpoint": "directoryPicker/list",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "directoryPicker/list:path"
+        }
+      ],
+      "resultSchema": "DirectoryListing"
+    },
+    {
+      "endpoint": "directoryPicker/pick",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "directoryPicker/pick:result"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/getClientCode",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "pluginId",
+          "wire": "pluginId",
+          "source": "json",
+          "schema": "CordisDynamicPluginId"
+        },
+        {
+          "name": "pluginRunId",
+          "wire": "pluginRunId",
+          "source": "json",
+          "schema": "CordisDynamicPluginRunId"
+        }
+      ],
+      "resultSchema": "DynamicCordisClientSource"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/inventory",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "dynamicCordisRunner/inventory:result"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/invoke",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "pluginId",
+          "wire": "pluginId",
+          "source": "json",
+          "schema": "CordisDynamicPluginId"
+        },
+        {
+          "name": "pluginRunId",
+          "wire": "pluginRunId",
+          "source": "json",
+          "schema": "CordisDynamicPluginRunId"
+        },
+        {
+          "name": "method",
+          "wire": "method",
+          "source": "json",
+          "schema": "dynamicCordisRunner/invoke:method"
+        },
+        {
+          "name": "args",
+          "wire": "args",
+          "source": "json",
+          "schema": "JsonValue"
+        }
+      ],
+      "resultSchema": "DynamicCordisInvokeResult"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/reportClientGuardFailure",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "pluginId",
+          "wire": "pluginId",
+          "source": "json",
+          "schema": "CordisDynamicPluginId"
+        },
+        {
+          "name": "pluginRunId",
+          "wire": "pluginRunId",
+          "source": "json",
+          "schema": "CordisDynamicPluginRunId"
+        },
+        {
+          "name": "failure",
+          "wire": "failure",
+          "source": "json",
+          "schema": "CordisErrorDetails"
+        }
+      ],
+      "resultSchema": "dynamicCordisRunner/reportClientGuardFailure:result"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/reportRenderFailure",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "pluginId",
+          "wire": "pluginId",
+          "source": "json",
+          "schema": "CordisDynamicPluginId"
+        },
+        {
+          "name": "pluginRunId",
+          "wire": "pluginRunId",
+          "source": "json",
+          "schema": "CordisDynamicPluginRunId"
+        },
+        {
+          "name": "failure",
+          "wire": "failure",
+          "source": "json",
+          "schema": "DynamicCordisRenderFailure"
+        }
+      ],
+      "resultSchema": "dynamicCordisRunner/reportRenderFailure:result"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/resolveInspectQuery",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "requestId",
+          "wire": "requestId",
+          "source": "json",
+          "schema": "CordisInspectRequestId"
+        },
+        {
+          "name": "resolution",
+          "wire": "resolution",
+          "source": "json",
+          "schema": "CordisInspectQueryResolution"
+        }
+      ],
+      "resultSchema": "CordisInspectResolveAck"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/resolveRequestRun",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "requestId",
+          "wire": "requestId",
+          "source": "json",
+          "schema": "ApprovalRequestId"
+        },
+        {
+          "name": "resolution",
+          "wire": "resolution",
+          "source": "json",
+          "schema": "DynamicCordisRunResolution"
+        }
+      ],
+      "resultSchema": "DynamicCordisResolveAck"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/runHostHalf",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "pluginId",
+          "wire": "pluginId",
+          "source": "json",
+          "schema": "CordisDynamicPluginId"
+        },
+        {
+          "name": "packageId",
+          "wire": "packageId",
+          "source": "json",
+          "schema": "CordisDynamicPackageId"
+        },
+        {
+          "name": "mode",
+          "wire": "mode",
+          "source": "json",
+          "schema": "CordisDynamicRunMode"
+        },
+        {
+          "name": "requestId",
+          "wire": "requestId",
+          "source": "json",
+          "schema": "dynamicCordisRunner/runHostHalf:requestId"
+        },
+        {
+          "name": "approveFutureVersions",
+          "wire": "approveFutureVersions",
+          "source": "json",
+          "schema": "dynamicCordisRunner/runHostHalf:approveFutureVersions"
+        }
+      ],
+      "resultSchema": "DynamicCordisHostHalfResult"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/settleUserRun",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "pluginId",
+          "wire": "pluginId",
+          "source": "json",
+          "schema": "CordisDynamicPluginId"
+        },
+        {
+          "name": "resolution",
+          "wire": "resolution",
+          "source": "json",
+          "schema": "DynamicCordisRunResolution"
+        }
+      ],
+      "resultSchema": "DynamicCordisRunResponse"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/stopFromPanel",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "pluginId",
+          "wire": "pluginId",
+          "source": "json",
+          "schema": "CordisDynamicPluginId"
+        }
+      ],
+      "resultSchema": "DynamicCordisStopResponse"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/syncInspectManifest",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "providers",
+          "wire": "providers",
+          "source": "json",
+          "schema": "dynamicCordisRunner/syncInspectManifest:providers"
+        }
+      ],
+      "resultSchema": "dynamicCordisRunner/syncInspectManifest:result"
+    },
+    {
+      "endpoint": "dynamicCordisRunner/undefineFromPanel",
+      "package": "dsh-cordis-host-runner",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "pluginId",
+          "wire": "pluginId",
+          "source": "json",
+          "schema": "CordisDynamicPluginId"
+        }
+      ],
+      "resultSchema": "DynamicCordisUndefineReceipt"
+    },
+    {
+      "endpoint": "fileReferences/list",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "query",
+          "wire": "query",
+          "source": "json",
+          "schema": "fileReferences/list:query"
+        }
+      ],
+      "resultSchema": "fileReferences/list:result"
+    },
+    {
+      "endpoint": "goals/clear",
+      "package": "dsh-goal",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "ref",
+          "wire": "ref",
+          "source": "json",
+          "schema": "GoalRef"
+        }
+      ],
+      "resultSchema": "GoalRef"
+    },
+    {
+      "endpoint": "goals/complete",
+      "package": "dsh-goal",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "ref",
+          "wire": "ref",
+          "source": "json",
+          "schema": "GoalRef"
+        }
+      ],
+      "resultSchema": "GoalView"
+    },
+    {
+      "endpoint": "goals/create",
+      "package": "dsh-goal",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "CreateGoalRequest"
+        }
+      ],
+      "resultSchema": "CreateGoalResult"
+    },
+    {
+      "endpoint": "goals/edit",
+      "package": "dsh-goal",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "ref",
+          "wire": "ref",
+          "source": "json",
+          "schema": "GoalRef"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "EditGoalRequest"
+        }
+      ],
+      "resultSchema": "GoalView"
+    },
+    {
+      "endpoint": "goals/pause",
+      "package": "dsh-goal",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "ref",
+          "wire": "ref",
+          "source": "json",
+          "schema": "GoalRef"
+        }
+      ],
+      "resultSchema": "GoalView"
+    },
+    {
+      "endpoint": "goals/resume",
+      "package": "dsh-goal",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "ref",
+          "wire": "ref",
+          "source": "json",
+          "schema": "GoalRef"
+        }
+      ],
+      "resultSchema": "GoalView"
+    },
+    {
+      "endpoint": "llm/discoverModels",
+      "package": "dsh-llm",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "settingsNs",
+          "wire": "settingsNs",
+          "source": "json",
+          "schema": "llm/discoverModels:settingsNs"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "LlmModelDiscoveryRequest"
+        }
+      ],
+      "resultSchema": "llm/discoverModels:result"
+    },
+    {
+      "endpoint": "llm/listConfigurableProviders",
+      "package": "dsh-llm",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "llm/listConfigurableProviders:result"
+    },
+    {
+      "endpoint": "llm/listProviders",
+      "package": "dsh-llm",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "llm/listProviders:result"
+    },
+    {
+      "endpoint": "messageFeedback/delete",
+      "package": "dsh-message-feedback",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "MessageFeedbackDeleteRequest"
+        }
+      ],
+      "resultSchema": "MessageFeedbackDeleteResult"
+    },
+    {
+      "endpoint": "messageFeedback/list",
+      "package": "dsh-message-feedback",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "MessageFeedbackListRequest"
+        }
+      ],
+      "resultSchema": "MessageFeedbackListResult"
+    },
+    {
+      "endpoint": "messageFeedback/put",
+      "package": "dsh-message-feedback",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "MessageFeedbackPutRequest"
+        }
+      ],
+      "resultSchema": "MessageFeedbackPutResult"
+    },
+    {
+      "endpoint": "pluginInventory/list",
+      "package": "dsh-host-plugin-inventory",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "PluginInventorySnapshot"
+    },
+    {
+      "endpoint": "session/attachment",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionAttachmentRequest"
+        }
+      ],
+      "resultSchema": "SessionAttachmentValue"
+    },
+    {
+      "endpoint": "session/cancel",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionCancelRequest"
+        }
+      ],
+      "resultSchema": "SessionCancelValue"
+    },
+    {
+      "endpoint": "session/canOpenWorkspacePath",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "session/canOpenWorkspacePath:result"
+    },
+    {
+      "endpoint": "session/control",
+      "package": "dsh-api-session-controller",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "SessionControlFrame"
+    },
+    {
+      "endpoint": "session/create",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionCreateRequest"
+        }
+      ],
+      "resultSchema": "SessionCreateValue"
+    },
+    {
+      "endpoint": "session/follow",
+      "package": "dsh-api-session-controller",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionFollowRequest"
+        }
+      ],
+      "resultSchema": "SessionFollowFrame"
+    },
+    {
+      "endpoint": "session/fork",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionForkRequest"
+        }
+      ],
+      "resultSchema": "SessionForkValue"
+    },
+    {
+      "endpoint": "session/list",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "_request",
+          "wire": "_request",
+          "source": "json",
+          "schema": "SessionListRequest"
+        }
+      ],
+      "resultSchema": "SessionListValue"
+    },
+    {
+      "endpoint": "session/modelCatalog",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "ModelCatalog"
+    },
+    {
+      "endpoint": "session/openWorkspacePath",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionOpenWorkspacePathRequest"
+        }
+      ],
+      "resultSchema": "SessionOpenWorkspacePathValue"
+    },
+    {
+      "endpoint": "session/page",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionPageRequest"
+        }
+      ],
+      "resultSchema": "SessionPage"
+    },
+    {
+      "endpoint": "session/prompt",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionPromptRequest"
+        }
+      ],
+      "resultSchema": "SessionPromptValue"
+    },
+    {
+      "endpoint": "session/rename",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionRenameRequest"
+        }
+      ],
+      "resultSchema": "SessionRenameValue"
+    },
+    {
+      "endpoint": "session/search",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionSearchRequest"
+        }
+      ],
+      "resultSchema": "SessionSearchValue"
+    },
+    {
+      "endpoint": "session/selectModel",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionSelectModelRequest"
+        }
+      ],
+      "resultSchema": "SessionSelectModelValue"
+    },
+    {
+      "endpoint": "session/updateQueue",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionUpdateQueueRequest"
+        }
+      ],
+      "resultSchema": "SessionUpdateQueueValue"
+    },
+    {
+      "endpoint": "sessionReferenceResolver/candidates",
+      "package": "dsh-session-reference",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "query",
+          "wire": "query",
+          "source": "json",
+          "schema": "sessionReferenceResolver/candidates:query"
+        }
+      ],
+      "resultSchema": "sessionReferenceResolver/candidates:result"
+    },
+    {
+      "endpoint": "settings/canOpenAgentPresetDirectory",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "settings/canOpenAgentPresetDirectory:result"
+    },
+    {
+      "endpoint": "settings/describe",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "SettingsDescribeValue"
+    },
+    {
+      "endpoint": "settings/mutate",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "ns",
+          "wire": "ns",
+          "source": "json",
+          "schema": "settings/mutate:ns"
+        },
+        {
+          "name": "ops",
+          "wire": "ops",
+          "source": "json",
+          "schema": "settings/mutate:ops"
+        },
+        {
+          "name": "expectedRevision",
+          "wire": "expectedRevision",
+          "source": "json",
+          "schema": "settings/mutate:expectedRevision"
+        }
+      ],
+      "resultSchema": "SettingsNamespaceView"
+    },
+    {
+      "endpoint": "settings/openAgentPresetDirectory",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agentPreset",
+          "wire": "agentPreset",
+          "source": "json",
+          "schema": "settings/openAgentPresetDirectory:agentPreset"
+        }
+      ],
+      "resultSchema": "AgentPresetDirectoryOpenValue"
+    },
+    {
+      "endpoint": "settings/openSettingsDocument",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "SettingsDocumentOpenValue"
+    },
+    {
+      "endpoint": "settings/replace",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "ns",
+          "wire": "ns",
+          "source": "json",
+          "schema": "settings/replace:ns"
+        },
+        {
+          "name": "section",
+          "wire": "section",
+          "source": "json",
+          "schema": "settings/replace:section"
+        },
+        {
+          "name": "expectedRevision",
+          "wire": "expectedRevision",
+          "source": "json",
+          "schema": "settings/replace:expectedRevision"
+        }
+      ],
+      "resultSchema": "SettingsNamespaceView"
+    },
+    {
+      "endpoint": "settings/update",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "ns",
+          "wire": "ns",
+          "source": "json",
+          "schema": "settings/update:ns"
+        },
+        {
+          "name": "patch",
+          "wire": "patch",
+          "source": "json",
+          "schema": "settings/update:patch"
+        },
+        {
+          "name": "expectedRevision",
+          "wire": "expectedRevision",
+          "source": "json",
+          "schema": "settings/update:expectedRevision"
+        }
+      ],
+      "resultSchema": "SettingsNamespaceView"
+    },
+    {
+      "endpoint": "skills/list",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SkillListRequest"
+        }
+      ],
+      "resultSchema": "SkillListValue"
+    },
+    {
+      "endpoint": "subagents/interruptByParent",
+      "package": "dsh-subagent",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "childSessionId",
+          "wire": "childSessionId",
+          "source": "json",
+          "schema": "SessionId"
+        },
+        {
+          "name": "parentSessionId",
+          "wire": "parentSessionId",
+          "source": "json",
+          "schema": "SessionId"
+        },
+        {
+          "name": "mode",
+          "wire": "mode",
+          "source": "json",
+          "schema": "subagents/interruptByParent:mode"
+        }
+      ],
+      "resultSchema": "SubagentInterruptReceipt"
+    },
+    {
+      "endpoint": "subagents/list",
+      "package": "dsh-subagent",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "parentSessionId",
+          "wire": "parentSessionId",
+          "source": "json",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "SubagentCatalog"
+    },
+    {
+      "endpoint": "subagents/prompt",
+      "package": "dsh-subagent",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SubagentPromptRequest"
+        }
+      ],
+      "resultSchema": "SubagentPromptReceipt"
+    },
+    {
+      "endpoint": "workspace/archiveSession",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspaceArchiveSessionRequest"
+        }
+      ],
+      "resultSchema": "WorkspaceArchiveValue"
+    },
+    {
+      "endpoint": "workspace/create",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspaceCreateRequest"
+        }
+      ],
+      "resultSchema": "WorkspaceCreateValue"
+    },
+    {
+      "endpoint": "workspace/delete",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspaceDeleteRequest"
+        }
+      ],
+      "resultSchema": "WorkspaceDeleteValue"
+    },
+    {
+      "endpoint": "workspace/follow",
+      "package": "dsh-api-workspace-controller",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "WorkspaceFollowFrame"
+    },
+    {
+      "endpoint": "workspace/insertBefore",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspaceInsertBeforeRequest"
+        }
+      ],
+      "resultSchema": "WorkspaceOrderValue"
+    },
+    {
+      "endpoint": "workspace/insertSessionBefore",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspaceInsertSessionBeforeRequest"
+        }
+      ],
+      "resultSchema": "WorkspaceValue"
+    },
+    {
+      "endpoint": "workspace/rename",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspaceRenameRequest"
+        }
+      ],
+      "resultSchema": "WorkspaceValue"
+    }
   ],
   "modules": {
     "agent-presets": [
-      "agentPresetCopyRequestSchema",
-      "agentPresetCopyValueSchema",
-      "agentPresetEntrySchema",
-      "agentPresetListRequestSchema",
-      "agentPresetListValueSchema",
-      "agentPresetOpenDocumentRequestSchema",
-      "agentPresetOpenDocumentValueSchema",
-      "agentPresetReadRequestSchema",
-      "agentPresetReadValueSchema",
-      "agentPresetRemoveRequestSchema",
-      "agentPresetRemoveValueSchema",
-      "agentPresetSelectRequestSchema",
-      "agentPresetSelectValueSchema"
+      "AgentPresetDocument",
+      "AgentPresetRoster",
+      "AgentPresetsCopyArgs",
+      "AgentPresetsDeletePresetArgs",
+      "AgentPresetsReadArgs",
+      "AgentPresetsSelectArgs",
+      "SessionId",
+      "agentPresets/copy:from",
+      "agentPresets/copy:id",
+      "agentPresets/copy:name",
+      "agentPresets/copy:result",
+      "agentPresets/deletePreset:id",
+      "agentPresets/deletePreset:result",
+      "agentPresets/read:agentPreset",
+      "agentPresets/select:agentPreset",
+      "agentPresets/select:result"
     ],
-    "approvals": [
-      "approvalRequestIdSchema",
-      "approvalResponsePayloadSchema"
+    "api-session-controller": [
+      "FileReferencesListArgs",
+      "ModelCatalog",
+      "SessionAttachmentArgs",
+      "SessionAttachmentRequest",
+      "SessionAttachmentValue",
+      "SessionCancelArgs",
+      "SessionCancelRequest",
+      "SessionCancelValue",
+      "SessionControlFrame",
+      "SessionCreateArgs",
+      "SessionCreateRequest",
+      "SessionCreateValue",
+      "SessionFollowArgs",
+      "SessionFollowFrame",
+      "SessionFollowRequest",
+      "SessionForkArgs",
+      "SessionForkRequest",
+      "SessionForkValue",
+      "SessionId",
+      "SessionListArgs",
+      "SessionListRequest",
+      "SessionListValue",
+      "SessionOpenWorkspacePathArgs",
+      "SessionOpenWorkspacePathRequest",
+      "SessionOpenWorkspacePathValue",
+      "SessionPage",
+      "SessionPageArgs",
+      "SessionPageRequest",
+      "SessionPromptArgs",
+      "SessionPromptRequest",
+      "SessionPromptValue",
+      "SessionRenameArgs",
+      "SessionRenameRequest",
+      "SessionRenameValue",
+      "SessionSearchArgs",
+      "SessionSearchRequest",
+      "SessionSearchValue",
+      "SessionSelectModelArgs",
+      "SessionSelectModelRequest",
+      "SessionSelectModelValue",
+      "SessionUpdateQueueArgs",
+      "SessionUpdateQueueRequest",
+      "SessionUpdateQueueValue",
+      "SkillListRequest",
+      "SkillListValue",
+      "SkillsListArgs",
+      "fileReferences/list:query",
+      "fileReferences/list:result",
+      "session/canOpenWorkspacePath:result"
     ],
-    "credentials": [
-      "credentialRefNameSchema",
-      "credentialViewSchema",
-      "credentialsDescribeRequestSchema",
-      "credentialsDescribeValueSchema",
-      "credentialsSetRequestSchema",
-      "credentialsSetValueSchema",
-      "credentialsUnsetRequestSchema",
-      "credentialsUnsetValueSchema"
+    "api-settings-controller": [
+      "AgentPresetDirectoryOpenValue",
+      "CredentialsDescribeArgs",
+      "CredentialsSetArgs",
+      "CredentialsUnsetArgs",
+      "SettingsDescribeValue",
+      "SettingsDocumentOpenValue",
+      "SettingsMutateArgs",
+      "SettingsNamespaceView",
+      "SettingsOpenAgentPresetDirectoryArgs",
+      "SettingsReplaceArgs",
+      "SettingsUpdateArgs",
+      "credentials/describe:refs",
+      "credentials/describe:result",
+      "credentials/set:ref",
+      "credentials/set:result",
+      "credentials/set:value",
+      "credentials/unset:ref",
+      "credentials/unset:result",
+      "settings/canOpenAgentPresetDirectory:result",
+      "settings/mutate:expectedRevision",
+      "settings/mutate:ns",
+      "settings/mutate:ops",
+      "settings/openAgentPresetDirectory:agentPreset",
+      "settings/replace:expectedRevision",
+      "settings/replace:ns",
+      "settings/replace:section",
+      "settings/update:expectedRevision",
+      "settings/update:ns",
+      "settings/update:patch"
     ],
-    "downloads": [
-      "sessionLogQuerySchema"
+    "api-workspace-controller": [
+      "DirectoryListing",
+      "DirectoryPickerCreateDirectoryArgs",
+      "DirectoryPickerListArgs",
+      "WorkspaceArchiveSessionArgs",
+      "WorkspaceArchiveSessionRequest",
+      "WorkspaceArchiveValue",
+      "WorkspaceCreateArgs",
+      "WorkspaceCreateRequest",
+      "WorkspaceCreateValue",
+      "WorkspaceDeleteArgs",
+      "WorkspaceDeleteRequest",
+      "WorkspaceDeleteValue",
+      "WorkspaceFollowFrame",
+      "WorkspaceInsertBeforeArgs",
+      "WorkspaceInsertBeforeRequest",
+      "WorkspaceInsertSessionBeforeArgs",
+      "WorkspaceInsertSessionBeforeRequest",
+      "WorkspaceOrderValue",
+      "WorkspaceRenameArgs",
+      "WorkspaceRenameRequest",
+      "WorkspaceValue",
+      "directoryPicker/createDirectory:name",
+      "directoryPicker/createDirectory:path",
+      "directoryPicker/createDirectory:result",
+      "directoryPicker/list:path",
+      "directoryPicker/pick:result"
     ],
-    "events": [
-      "askUserQuestionItemSchema",
-      "hostFrameSchema",
-      "muxFrameSchema"
+    "commands": [
+      "CommandsExecuteArgs",
+      "CommandsListArgs",
+      "SessionId",
+      "commands/execute:images",
+      "commands/execute:line",
+      "commands/execute:result",
+      "commands/list:result"
     ],
-    "goals": [
-      "goalClearRequestSchema",
-      "goalClearValueSchema",
-      "goalCompleteRequestSchema",
-      "goalCompleteValueSchema",
-      "goalCreateRequestSchema",
-      "goalCreateValueSchema",
-      "goalEditRequestSchema",
-      "goalEditValueSchema",
-      "goalPauseRequestSchema",
-      "goalPauseValueSchema",
-      "goalRefSchema",
-      "goalResumeRequestSchema",
-      "goalResumeValueSchema"
+    "cordis-host-runner": [
+      "ApprovalRequestId",
+      "CordisDynamicPackageId",
+      "CordisDynamicPluginId",
+      "CordisDynamicPluginRunId",
+      "CordisDynamicRunMode",
+      "CordisErrorDetails",
+      "CordisInspectQueryResolution",
+      "CordisInspectRequestId",
+      "CordisInspectResolveAck",
+      "DynamicCordisClientSource",
+      "DynamicCordisHostHalfResult",
+      "DynamicCordisInvokeResult",
+      "DynamicCordisRenderFailure",
+      "DynamicCordisResolveAck",
+      "DynamicCordisRunResolution",
+      "DynamicCordisRunResponse",
+      "DynamicCordisRunnerGetClientCodeArgs",
+      "DynamicCordisRunnerInvokeArgs",
+      "DynamicCordisRunnerReportClientGuardFailureArgs",
+      "DynamicCordisRunnerReportRenderFailureArgs",
+      "DynamicCordisRunnerResolveInspectQueryArgs",
+      "DynamicCordisRunnerResolveRequestRunArgs",
+      "DynamicCordisRunnerRunHostHalfArgs",
+      "DynamicCordisRunnerSettleUserRunArgs",
+      "DynamicCordisRunnerStopFromPanelArgs",
+      "DynamicCordisRunnerSyncInspectManifestArgs",
+      "DynamicCordisRunnerUndefineFromPanelArgs",
+      "DynamicCordisStopResponse",
+      "DynamicCordisUndefineReceipt",
+      "JsonValue",
+      "SessionId",
+      "dynamicCordisRunner/inventory:result",
+      "dynamicCordisRunner/invoke:method",
+      "dynamicCordisRunner/reportClientGuardFailure:result",
+      "dynamicCordisRunner/reportRenderFailure:result",
+      "dynamicCordisRunner/runHostHalf:approveFutureVersions",
+      "dynamicCordisRunner/runHostHalf:requestId",
+      "dynamicCordisRunner/syncInspectManifest:providers",
+      "dynamicCordisRunner/syncInspectManifest:result"
     ],
-    "host": [
-      "directoryEntrySchema",
-      "hostCreateDirectoryRequestSchema",
-      "hostCreateDirectoryValueSchema",
-      "hostDescribeRequestSchema",
-      "hostDescribeValueSchema",
-      "hostListDirectoryRequestSchema",
-      "hostListDirectoryValueSchema",
-      "hostOpenPathRequestSchema",
-      "hostOpenPathValueSchema",
-      "hostPickDirectoryRequestSchema",
-      "hostPickDirectoryValueSchema"
+    "goal": [
+      "CreateGoalRequest",
+      "CreateGoalResult",
+      "EditGoalRequest",
+      "GoalRef",
+      "GoalView",
+      "GoalsClearArgs",
+      "GoalsCompleteArgs",
+      "GoalsCreateArgs",
+      "GoalsEditArgs",
+      "GoalsPauseArgs",
+      "GoalsResumeArgs",
+      "SessionId"
     ],
-    "jobs": [
-      "taskIdSchema",
-      "taskViewSchema"
+    "host-plugin-inventory": [
+      "PluginInventorySnapshot"
     ],
     "llm": [
-      "configurableProviderViewSchema",
-      "discoveredModelViewSchema",
-      "llmDiscoverModelsRequestSchema",
-      "llmDiscoverModelsValueSchema",
-      "llmModelsRequestSchema",
-      "llmModelsValueSchema",
-      "llmProvidersRequestSchema",
-      "llmProvidersValueSchema"
+      "LlmDiscoverModelsArgs",
+      "LlmModelDiscoveryRequest",
+      "llm/discoverModels:result",
+      "llm/discoverModels:settingsNs",
+      "llm/listConfigurableProviders:result",
+      "llm/listProviders:result"
     ],
-    "questions": [
-      "askUserQuestionAnswerSchema",
-      "questionResponsePayloadSchema"
+    "message-feedback": [
+      "MessageFeedbackDeleteArgs",
+      "MessageFeedbackDeleteRequest",
+      "MessageFeedbackDeleteResult",
+      "MessageFeedbackListArgs",
+      "MessageFeedbackListRequest",
+      "MessageFeedbackListResult",
+      "MessageFeedbackPutArgs",
+      "MessageFeedbackPutRequest",
+      "MessageFeedbackPutResult"
     ],
-    "rpc": [
-      "clientRequestSchema",
-      "clientResponseSchema",
-      "rpcErrorSchema",
-      "rpcIdSchema",
-      "rpcMessageSchema",
-      "rpcReceiptSchema",
-      "serverRequestSchema",
-      "serverResponseSchema"
+    "session-reference": [
+      "SessionId",
+      "SessionReferenceResolverCandidatesArgs",
+      "sessionReferenceResolver/candidates:query",
+      "sessionReferenceResolver/candidates:result"
     ],
-    "sessions": [
-      "attachmentIdSchema",
-      "contentBlockSchema",
-      "historyEntrySchema",
-      "imageAttachmentRefSchema",
-      "imageLimitsProjectionSchema",
-      "imageMediaTypeSchema",
-      "messageIdSchema",
-      "modelCatalogFailureSchema",
-      "modelCatalogModelSchema",
-      "modelProviderGroupSchema",
-      "modelReasoningEffortSchema",
-      "modelReasoningSchema",
-      "modelSelectionSchema",
-      "promptContentPartSchema",
-      "sessionAttachmentRequestSchema",
-      "sessionAttachmentValueSchema",
-      "sessionCancelRequestSchema",
-      "sessionCancelValueSchema",
-      "sessionCreateRequestSchema",
-      "sessionCreateValueSchema",
-      "sessionEventSchema",
-      "sessionForkRequestSchema",
-      "sessionForkValueSchema",
-      "sessionHistoryRequestSchema",
-      "sessionHistoryValueSchema",
-      "sessionIdSchema",
-      "sessionListMetadataProjectionSchema",
-      "sessionListRequestSchema",
-      "sessionListValueSchema",
-      "sessionModelsRequestSchema",
-      "sessionModelsValueSchema",
-      "sessionProjectionsBlockSchema",
-      "sessionPromptRequestSchema",
-      "sessionPromptValueSchema",
-      "sessionRenameRequestSchema",
-      "sessionRenameValueSchema",
-      "sessionSearchItemSchema",
-      "sessionSearchRequestSchema",
-      "sessionSearchValueSchema",
-      "sessionSelectModelRequestSchema",
-      "sessionSelectModelValueSchema",
-      "sessionSummarySchema",
-      "sessionUpdateQueueRequestSchema",
-      "sessionUpdateQueueValueSchema",
-      "toolEventViewSchema",
-      "workspaceIdSchema"
-    ],
-    "settings": [
-      "settingsDescribeRequestSchema",
-      "settingsDescribeValueSchema",
-      "settingsMutateRequestSchema",
-      "settingsMutateValueSchema",
-      "settingsNamespaceViewSchema",
-      "settingsOpenDocumentRequestSchema",
-      "settingsOpenDocumentValueSchema",
-      "settingsPathOpSchema",
-      "settingsReplaceRequestSchema",
-      "settingsReplaceValueSchema",
-      "settingsSecretViewSchema",
-      "settingsUpdateRequestSchema",
-      "settingsUpdateValueSchema"
-    ],
-    "skills": [
-      "skillEntrySchema",
-      "skillListRequestSchema",
-      "skillListValueSchema"
-    ],
-    "subagents": [
-      "subagentHistoryRequestSchema",
-      "subagentHistoryValueSchema",
-      "subagentInterruptRequestSchema",
-      "subagentInterruptValueSchema",
-      "subagentListEntrySchema",
-      "subagentListRequestSchema",
-      "subagentListValueSchema",
-      "subagentPromptRequestSchema",
-      "subagentPromptValueSchema"
-    ],
-    "workspace": [
-      "workspaceArchiveSessionRequestSchema",
-      "workspaceArchiveSessionValueSchema",
-      "workspaceCreateRequestSchema",
-      "workspaceCreateValueSchema",
-      "workspaceDeleteRequestSchema",
-      "workspaceDeleteValueSchema",
-      "workspaceIdSchema",
-      "workspaceInsertBeforeRequestSchema",
-      "workspaceInsertBeforeValueSchema",
-      "workspaceInsertSessionBeforeRequestSchema",
-      "workspaceInsertSessionBeforeValueSchema",
-      "workspaceListRequestSchema",
-      "workspaceListValueSchema",
-      "workspaceRenameRequestSchema",
-      "workspaceRenameValueSchema",
-      "workspaceViewSchema"
+    "subagent": [
+      "SessionId",
+      "SubagentCatalog",
+      "SubagentInterruptReceipt",
+      "SubagentPromptReceipt",
+      "SubagentPromptRequest",
+      "SubagentsInterruptByParentArgs",
+      "SubagentsListArgs",
+      "SubagentsPromptArgs",
+      "subagents/interruptByParent:mode"
     ]
-  },
-  "methodSchemaCoverage": {
-    "ok": true,
-    "missing": []
   }
 }

@@ -1,91 +1,64 @@
 {
-  "module": "agent-presets.schema.js",
-  "dshVersion": "0.1.1-rc.2",
+  "module": "agent-presets",
+  "dshVersion": "0.1.2-alpha.3",
   "schemas": {
-    "agentPresetCopyRequestSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "agentPresets/copy:from": {
+      "type": "string"
+    },
+    "agentPresets/copy:id": {
+      "type": "string"
+    },
+    "agentPresets/copy:name": {
+      "anyOf": [
+        {},
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "AgentPresetsCopyArgs": {
       "type": "object",
       "properties": {
         "from": {
-          "type": "string",
-          "minLength": 1
+          "type": "string"
         },
-        "agentPreset": {
-          "type": "string",
-          "minLength": 1
+        "id": {
+          "type": "string"
         },
         "name": {
-          "type": "string"
+          "anyOf": [
+            {},
+            {
+              "type": "string"
+            }
+          ]
         }
       },
       "required": [
         "from",
-        "agentPreset"
+        "id",
+        "name"
       ],
       "additionalProperties": false
     },
-    "agentPresetCopyValueSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "agentPreset": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "agentPreset"
-      ],
-      "additionalProperties": false
+    "agentPresets/copy:result": {},
+    "agentPresets/deletePreset:id": {
+      "type": "string"
     },
-    "agentPresetEntrySchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "AgentPresetsDeletePresetArgs": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "trust": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "system"
-            },
-            {
-              "type": "string",
-              "const": "user"
-            }
-          ]
-        },
-        "isDefault": {
-          "type": "boolean"
-        },
-        "name": {
           "type": "string"
-        },
-        "description": {
-          "type": "string"
-        },
-        "broken": {
-          "type": "string",
-          "minLength": 1
         }
       },
       "required": [
-        "id",
-        "trust",
-        "isDefault"
+        "id"
       ],
       "additionalProperties": false
     },
-    "agentPresetListRequestSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    },
-    "agentPresetListValueSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "agentPresets/deletePreset:result": {},
+    "AgentPresetRoster": {
       "type": "object",
       "properties": {
         "presets": {
@@ -94,8 +67,7 @@
             "type": "object",
             "properties": {
               "id": {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               "trust": {
                 "anyOf": [
@@ -119,8 +91,7 @@
                 "type": "string"
               },
               "broken": {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               }
             },
             "required": [
@@ -133,25 +104,22 @@
         },
         "authorable": {
           "type": "boolean"
-        },
-        "hasDocument": {
-          "type": "boolean"
         }
       },
       "required": [
         "presets",
-        "authorable",
-        "hasDocument"
+        "authorable"
       ],
       "additionalProperties": false
     },
-    "agentPresetOpenDocumentRequestSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "agentPresets/read:agentPreset": {
+      "type": "string"
+    },
+    "AgentPresetsReadArgs": {
       "type": "object",
       "properties": {
         "agentPreset": {
-          "type": "string",
-          "minLength": 1
+          "type": "string"
         }
       },
       "required": [
@@ -159,57 +127,7 @@
       ],
       "additionalProperties": false
     },
-    "agentPresetOpenDocumentValueSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "opened": {
-              "type": "boolean",
-              "const": true
-            }
-          },
-          "required": [
-            "opened"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "opened": {
-              "type": "boolean",
-              "const": false
-            },
-            "path": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "opened",
-            "path"
-          ],
-          "additionalProperties": false
-        }
-      ]
-    },
-    "agentPresetReadRequestSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "agentPreset": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "agentPreset"
-      ],
-      "additionalProperties": false
-    },
-    "agentPresetReadValueSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "AgentPresetDocument": {
       "type": "object",
       "properties": {
         "agentPreset": {
@@ -244,57 +162,30 @@
       ],
       "additionalProperties": false
     },
-    "agentPresetRemoveRequestSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "SessionId": {
+      "type": "string"
+    },
+    "agentPresets/select:agentPreset": {
+      "type": "string"
+    },
+    "AgentPresetsSelectArgs": {
       "type": "object",
       "properties": {
-        "agentPreset": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "agentPreset"
-      ],
-      "additionalProperties": false
-    },
-    "agentPresetRemoveValueSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    },
-    "agentPresetSelectRequestSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "sessionId": {
-          "type": "string",
-          "minLength": 1
+        "agentId": {
+          "type": "string"
         },
-        "agentPreset": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "sessionId",
-        "agentPreset"
-      ],
-      "additionalProperties": false
-    },
-    "agentPresetSelectValueSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
         "agentPreset": {
           "type": "string"
         }
       },
       "required": [
+        "agentId",
         "agentPreset"
       ],
       "additionalProperties": false
+    },
+    "agentPresets/select:result": {
+      "type": "string"
     }
   }
 }

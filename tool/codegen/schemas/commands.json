@@ -1,0 +1,211 @@
+{
+  "module": "commands",
+  "dshVersion": "0.1.2-alpha.3",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "commands/execute:line": {
+      "type": "string"
+    },
+    "commands/execute:images": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "mediaType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "image/png"
+              },
+              {
+                "type": "string",
+                "const": "image/jpeg"
+              },
+              {
+                "type": "string",
+                "const": "image/webp"
+              },
+              {
+                "type": "string",
+                "const": "image/gif"
+              }
+            ]
+          },
+          "data": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mediaType",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "CommandsExecuteArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "line": {
+          "type": "string"
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "mediaType": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "image/png"
+                  },
+                  {
+                    "type": "string",
+                    "const": "image/jpeg"
+                  },
+                  {
+                    "type": "string",
+                    "const": "image/webp"
+                  },
+                  {
+                    "type": "string",
+                    "const": "image/gif"
+                  }
+                ]
+              },
+              "data": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mediaType",
+              "data"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "agentId",
+        "images",
+        "line"
+      ],
+      "additionalProperties": false
+    },
+    "commands/execute:result": {
+      "anyOf": [
+        {},
+        {
+          "type": "object",
+          "properties": {
+            "commandId": {
+              "type": "string"
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "success"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "sourceEventSeq": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "error"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "commandId",
+            "result"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "CommandsListArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId"
+      ],
+      "additionalProperties": false
+    },
+    "commands/list:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "properties": {
+              "hint": {
+                "type": "string"
+              },
+              "images": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "hint"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

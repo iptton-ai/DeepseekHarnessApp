@@ -7,6 +7,16 @@
 // this emitter structurally dedupes: an inline node whose normalized JSON
 // equals a named schema parses as that named class.
 // Authored without dollar-brace interpolation (tooling constraint).
+//
+// STAGE-2 HOLD (dsh 0.1.2-alpha, 2026-08-31): stage 1 now exports the typert
+// endpoint registry (slash methods) from the installed dsh, but this emitter
+// stays pinned to the 0.1.1-rc.2 contract that lib/wire/generated encodes.
+// The App speaks the alpha wire through the api_client translation layer
+// (alphaWireMethod/Args/NormalizeValue) + controller frame synthesis; the
+// rc.2 event vocabulary (MuxFrame/HostFrame) has NO alpha schema source, so
+// regenerating the part library means migrating every store off the rc.2
+// surface, deferred to the 0.1.2-rc freeze (AGENTS.md). Until then the
+// exported registry is guarded by test/conformance/endpoint_registry_test.dart.
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,7 +30,11 @@ void main() {
   final manifest = jsonDecode(File('tool/codegen/schemas/manifest.json').readAsStringSync()) as Map<String, dynamic>;
   final actual = manifest['dshVersion'] as String;
   if (actual != dshVersion) {
-    stderr.writeln('manifest dshVersion ' + actual + ' != pinned ' + dshVersion + '; run export-schemas.mjs first');
+    stderr.writeln('manifest dshVersion ' + actual + ' != Dart contract pin ' + dshVersion + '.');
+    stderr.writeln('Stage 1 now exports the typert registry (dsh >= 0.1.2-alpha); lib/wire/generated');
+    stderr.writeln('intentionally stays on the ' + dshVersion + ' contract (see STAGE-2 HOLD above).');
+    stderr.writeln('Converting the part library to the alpha surface is the 0.1.2-rc migration, not a');
+    stderr.writeln('version bump; refusing to emit so the translation layer keeps its typed baseline.');
     exit(2);
   }
   final modules = manifest['modules'] as Map<String, dynamic>;

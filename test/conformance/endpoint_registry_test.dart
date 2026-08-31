@@ -1,0 +1,139 @@
+// Conformance: App 的 alpha 端点翻译层 ↔ tool/codegen/schemas 导出的 typert
+// 端点注册表(dsh 0.1.2-alpha.3,stage 1 export-schemas.mjs 从安装版 dsh 的
+// lib/typert.host.js 运行时贡献导出)。
+//
+// lib/wire/generated 仍钉 0.1.1-rc.2 契约(generate_dart.dart STAGE-2 HOLD:
+// rc.2 事件词汇 MuxFrame/HostFrame 无 alpha schema 源,store 迁移推迟到
+// 0.1.2-rc 冻结)——因此由本测试把翻译表钉死在真实注册表上:翻译目标必须
+// 存在、流端点必须在册、App 依赖的 args 形状必须逐字一致。dsh 升级后
+// 先跑 node tool/codegen/export-schemas.mjs,这里会失败并指出漂移。
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:singleman/connection/api_client.dart';
+import 'package:singleman/wire/generated/wire_generated.dart';
+
+void main() {
+  final manifest =
+      jsonDecode(File('tool/codegen/schemas/manifest.json').readAsStringSync())
+          as Map<String, dynamic>;
+  final endpoints = (manifest['endpoints'] as List)
+      .cast<Map<String, dynamic>>()
+      .map((e) => (
+            endpoint: e['endpoint'] as String,
+            mode: e['mode'] as String,
+            params: (e['parameters'] as List?)
+                    ?.map((p) => (p as Map<String, dynamic>)['wire'] as String)
+                    .toList() ??
+                const <String>[],
+          ))
+      .toList();
+  final byName = {for (final e in endpoints) e.endpoint: e};
+
+  test('registry pin: exported from the installed dsh (bump on upgrade)', () {
+    expect(manifest['dshVersion'] as String, '0.1.2-alpha.3');
+    expect(manifest['source'] as String, 'typert-runtime');
+  });
+
+  test('registry shape: slash-only endpoint names, stream set exact', () {
+    expect(
+      endpoints.where((e) => !e.endpoint.contains('/')).toList(),
+      isEmpty,
+      reason: 'typert endpoints are <ns>/<method>',
+    );
+    final streams =
+        endpoints.where((e) => e.mode == 'stream').map((e) => e.endpoint).toList()..sort();
+    expect(streams, ['session/control', 'session/follow', 'workspace/follow']);
+  });
+
+  test('translation table: every mapped target is a registered endpoint', () {
+    // llmModels/workspaceList 在 alpha 已退役且无翻译(调用面不存在);
+    // 其余旧点命名方法的翻译目标必须在册且为 unary。
+    const retired = <String>{
+      RpcMethods.llmModels,
+      RpcMethods.workspaceList,
+    };
+    for (final method in kAllRpcMethods) {
+      if (retired.contains(method)) continue;
+      final target = alphaWireMethod(method);
+      final entry = byName[target];
+      expect(entry, isNotNull, reason: '$method -> $target not in registry');
+      expect(entry!.mode, 'unary', reason: '$method -> $target must be unary');
+    }
+  });
+
+  test('wire args shapes the translation layer relies on, verbatim', () {
+    final expected = <String, List<String>>{
+      // 宿主参数名逐字上 wire(session/list 恰是 _request)。
+      'session/list': ['_request'],
+      'session/prompt': ['request'],
+      'session/attachment': ['request'],
+      'session/page': ['request'],
+      'session/rename': ['request'],
+      'skills/list': ['request'],
+      'subagents/prompt': ['request'],
+      'directoryPicker/list': ['path'],
+      // goals 系:agentId + ref/request。
+      'goals/create': ['agentId', 'request'],
+      'goals/edit': ['agentId', 'ref', 'request'],
+      'goals/pause': ['agentId', 'ref'],
+      // commands/execute 的 images 是必填参数(空附件发 [])。
+      'commands/execute': ['agentId', 'line', 'images'],
+      'commands/list': ['agentId'],
+      // llm/discoverModels: settingsNs 平铺 + request 包裹。
+      'llm/discoverModels': ['settingsNs', 'request'],
+    };
+    for (final entry in expected.entries) {
+      final reg = byName[entry.key];
+      expect(reg, isNotNull, reason: entry.key);
+      expect(reg!.params, entry.value,
+          reason: '${entry.key} wire params drifted');
+    }
+  });
+
+  test('slash-native call sites: every direct endpoint is registered', () {
+    // store 层绕过旧点命名、直接以斜杠名调用的端点(cordis_store 常量、
+    // command_store、feedback_store)。「commands/change」是转发事件名非端点。
+    const direct = <String>[
+      'commands/execute',
+      'commands/list',
+      'messageFeedback/delete',
+      'messageFeedback/list',
+      'messageFeedback/put',
+      'dynamicCordisRunner/inventory',
+      'dynamicCordisRunner/resolveRequestRun',
+      'dynamicCordisRunner/runHostHalf',
+      'dynamicCordisRunner/stopFromPanel',
+      'dynamicCordisRunner/undefineFromPanel',
+    ];
+    for (final ep in direct) {
+      final entry = byName[ep];
+      expect(entry, isNotNull, reason: '$ep called by stores but not in registry');
+      expect(entry!.mode, 'unary', reason: ep);
+    }
+  });
+
+  test('prompt requestId is required on the wire (alpha contract)', () {
+    final domain = jsonDecode(
+            File('tool/codegen/schemas/api-session-controller.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final schemas = domain['schemas'] as Map<String, dynamic>;
+    final req = schemas['SessionPromptRequest'] as Map<String, dynamic>;
+    expect((req['required'] as List).cast<String>(),
+        containsAll(<String>['requestId', 'sessionId', 'mode', 'content']));
+    // follow 快照地址必填(首页 = follow snapshot 语义)。
+    final follow = schemas['SessionFollowRequest'] as Map<String, dynamic>;
+    expect((follow['required'] as List).cast<String>(), ['address']);
+  });
+
+  test('commands/execute images is required (rc.7+ signature, alpha unchanged)', () {
+    final domain =
+        jsonDecode(File('tool/codegen/schemas/commands.json').readAsStringSync())
+            as Map<String, dynamic>;
+    final args = (domain['schemas'] as Map<String, dynamic>)['CommandsExecuteArgs']
+        as Map<String, dynamic>;
+    expect((args['required'] as List).cast<String>(),
+        containsAll(<String>['agentId', 'line', 'images']));
+  });
+}

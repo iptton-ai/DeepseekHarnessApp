@@ -1,0 +1,349 @@
+{
+  "module": "goal",
+  "dshVersion": "0.1.2-alpha.3",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "GoalRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "GoalsClearArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "GoalsCompleteArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "GoalView": {
+      "type": "object",
+      "properties": {
+        "roundsStarted": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "activation": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "armed"
+            },
+            {
+              "type": "string",
+              "const": "disarmed"
+            }
+          ]
+        },
+        "objective": {
+          "type": "string"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "active"
+            },
+            {
+              "type": "string",
+              "const": "paused"
+            },
+            {
+              "type": "string",
+              "const": "blocked"
+            },
+            {
+              "type": "string",
+              "const": "complete"
+            }
+          ]
+        },
+        "blockedReason": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        "maxGoalRounds": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "roundsStarted",
+        "createdAt",
+        "updatedAt",
+        "activation",
+        "objective",
+        "phase",
+        "maxGoalRounds",
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "CreateGoalRequest": {
+      "type": "object",
+      "properties": {
+        "objective": {
+          "type": "string"
+        },
+        "maxGoalRounds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "objective"
+      ],
+      "additionalProperties": false
+    },
+    "GoalsCreateArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "objective": {
+              "type": "string"
+            },
+            "maxGoalRounds": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "objective"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "CreateGoalResult": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "EditGoalRequest": {
+      "type": "object",
+      "properties": {
+        "objective": {
+          "type": "string"
+        },
+        "maxGoalRounds": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "GoalsEditArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "objective": {
+              "type": "string"
+            },
+            "maxGoalRounds": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "ref",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "GoalsPauseArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "GoalsResumeArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "revision"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "ref"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

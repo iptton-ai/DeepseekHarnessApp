@@ -1,0 +1,62 @@
+{
+  "module": "session-reference",
+  "dshVersion": "0.1.2-alpha.3",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "sessionReferenceResolver/candidates:query": {
+      "type": "string"
+    },
+    "SessionReferenceResolverCandidatesArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId",
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "sessionReferenceResolver/candidates:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "mention": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "sameWorkspace": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mention",
+          "sessionId",
+          "label",
+          "sameWorkspace",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}
