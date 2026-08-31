@@ -98,7 +98,6 @@ SettingsMutateValue _ns(String preference, double revision) =>
 class _FakeThemeHost with AlphaMuxServer {
   _FakeThemeHost._(this._server);
   final HttpServer _server;
-  int _frameNo = 0;
 
   /// ns -> {schema, value, revision, applies}。
   final namespaces = <String, Map<String, dynamic>>{};

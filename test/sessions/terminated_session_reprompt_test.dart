@@ -3,7 +3,7 @@
 // 终止态会话(running=false)→ session.prompt(queue) → host/session-status
 // running=true → session/event 流。断言摘要与日志都应前进。
 import 'dart:async';
-import 'dart:convert';
+
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/connection/api_client.dart';

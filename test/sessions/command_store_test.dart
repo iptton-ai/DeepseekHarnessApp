@@ -26,7 +26,6 @@ enum _ExecMode { ok, outerError }
 class _FakeHost with AlphaMuxServer {
   _FakeHost._(this._server);
   final HttpServer _server;
-  int _frameNo = 0;
 
   _ListMode listMode = _ListMode.ok;
   List<Map<String, dynamic>> listCommands = <Map<String, dynamic>>[];

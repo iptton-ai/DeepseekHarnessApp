@@ -24,7 +24,6 @@ class _FakeHost with AlphaMuxServer {
   ];
   Map<String, dynamic>? lastSelectPayload;
   int listRequests = 0;
-  int _frameNo = 0;
 
   Uri get baseUri => Uri.parse('http://127.0.0.1:' + _server.port.toString());
 

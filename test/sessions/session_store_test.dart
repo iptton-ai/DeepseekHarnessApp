@@ -1,7 +1,7 @@
 // SessionStore 域测试(假主机):列表装载、历史+增量去重、prompt 信封、
 // 代际翻转全量重取且状态不丢(PLAN M2 验收的域层一半;UI 一半在桌面 app)。
 import 'dart:async';
-import 'dart:convert';
+
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/connection/api_client.dart';

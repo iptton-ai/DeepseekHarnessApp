@@ -23,7 +23,6 @@ enum _ActionMode { ok, fail, notRunning, ackAccepted, ackRejected }
 class _FakeHost with AlphaMuxServer {
   _FakeHost._(this._server);
   final HttpServer _server;
-  int _frameNo = 0;
 
   bool inventory404 = false;
   List<Map<String, dynamic>> inventoryRows = <Map<String, dynamic>>[];

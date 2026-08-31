@@ -535,7 +535,7 @@ class _LiveGeneration {
       return;
     }
     switch (decoded) {
-      case AlphaEventReady(:final clientId, :final home):
+      case AlphaEventReady(:final clientId):
         this.clientId = clientId;
         if (!_readyCompleter.isCompleted) {
           _readyCompleter.complete(decoded);

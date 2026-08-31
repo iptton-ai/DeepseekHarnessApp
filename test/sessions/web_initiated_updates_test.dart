@@ -5,7 +5,7 @@
 // - web 重发终止会话 → 手机收 host/session-status(true) + user/message 事件
 // 本文件断言 Flutter 客户端正确消费这些帧(对齐 web 端 recordMutation 语义)。
 import 'dart:async';
-import 'dart:convert';
+
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/connection/api_client.dart';

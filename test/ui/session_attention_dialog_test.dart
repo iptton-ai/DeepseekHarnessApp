@@ -21,12 +21,6 @@ import 'package:singleman/wire/generated/wire_generated.dart';
 
 class _RecordingApi extends ApiClient {
   _RecordingApi() : super(baseUri: Uri.parse('http://localhost:1'));
-
-  @override
-  Future<Map<String, dynamic>> postRespond(
-    Map<String, dynamic> clientResponseEnvelope,
-  ) async =>
-      {'accepted': true};
 }
 
 class _FakeSessionView implements SessionStoreView {

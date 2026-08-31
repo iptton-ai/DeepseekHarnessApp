@@ -437,7 +437,6 @@ void main() {
     controller.start();
     store.start();
     await store.workspaces.first.timeout(const Duration(seconds: 3));
-    final before = store.listCalls;
     host.archivedSessionIds = <String>['s-9'];
     host.sendHostFrame(<String, dynamic>{
       'type': 'host/archived-sessions-changed',
