@@ -222,7 +222,21 @@ class WorkspaceBrowser extends StatefulWidget {
   State<WorkspaceBrowser> createState() => _WorkspaceBrowserState();
 }
 
+/// 侧栏滚动位置记忆(Expando 挂在每代 WorkspaceStoreView 上):
+/// 抽屉关闭即卸载列表 State,重开时依此恢复上次滚动位置;同代重连
+/// (同 store 实例)保留,切主机整代重装(新 store)自然归零。
+class _SidebarScrollMemory {
+  double offset = 0;
+}
+
+final Expando<_SidebarScrollMemory> _sidebarScrollMemories =
+    Expando<_SidebarScrollMemory>();
+
 class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
+  late final _SidebarScrollMemory _scrollMemory =
+      _sidebarScrollMemories[widget.store] ??= _SidebarScrollMemory();
+  ScrollController? _scroll;
+  bool _restorePending = true;
   List<WorkspaceView> _workspaces = const <WorkspaceView>[];
   Set<String> _archived = const <String>{};
   List<SessionSummary> _sessions = const <SessionSummary>[];
@@ -257,6 +271,9 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
   StreamSubscription<Map<String, int>>? _subagentSub;
   Map<String, int> _runningSubagents = const <String, int>{};
 
+  ScrollController _ensureScroll() => _scroll ??= ScrollController()
+    ..addListener(() => _scrollMemory.offset = _scroll!.offset);
+
   @override
   void initState() {
     super.initState();
@@ -284,7 +301,26 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     _archSub?.cancel();
     _sessionSub?.cancel();
     _subagentSub?.cancel();
+    _scroll?.dispose();
     super.dispose();
+  }
+
+  /// 滚动位置恢复:列表挂载后的首个帧后回调里 jump 回记忆位置
+  /// (clamp 到当前 maxScrollExtent —— 列表内容变化时优雅降级)。
+  /// 检查须在帧后做:build 期 position 尚未 attach(hasClients 恒
+  /// false),装载态先于列表渲染时则每帧重试直至列表出现。
+  void _tryRestoreScroll() {
+    if (!_restorePending) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final scroll = _scroll;
+      if (!mounted || !_restorePending || scroll == null || !scroll.hasClients) {
+        return;
+      }
+      _restorePending = false;
+      scroll.jumpTo(
+        _scrollMemory.offset.clamp(0.0, scroll.position.maxScrollExtent),
+      );
+    });
   }
 
   @override
@@ -308,7 +344,9 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
             ? const SessionListLoading()
             : _newSessionFallback();
       }
+      _tryRestoreScroll();
       return ListView.builder(
+        controller: _ensureScroll(),
         padding: const EdgeInsets.symmetric(vertical: 4),
         itemCount: rows.length + extras.length,
         itemBuilder: (context, i) => i < rows.length
@@ -344,7 +382,9 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     if (entries.isEmpty) {
       return _newSessionFallback();
     }
+    _tryRestoreScroll();
     return ListView.builder(
+      controller: _ensureScroll(),
       padding: const EdgeInsets.symmetric(vertical: 4),
       itemCount: entries.length,
       itemBuilder: (context, i) => _buildEntry(context, entries[i]),
