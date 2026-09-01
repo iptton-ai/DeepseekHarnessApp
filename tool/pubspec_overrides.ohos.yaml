@@ -1,12 +1,20 @@
 # OHOS 构建专用依赖覆盖模板(由 tool/ohos_deps.sh on 复制到仓库根生效)。
-# pub.dev 的 mobile_scanner 无 ohos 实现;此文件将其切换到 CPF-Flutter fork
-# (br_v7.1.4_ohos,基于上游 7.1.4,只增 ohos 平台实现)。
-# ⚠️ fork 的 android/ Kotlin 源在该 ref 下编译必炸(Unresolved reference 连锁,
-#    Android release 构建即栽在这),因此这份 override 只允许在 OHOS 构建时启用,
-#    Android/iOS/桌面一律走 pub.dev 原版(默认态,文件不存在)。
-# path_provider 的 OHOS fork override 常驻 pubspec.yaml(同版本号最小 diff,
-#    对其余平台无害),此处不重复声明。
+# 五件套 gitcode OHOS fork 全在此切换:mobile_scanner(扫码)/url_launcher(外链)/
+# image_picker(加图)/flutter_webrtc(P2P 数据面)/path_provider(持久化目录)。
+# ⚠️ mobile_scanner fork 的 android/ Kotlin 源在该 ref 下编译必炸(Unresolved
+#    reference 连锁,Android release 构建即栽在这),因此这份 override 只允许在
+#    OHOS 构建时启用,Android/iOS/桌面一律走 pub.dev 原版(默认态,文件不存在)。
+# path_provider:pub.dev 原版无 ohos 实现;fork(2.1.5 同版本号最小 diff,只增
+#    ohos default_package,传递解析 path_provider_ohos)按平台切换。2026-09-01
+#    从 pubspec.yaml 常驻 override 移入本文件(F-Droid:默认态 pubspec.lock
+#    零 git 源),与四件套同机制,build_ohos.sh 断言清单同步为五件套。
 dependency_overrides:
+  # ref 钉死分支头 commit(=pubspec.lock resolved-ref),防分支漂移(2026-08-16 供应链审计)
+  path_provider:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/path_provider/path_provider
+      ref: 7cc9f4cfbd464943096dc7c87288252c543df5cb # br_path_provider-v2.1.5_ohos
   mobile_scanner:
     git:
       url: https://gitcode.com/CPF-Flutter/fluttertpc_mobile_scanner.git

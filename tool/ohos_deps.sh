@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # OHOS 依赖切换:通过仓库根 pubspec_overrides.yaml(gitignored)的存在与否,
-# 决定 OHOS fork 依赖(mobile_scanner/url_launcher/image_picker/flutter_webrtc)
-# 走 pub.dev 原版(默认,Android/iOS/桌面)还是 gitcode OHOS fork。
-# fork 项的 android Kotlin 源编译必炸(mobile_scanner 实锤),故不能用
-# pubspec.yaml 常驻 override。
+# 决定 OHOS fork 依赖五件套(mobile_scanner/url_launcher/image_picker/
+# flutter_webrtc/path_provider)走 pub.dev 原版(默认,Android/iOS/桌面)还是
+# gitcode OHOS fork。fork 项的 android Kotlin 源编译必炸(mobile_scanner 实锤),
+# 故不能用 pubspec.yaml 常驻 override(F-Droid 上架另要求默认态 lock 零 git 源)。
 # 用法:
 #   ./tool/ohos_deps.sh on      # OHOS 构建前启用:cp 模板 → flutter pub get
 #   ./tool/ohos_deps.sh off     # 构建后还原:删文件 → flutter pub get

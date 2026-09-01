@@ -419,11 +419,10 @@ packages:
   path_provider:
     dependency: "direct main"
     description:
-      path: "packages/path_provider/path_provider"
-      ref: "7cc9f4cfbd464943096dc7c87288252c543df5cb"
-      resolved-ref: "7cc9f4cfbd464943096dc7c87288252c543df5cb"
-      url: "https://gitcode.com/CPF-Flutter/flutter_packages.git"
-    source: git
+      name: path_provider
+      sha256: "50c5dd5b6e1aaf6fb3a78b33f6aa3afca52bf903a8a5298f53101fdaee55bbcd"
+      url: "https://pub.dev"
+    source: hosted
     version: "2.1.5"
   path_provider_android:
     dependency: transitive
@@ -449,15 +448,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
-  path_provider_ohos:
-    dependency: transitive
-    description:
-      path: "packages/path_provider/path_provider_ohos"
-      ref: "br_path_provider-v2.1.5_ohos"
-      resolved-ref: "7cc9f4cfbd464943096dc7c87288252c543df5cb"
-      url: "https://gitcode.com/openharmony-sig/flutter_packages.git"
-    source: git
-    version: "2.2.17"
   path_provider_platform_interface:
     dependency: transitive
     description:

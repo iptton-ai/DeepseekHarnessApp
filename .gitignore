@@ -55,9 +55,12 @@ app.*.map.json
 /PROGRESS.md
 /AGENTS.md
 
-# 华为发布通道:本地发布工具链整目录不入库(Fastfile 含本机绝对路径,
-# fastlane eval 下 __dir__ 不可靠故硬编码;凭证软链同目录)。与 server/ 同哲学
-/fastlane/
+# 华为发布通道:发布工具链不入库(Fastfile 含本机绝对路径,fastlane eval 下
+# __dir__ 不可靠故硬编码;凭证软链同目录)。与 server/ 同哲学。
+# 例外:fastlane/metadata/android/ triple-t 商店元数据必须入库 —— F-Droid
+# 直接从仓库读取(2026-09-01 F-Droid 上架)。
+/fastlane/*
+!/fastlane/metadata/
 /Gemfile
 /Gemfile.lock
 
