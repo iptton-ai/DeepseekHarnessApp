@@ -364,10 +364,10 @@ class _UpgradeComposerState extends State<UpgradeComposer> {
       case TargetPlatform.windows:
       case TargetPlatform.linux:
         return true;
-      case TargetPlatform.android:
-      case TargetPlatform.iOS:
-      case TargetPlatform.fuchsia:
-      case TargetPlatform.ohos:
+      default:
+        // 不逐个枚举 android/iOS/fuchsia:TargetPlatform.ohos 是 OHOS fork
+        // 独有成员,枚举写法在上游 Flutter(F-Droid 构建)编译不过;
+        // default 下 ohos → false,与原判一致。
         return false;
     }
   }
