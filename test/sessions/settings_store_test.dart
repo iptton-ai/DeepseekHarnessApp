@@ -137,7 +137,9 @@ class _FakeSettingsHost with AlphaMuxServer {
         out[ref] = credentials[ref] ??
             <String, dynamic>{'configured': false, 'writable': true};
       }
-      await _ok(req, envelope['rpcId'] as String, {'credentials': out});
+      // alpha 宿主回裸 record({REF: view}),无 {credentials} 包裹
+      // (2026-09-01 活体实锤;归一层负责包裹)。
+      await _ok(req, envelope['rpcId'] as String, out);
       return;
     }
     if (req.method == 'POST' && path == '/api/credentials/set') {
@@ -180,7 +182,8 @@ class _FakeSettingsHost with AlphaMuxServer {
     if (req.method == 'POST' && path == '/api/llm/listConfigurableProviders') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      await _ok(req, envelope['rpcId'] as String, {'providers': providers});
+      // alpha 宿主回裸数组(归一层负责 {providers} 包裹)。
+      await _ok(req, envelope['rpcId'] as String, providers);
       return;
     }
     if (req.method == 'POST' && path == '/api/llm/discoverModels') {
@@ -231,7 +234,7 @@ class _FakeSettingsHost with AlphaMuxServer {
     pushLegacyHostFrame(payload);
   }
 
-  Future<void> _ok(HttpRequest req, String rpcId, Map<String, dynamic> value) async {
+  Future<void> _ok(HttpRequest req, String rpcId, Object value) async {
     req.response.statusCode = 200;
     req.response.headers.contentType = ContentType.json;
     req.response.write(jsonEncode(<String, dynamic>{

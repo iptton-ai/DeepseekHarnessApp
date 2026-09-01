@@ -194,17 +194,15 @@ class _FakeThemeHost with AlphaMuxServer {
     if (req.method == 'POST' && path == '/api/llm/listConfigurableProviders') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      await _ok(req, envelope['rpcId'] as String, <String, dynamic>{
-        'providers': <Map<String, dynamic>>[],
-      });
+      // alpha 宿主回裸数组(归一层负责 {providers} 包裹)。
+      await _ok(req, envelope['rpcId'] as String, <Map<String, dynamic>>[]);
       return;
     }
     if (req.method == 'POST' && path == '/api/credentials/describe') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
-      await _ok(req, envelope['rpcId'] as String, <String, dynamic>{
-        'credentials': <String, dynamic>{},
-      });
+      // alpha 宿主回裸 record(2026-09-01 活体实锤;归一层负责包裹)。
+      await _ok(req, envelope['rpcId'] as String, <String, dynamic>{});
       return;
     }
     req.response.statusCode = 404;
@@ -219,7 +217,7 @@ class _FakeThemeHost with AlphaMuxServer {
   Future<void> _ok(
     HttpRequest req,
     String rpcId,
-    Map<String, dynamic> value,
+    Object value,
   ) async {
     req.response.statusCode = 200;
     req.response.headers.contentType = ContentType.json;

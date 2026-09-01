@@ -297,6 +297,13 @@ dynamic alphaNormalizeValue(String method, dynamic value) {
         };
       }
       return value;
+    case RpcMethods.credentialsDescribe:
+      // alpha 回裸 record({REF: view});生成模型(rc.2)要 {credentials} 包裹。
+      // 已含 credentials 键 = 旧形状直通(测试假主机)。
+      if (value is Map<String, dynamic> && !value.containsKey('credentials')) {
+        return <String, dynamic>{'credentials': value};
+      }
+      return value;
     case RpcMethods.llmProviders:
       // 裸数组 → {providers:[...]};条目补 active(alpha 无此字段)。
       if (value is List) {
