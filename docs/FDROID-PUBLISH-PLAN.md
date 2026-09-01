@@ -204,4 +204,7 @@ CurrentVersionCode: 1
 
 **阶段 4(本地可做部分)**:fdroiddata 申请草稿已入库 `docs/fdroid/io.github.iptton.dshapp.yml`,与规划模板的差异:①`flutter@stable`→`flutter@3.35.7`(先例 wger/fluffychat 均用精确版本);②prebuild 追加 `tool/fdroid_prepare.sh`;③prepare 内含 pub get,去掉独立的 `--enforce-lockfile` 步骤。**MR 提交本身需要用户 GitLab 账号,fork + MR 步骤未执行**。
 
-**待用户动作**:①fork gitlab.com/fdroid/fdroiddata → 复制草稿为 metadata/io.github.iptton.dshapp.yml → 提 MR;②(可选)docker buildserver 完整复现;③F-Droid 上架后按阶段 5 走 IzzyOnDroid 补充通道。
+**待用户动作**:二选一 ——
+- **A. 一键脚本(推荐)**:在 gitlab.com 建一个具备 `api` 权限的 Personal Access Token(权限给 `api` 即可,无需更高),然后 `GITLAB_TOKEN=glpat-xxx ./tool/fdroid_submit_mr.sh`。脚本幂等:fork fdroiddata → 等导入(大仓库可达数十分钟,超时重跑续传)→ 建分支 → 提交 metadata 文件 → 对上游开跨仓 MR(token 只走环境变量不落盘)。之后在 GitLab 上盯 MR 回复即可。
+- **B. 网页手动**:登录 GitLab → fork fdroid/fdroiddata(等导入完成)→ 在 fork 里把本仓库 `docs/fdroid/io.github.iptton.dshapp.yml` 的内容提交为 `metadata/io.github.iptton.dshapp.yml`(新分支)→ 对上游 master 开 MR。
+- 另:(可选)docker buildserver 完整复现;F-Droid 过审上架后按阶段 5 走 IzzyOnDroid 补充通道。
