@@ -1,66 +1,96 @@
-# F-Droid fdroiddata 收录申请草稿 — io.github.iptton.dshapp
-#
-# 用法:本文件是**人读草稿**(带注释)。fdroiddata 收录的最终形态必须经
-# `fdroid rewritemeta` 规范式化(去注释 + 规范字段排序,CI 的 rewritemeta
-# job 强制校验):fork 后用 fdroiddata 上的 canonical 版本提 MR。
-# 2026-09-01 已实际提 MR:fdroid/fdroiddata!47495(分支 add-io.github.iptton.dshapp)。
-#
-# ⚠️ prebuild 的 $$ 语义:fdroidserver 只替换 $$name$$ 路径模式(srclib 路径);
-#    单独的 $$ 直通到 bash 被当 PID 展开(实锤:`$$flutterVersion` → `410flutterVersion`)。
-#    shell 变量一律单 $ + 双引号("$flutterVersion");同理 $$PATH$$/$$PWD$$ 也会
-#    被展开成 PID(PATH 毁掉 → env 找不到 bash),一律单 $。
-#
-# 与规划模板的差异(2026-09-01 执行时修订):
-#   ① srclibs flutter@stable → flutter@3.35.7(先例 de.wger.flutter/chat.fluffy.fluffychat
-#     均用精确上游 tag;上游 3.35 系最高 tag 为 3.35.7,.flutter-version 与之一致);
-#   ② prebuild 末尾追加 tool/fdroid_prepare.sh —— 剥离 mobile_scanner
-#     (Android 端 MLKit 闭源二进制,主仓无过审先例;fdroiddata 检索 2026-09-01,
-#     引用 mobile_scanner 的收录应用 info.zverev.ilya.every_door 即在 prebuild 剥离),
-#     相机扫码降级剪贴板粘贴,配对页「手动配对」表单不受影响;
-#   ③ prepare 脚本内已含 flutter pub get(lock 与摘行后的 pubspec 失配,
-#     不能用 --enforce-lockfile;flutter SDK 版本由 srclib + .flutter-version 钉死,
-#     与 every_door 的「prebuild 内裸 pub get」同款护栏强度);
-#   ④ License 用 GPL-3.0-only(新 SPDX 写法,fdroidserver 2.4.5 lint 实测拒绝
-#     GPL-3.0;fdroiddata 现役主流写法)。
-#
-# lint 记录(2026-09-01,fdroidserver 2.4.5):除「Categories 'Internet' is not
-# valid」外全绿 —— 该报错对 chat.fluffy.fluffychat / de.wger.flutter 等已收录
-# 应用同样出现(本地版 categories 校验共性),与生态基线一致,非本文件问题。
-
 Categories:
   - Internet
 License: GPL-3.0-only
 AuthorName: iptton
 SourceCode: https://github.com/iptton-ai/DeepseekHarnessApp
 IssueTracker: https://github.com/iptton-ai/DeepseekHarnessApp/issues
+
 AutoName: DshAPP
 
 RepoType: git
 Repo: https://github.com/iptton-ai/DeepseekHarnessApp.git
+Binaries: 
+  https://github.com/iptton-ai/DeepseekHarnessApp/releases/download/v%v/io.github.iptton.dshapp_%c.apk
 
 Builds:
   - versionName: 1.0.0
-    versionCode: 1
-    commit: v1.0.0
-    output: build/app/outputs/flutter-apk/app-release.apk
+    versionCode: 11
+    commit: edc1352f70be22af70289d309929e716ceb4f0ab
+    output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+    binary: 
+      https://github.com/iptton-ai/DeepseekHarnessApp/releases/download/v1.0.0/io.github.iptton.dshapp_11.apk
     srclibs:
       - flutter@3.35.7
     prebuild:
       - flutterVersion=$(cat .flutter-version)
-      - test -n "$flutterVersion"
-      - git -C $$flutter$$ checkout -f "$flutterVersion"
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
       - export PATH=$$flutter$$/bin:$PATH
       - ./tool/fdroid_prepare.sh
-    build:
-      - export PUB_CACHE=$(pwd)/.pub-cache
-      - $$flutter$$/bin/flutter build apk --release
+    scanignore:
+      - .pub-cache
     scandelete:
       - .pub-cache
+    build: $$flutter$$/bin/flutter build apk --release --target-platform 
+      android-armeabi-v7a --split-per-abi
+
+  - versionName: 1.0.0
+    versionCode: 12
+    commit: edc1352f70be22af70289d309929e716ceb4f0ab
+    output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+    binary: 
+      https://github.com/iptton-ai/DeepseekHarnessApp/releases/download/v1.0.0/io.github.iptton.dshapp_12.apk
+    srclibs:
+      - flutter@3.35.7
+    prebuild:
+      - flutterVersion=$(cat .flutter-version)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - export PATH=$$flutter$$/bin:$PATH
+      - ./tool/fdroid_prepare.sh
+    scanignore:
+      - .pub-cache
+    scandelete:
+      - .pub-cache
+    build: $$flutter$$/bin/flutter build apk --release --target-platform 
+      android-arm64 --split-per-abi
+
+  - versionName: 1.0.0
+    versionCode: 13
+    commit: edc1352f70be22af70289d309929e716ceb4f0ab
+    output: build/app/outputs/flutter-apk/app-x86_64-release.apk
+    binary: 
+      https://github.com/iptton-ai/DeepseekHarnessApp/releases/download/v1.0.0/io.github.iptton.dshapp_13.apk
+    srclibs:
+      - flutter@3.35.7
+    prebuild:
+      - flutterVersion=$(cat .flutter-version)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - export PATH=$$flutter$$/bin:$PATH
+      - ./tool/fdroid_prepare.sh
+    scanignore:
+      - .pub-cache
+    scandelete:
+      - .pub-cache
+    build: $$flutter$$/bin/flutter build apk --release --target-platform 
+      android-x86_64 --split-per-abi
+
+AllowedAPKSigningKeys: 
+  2b5e973aba55d2f74af219dbef25cc76825f4107c755813fdf45ec1f1af33351
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
+VercodeOperation:
+  - 10 * %c + 1
+  - 10 * %c + 2
+  - 10 * %c + 3
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
 CurrentVersion: 1.0.0
-CurrentVersionCode: 1
+CurrentVersionCode: 13
