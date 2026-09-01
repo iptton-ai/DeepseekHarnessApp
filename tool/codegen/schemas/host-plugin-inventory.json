@@ -1,6 +1,6 @@
 {
   "module": "host-plugin-inventory",
-  "dshVersion": "0.1.2-alpha.3",
+  "dshVersion": "0.1.2-alpha.4",
   "schemas": {
     "PluginInventorySnapshot": {
       "type": "object",
