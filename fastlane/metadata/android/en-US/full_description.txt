@@ -15,10 +15,12 @@ DshAPP connects ONLY to a DSH instance that you (or your organization) deploy on
 
 ## Getting started
 
-1. Install DSH on your macOS / Linux computer and run "dsh web" (see the DeepSeek Harness project)
-2. Install the dsh-mobile pairing plugin
-3. Deploy your own signaling gateway (dsh-mobile-gateway, one-click Cloudflare Worker template available)
+1. Install DSH on your macOS / Linux computer: `npm install -g @deepseek-ai/dsh` and run "dsh web" (it serves a local control panel, default http://127.0.0.1:3080). DshAPP v1.0.0 is tested against DSH 0.1.2-alpha.3 — please use this version (or a newer one from the same 0.1.2-alpha series).
+2. Install the dsh-mobile pairing plugin so phones can connect: `dsh plugin --profile web add github:iptton-ai/dsh-mobile`, then finish its setup per the plugin README (pnpm users must also run `pnpm approve-builds node-datachannel` in the profile directory and re-run the plugin install, otherwise the plugin silently fails).
+3. Deploy your own signaling gateway (dsh-gateway-worker, a one-click Cloudflare Worker template) — or use a public gateway operated by the community (https://dsh.pan2017.cn). Direct local/desktop use over Wi-Fi needs no gateway at all.
 4. Open DshAPP and scan the pairing QR code shown by "dsh web"
+
+Version compatibility: DshAPP v1.0.0 requires the DSH 0.1.2 wire protocol (tested with 0.1.2-alpha.3). Older DSH 0.1.x releases (0.1.0/0.1.1) use a different protocol and will not work.
 
 No account required. No ads. No analytics. No trackers.
 

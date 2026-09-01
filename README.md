@@ -44,7 +44,7 @@ Flutter 客户端
 - DSH 安装位置:`~/.local/lib/node_modules/@deepseek-ai/dsh/`(版本 0.1.0-rc.6)
 - 本机 GUI:`http://127.0.0.1:3080`(dsh web 默认端口)
 - 部署形态分级:桌面同机 🟢 / 手机 LAN 🟢(M6.2 起网关可跑 Mac 本机,免服务器)/ 公网 🟢(M6 起:经自部署鉴权网关,见 docs/PLAN.md ADR-0006)
-- 服务端网关:[dsh-mobile-gateway](https://github.com/iptton-ai/dsh-mobile-gateway),以 **git submodule 挂在 `gateway/`**(Mac 侧配对/隧道用 [dsh-mobile](https://github.com/iptton-ai/dsh-mobile) 插件);客户端默认地址是占位符,自用设备在配对页地址栏手输一次真实网关(或扫 dsh web 配对二维码自动带入;存凭证后不再问)
+- 服务端网关(现役):**[dsh-gateway-worker](https://github.com/iptton-ai/dsh-gateway-worker)(CF Worker)**,只做配对 + WebRTC 信令(Deploy Button 一键自部署,或指向运营者网关);Mac 侧配对/直连用 [dsh-mobile](https://github.com/iptton-ai/dsh-mobile) 插件。旧 Rust 网关 [dsh-mobile-gateway](https://github.com/iptton-ai/dsh-mobile-gateway) 已随 P2P 化退役(2026-08-28),`gateway/` submodule 仅存档。客户端默认地址是占位符,自用设备在配对页地址栏手输一次真实网关(或扫 dsh web 配对二维码自动带入;存凭证后不再问)
 
 ## 平台支持
 
@@ -72,6 +72,22 @@ Flutter 客户端
 | **远程(LAN/公网)** | ① App ② Mac 侧 dsh-mobile 插件(随 `dsh web` 起)③ CF Worker 网关(Deploy Button 一键,或指向运营者网关) | 手机随时随地连 Mac | P2P 全链路已对线上 Worker 实测;移动端 App 迁移 2026-08-28 完成 |
 
 旧中转形态(LAN 明文网关 / ssh 反向隧道 / 自托管 rust 网关 docker)已退役,本仓库自该日起不再携带中转数据面。
+
+> **注意:dsh 0.1.2-alpha 起,App 在桌面同机形态同样需要 dsh-mobile 插件** —— App 经插件的 `/pair/api/auth-url` 铸造会话 cookie,无插件的 stock dsh 上 App 全部请求 401(浏览器访问不受影响)。插件安装步骤见 [dsh-mobile README「安装」节](https://github.com/iptton-ai/dsh-mobile#安装)。
+
+## 配套版本与安装指引(平台测试 / 新用户)
+
+| 组件 | 匹配版本 | 安装 |
+|---|---|---|
+| DSH(必装) | **0.1.2-alpha.3**(App v1.0.0 实测;0.1.2-alpha 系同 wire 面) | `npm install -g @deepseek-ai/dsh` → `dsh web`(缺省 `127.0.0.1:3080`) |
+| dsh-mobile 插件(alpha 起必装) | 跟随主仓最新 | `dsh plugin --profile web add github:iptton-ai/dsh-mobile` |
+| 网关(仅远程需要) | CF Worker 形态 | 自部署 [dsh-gateway-worker](https://github.com/iptton-ai/dsh-gateway-worker)(Deploy Button 一键),或用公共网关 `dsh.pan2017.cn` |
+
+注意事项:
+
+- ⚠️ 0.1.0/0.1.1 等旧版 DSH 与 0.1.2-alpha 系 **wire 协议不兼容**,勿混用;客户端适配版本以本表与 release 说明为准。
+- dsh-mobile 装完后,pnpm ≥ 10 用户必须在 profile 目录(`~/.dsh/profiles/web`)执行 `pnpm approve-builds node-datachannel` 并重跑插件安装,否则插件**静默失效**(详见其 README)。
+- 平台审核者:F-Droid 构建剥离了扫码库(MLKit 政策),配对走剪贴板粘贴或手动输入;功能与其余渠道一致。
 
 ## 许可证与 F-Droid
 

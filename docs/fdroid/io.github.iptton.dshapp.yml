@@ -1,8 +1,14 @@
 # F-Droid fdroiddata 收录申请草稿 — io.github.iptton.dshapp
 #
-# 用法:fork gitlab.com/fdroid/fdroiddata,把本文件复制为 metadata/io.github.iptton.dshapp.yml
-# 后提交 MR(阶段 4,见 docs/FDROID-PUBLISH-PLAN.md)。本文件随仓库维护:
-# 版本升级时由发布流程同步 Builds 条目 + CurrentVersion。
+# 用法:本文件是**人读草稿**(带注释)。fdroiddata 收录的最终形态必须经
+# `fdroid rewritemeta` 规范式化(去注释 + 规范字段排序,CI 的 rewritemeta
+# job 强制校验):fork 后用 fdroiddata 上的 canonical 版本提 MR。
+# 2026-09-01 已实际提 MR:fdroid/fdroiddata!47495(分支 add-io.github.iptton.dshapp)。
+#
+# ⚠️ prebuild 的 $$ 语义:fdroidserver 只替换 $$name$$ 路径模式(srclib 路径);
+#    单独的 $$ 直通到 bash 被当 PID 展开(实锤:`$$flutterVersion` → `410flutterVersion`)。
+#    shell 变量一律单 $ + 双引号("$flutterVersion");同理 $$PATH$$/$$PWD$$ 也会
+#    被展开成 PID(PATH 毁掉 → env 找不到 bash),一律单 $。
 #
 # 与规划模板的差异(2026-09-01 执行时修订):
 #   ① srclibs flutter@stable → flutter@3.35.7(先例 de.wger.flutter/chat.fluffy.fluffychat
@@ -41,14 +47,14 @@ Builds:
       - flutter@3.35.7
     prebuild:
       - flutterVersion=$(cat .flutter-version)
-      - '[[ $$flutterVersion ]]'
-      - git -C $$flutter$$ checkout -f $$flutterVersion
-      - export PUB_CACHE=$$PWD$$/.pub-cache
+      - test -n "$flutterVersion"
+      - git -C $$flutter$$ checkout -f "$flutterVersion"
+      - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
-      - export PATH=$$flutter$$/bin:$$PATH$$
+      - export PATH=$$flutter$$/bin:$PATH
       - ./tool/fdroid_prepare.sh
     build:
-      - export PUB_CACHE=$$PWD$$/.pub-cache
+      - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter build apk --release
     scandelete:
       - .pub-cache

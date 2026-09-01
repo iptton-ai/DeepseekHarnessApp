@@ -31,6 +31,11 @@ void main() {
   // 再匹配,其余 <域> 形态(网关/面板等)仍全部命中。2026-08-19 隐私门
   // URL 转正式地址时开。
   const publicAppsSite = 'apps.' + 'yltech' + '.store';
+  // 公共网关豁免(2026-09-01):dsh.pan2017.cn(P2P-only CF Worker)经
+  // 公众号文章对外发布、面向全体用户提供接入,与上方 apps 站同理不算泄漏。
+  // 只豁免这一个子域整串;zone 内其余主机(面板/内部服务)仍被
+  // 'pan2017' 模式拦截。
+  const publicGateway = 'dsh.pan' + '2017' + '.cn';
   // 防自伤自检:模式若被批量替换腐化成占位符本身,必须炸,不许静默通过。
   final neutralized = {'dsh.' + 'example' + '.com', 'example' + '.com'};
   final corrupted = patterns.where(neutralized.contains).toList();
@@ -64,7 +69,9 @@ void main() {
       continue;
     }
     for (var i = 0; i < lines.length; i++) {
-      final line = lines[i].replaceAll(publicAppsSite, '');
+      final line = lines[i]
+          .replaceAll(publicAppsSite, '')
+          .replaceAll(publicGateway, '');
       for (final p in patterns) {
         if (line.contains(p)) offenders.add('$rel:${i + 1} 命中敏感模式');
       }
