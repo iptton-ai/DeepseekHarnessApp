@@ -57,10 +57,10 @@ Flutter 客户端
 
 ### OHOS 构建要点
 
-- SDK:OHOS fork(`3.35.8-ohos-1.0.1`,即本机默认 flutter);工具链 DevEco(ohpm/hvigor/hdc)。
-- 依赖:pub.dev 的 `path_provider` 无 ohos 实现 —— `pubspec.yaml` 以 `dependency_overrides` 指到 gitcode 镜像 [CPF-Flutter/flutter_packages](https://gitcode.com/CPF-Flutter/flutter_packages) 分支 `br_path_provider-v2.1.5_ohos`(同版本号只增 ohos 声明,传递解析 `path_provider_ohos`,来源 openharmony-sig 同名分支)。其余依赖(WS/dart:io/HttpClient)ohos 原生可用。
+- SDK:OHOS fork(`3.35.8-ohos-1.0.1`,即本机默认 flutter;上游对齐 tag 3.35.7);工具链 DevEco(ohpm/hvigor/hdc)。
+- 依赖:OHOS 平台实现缺失的五件套(mobile_scanner/url_launcher/image_picker/flutter_webrtc/path_provider)统一由 `tool/ohos_deps.sh on|off` 按平台切换 —— 默认态走 pub.dev 纯净依赖(`pubspec.lock` 零 git 源,F-Droid 构建前提),OHOS 构建前 `on` 生成 gitignored `pubspec_overrides.yaml` 切到 gitcode 镜像(日常用 `tool/build_ohos.sh` 一键包装,自动往返)。其余依赖(WS/dart:io/HttpClient)ohos 原生可用。
 - 首次构建:DevEco 打开 `ohos/` 配一次调试签名(File → Project Structure → Signing Configs 勾 *Automatically generate signature*),之后 `flutter build hap --debug` 即可(签名材料是账号维度,CLI 无法代办)。
-- mobile_scanner 无 ohos 实现:配对页扫码入口仅 Android/iOS 可见,ohos 走剪贴板粘贴(落地页「复制」流程),无编译阻塞。
+- mobile_scanner 的 OHOS 实现走 CPF-Flutter fork(同上切换机制);F-Droid 构建则整体剥离 mobile_scanner(Android 端 MLKit 闭源二进制不过收录政策),扫码降级剪贴板/手输,见 `tool/fdroid_prepare.sh`。
 
 ## 开源使用者要装几件?(部署拓扑)
 
@@ -72,6 +72,12 @@ Flutter 客户端
 | **远程(LAN/公网)** | ① App ② Mac 侧 dsh-mobile 插件(随 `dsh web` 起)③ CF Worker 网关(Deploy Button 一键,或指向运营者网关) | 手机随时随地连 Mac | P2P 全链路已对线上 Worker 实测;移动端 App 迁移 2026-08-28 完成 |
 
 旧中转形态(LAN 明文网关 / ssh 反向隧道 / 自托管 rust 网关 docker)已退役,本仓库自该日起不再携带中转数据面。
+
+## 许可证与 F-Droid
+
+- 许可证:**GPL-3.0**(根目录 `LICENSE`;`gateway/` 子模块同许可)。隐私政策:应用内首启隐私门同款文本,公开页 [apps.yltech.store/dshapp/privacy.html](https://apps.yltech.store/dshapp/privacy.html) —— 要点:本应用不收集、不中转任何数据,业务流量只在你的手机与你自己的电脑之间。
+- [F-Droid](https://f-droid.org) 收录进行中:fdroiddata 收录申请草稿在 `docs/fdroid/io.github.iptton.dshapp.yml`,行动规划与执行记录见 `docs/FDROID-PUBLISH-PLAN.md`。
+- F-Droid 构建与上游发布的唯一差异:剥离 mobile_scanner(Android 端拉 MLKit 闭源二进制,不过 F-Droid 收录政策),配对改用剪贴板粘贴/手动输入;由 `tool/fdroid_prepare.sh` 在 fdroid 构建的 prebuild 阶段执行,日常构建不受影响。
 
 ## 工作规则
 
