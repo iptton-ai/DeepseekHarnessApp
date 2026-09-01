@@ -1,0 +1,5 @@
+First release on F-Droid.
+
+DshAPP connects your phone to your own self-hosted DeepSeek Harness (DSH) agent: realtime chat with approvals and question forms, model switching, session management, dynamic plugins, and QR pairing with a peer-to-peer (WebRTC) data path.
+
+Note: in this F-Droid build the proprietary MLKit barcode scanner is replaced with clipboard-paste and manual pairing; everything else is identical to the upstream releases.

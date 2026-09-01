@@ -1,0 +1,25 @@
+DshAPP is a free and open-source native client for DeepSeek Harness (DSH) — a plugin-based AI agent harness that you run on your own computer. It puts your own agent in your pocket: chat with it, approve its actions, answer its questions, switch models and manage plugins — from your phone, wherever you are.
+
+## What it does
+
+• Realtime chat with your own DSH agent: streaming responses, markdown, code blocks, images
+• Approval cards and interactive question forms — the agent never acts on your machine unattended
+• Session management: workspace folders, history, search, archive, export
+• Model switching and permission presets per session
+• Dynamic Cordis plugins: inspect, run, update and approve plugins from the app
+• QR-code pairing, with the data path going peer-to-peer (WebRTC) directly between your phone and your computer
+
+## What it talks to
+
+DshAPP connects ONLY to a DSH instance that you (or your organization) deploy on your own hardware. There is no third-party cloud in the middle: pairing and signaling go through a gateway under your control (one-click deploy to Cloudflare Workers, or self-hosted), and the actual traffic flows directly between your phone and your computer over WebRTC. Your conversations, code and files never pass through any server operated by us.
+
+## Getting started
+
+1. Install DSH on your macOS / Linux computer and run "dsh web" (see the DeepSeek Harness project)
+2. Install the dsh-mobile pairing plugin
+3. Deploy your own signaling gateway (dsh-mobile-gateway, one-click Cloudflare Worker template available)
+4. Open DshAPP and scan the pairing QR code shown by "dsh web"
+
+No account required. No ads. No analytics. No trackers.
+
+License: GPL-3.0. Source code: https://github.com/iptton-ai/DeepseekHarnessApp
