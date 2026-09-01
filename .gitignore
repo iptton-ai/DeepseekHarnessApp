@@ -73,5 +73,9 @@ app.*.map.json
 # 上架物料(AGC 文案含真实域名/截图,本地维护;入库前需占位符化)
 /docs/store/
 
+# Android 发布签名:key.properties 指向仓外 keystore(~/.dsh/keystores/),
+# fdroid Binaries 流程要求开发者签名;泄漏 = 应用身份永久丢失,绝不入库
+/android/key.properties
+
 # 本地备份文件
 *.backup
