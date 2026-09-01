@@ -191,12 +191,16 @@ CurrentVersionCode: 1
 
 - `.flutter-version` = **3.35.7**(偏差:原计划写本机版本 3.35.8,但上游 flutter/flutter tag 只到 3.35.7 —— 本机 OHOS fork 的 "3.35.8-ohos-1.0.1" 是 CPF 自家编号不是上游 tag;srclib checkout 需要真实上游 tag)。
 - path_provider override 移位完成:pubspec.yaml 不再含 `dependency_overrides`;五件套(fork 依赖 +path_provider 第五项)全走 `tool/ohos_deps.sh on|off`;`build_ohos.sh` 防坏包断言扩到五件套;默认态 `pubspec.lock` **`grep -c "source: git"` == 0** 已验证,`flutter build apk --release` 通过(114.7MB,libwebrtc 四 ABI 所致)。
+- **on/off 循环暴露并修复两个机制缺口(2026-09-01 实踩)**:①`build_ohos.sh` 的 off trap 注册在 `on` 之后,`on` 失败时 trap 未挂上 → overrides 残留(trap 前移修复);②on 态 pub get 把 lock 五件套条目改写成 git 源后,off 重解析无从恢复 hosted 版本 → 全量重解漂移(flutter_webrtc 1.6.0→1.6.0+hotfix.1、js 0.7.2→0.6.7),现 on 前快照 lock(`.pubspec.lock.pre-ohos`,gitignored)、off 按快照 `--enforce-lockfile` 复原,实测 off 后 `git diff pubspec.lock` 为空。
+- **OHOS on 态完整 hap 构建今天未能复验(环境侧,与本批改动无关)**:flutter_webrtc OHOS fork(gitcode fluttertpc_flutter_webrtc@7877553)的 `ohos/libs/arm64-v8a/libohos_webrtc.so` 是 git-lfs 对象且**远端已丢**(smudge 报 `remote missing object`,本机全盘也无副本)——on 态 pub get 在 checkout 该 fork 时失败。已用 `GIT_LFS_SKIP_SMUDGE=1` 完成五件套解析验证(on 态 lock 五件套全=git 源、断言全过、off 后 lock 逐字节复原);完整 hap 链路以 2026-08-29 同 ref 集合的构建记录为准,待 gitcode 侧 LFS 对象恢复后跑 `./tool/build_ohos.sh --debug` 补验。
 - secrets 扫描:**无泄漏**。fastlane/(含 huawei_api_client.json)、server/、docs/store/ 一直整目录 gitignore,从未入库,无需轮换;跟踪文件人工 grep password/secret/token 命中 4 处全是测试假数据;商店截图逐张目检,**docs/store/screenshots/multihost.png 含真实网关域名,已从 F-Droid 截图集排除**(其余 6 张干净,见阶段 2)。
 - tag:见下「待验证后打 tag」。
 
 **阶段 2 完成**:`fastlane/metadata/android/en-US/` 齐备 —— title(DshAPP)/short_description(79 字符)/full_description/changelogs/1.txt/icon.png(512×512 自 singleman_icon_master)/phoneScreenshots ×6(1320×2856 真机截图:聊天/配对/侧栏/插件/命令/设置)。`.gitignore` 从 `/fastlane/` 改为 `/fastlane/*` + `!/fastlane/metadata/`(工具链仍不入库, triple-t 元数据入库 —— F-Droid 直接读仓库)。
 
-**阶段 3(本地可做部分)**:干净 clone 验证 = git worktree 从发布 commit 执行 pub get + `flutter build apk --release`(结果见下方补记);`fdroid lint` 用 venv fdroidserver 对草稿 yml 校验(结果见下方补记)。完整 buildserver docker 复现(数十 GB)留作用户可选动作。
+**阶段 3(本地可做部分)**:干净 clone 验证 = git worktree 从发布 commit(de39625)双态执行 —— ①纯净态:`pub get` 零 git 源 + `flutter build apk --release` 过(114.7MB);②fdroid 态:`tool/fdroid_prepare.sh` 后 lock/pubspec 无 mobile_scanner、扫码页无扫码引用,`build apk --release` 过且 **98.0MB(−16.7MB = MLKit 原生库确实消失)**,android 构建面 grep mlkit 零命中。`fdroid lint`(venv fdroidserver 2.4.5):License 修为 GPL-3.0-only 后仅剩「Categories 'Internet' not valid」—— 对 fluffychat/wger 等已收录应用同报,系本地版 categories 校验共性,非草稿问题。完整 buildserver docker 复现(数十 GB)留作用户可选动作。
+
+**阶段 5(本机可做部分)**:隐私政策说明已放 README(公开政策页链接 + 「不收集不中转」一句话);每次更新打 tag 与 IzzyOnDroid 流程已写入本节待办。
 
 **阶段 4(本地可做部分)**:fdroiddata 申请草稿已入库 `docs/fdroid/io.github.iptton.dshapp.yml`,与规划模板的差异:①`flutter@stable`→`flutter@3.35.7`(先例 wger/fluffychat 均用精确版本);②prebuild 追加 `tool/fdroid_prepare.sh`;③prepare 内含 pub get,去掉独立的 `--enforce-lockfile` 步骤。**MR 提交本身需要用户 GitLab 账号,fork + MR 步骤未执行**。
 

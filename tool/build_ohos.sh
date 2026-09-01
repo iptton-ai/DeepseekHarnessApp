@@ -16,10 +16,13 @@ if [[ ! -d "$DEVECO_SDK_HOME" ]]; then
   exit 1
 fi
 
-./tool/ohos_deps.sh on
+# trap 必须先于 on 注册:若 on(内含 flutter pub get)失败,set -e 直接退出,
+# 后注册的 trap 挂不上 → pubspec_overrides.yaml 残留(2026-09-01 实踩)。
 trap './tool/ohos_deps.sh off' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+./tool/ohos_deps.sh on
 
 # 防静默坏包:OHOS fork 依赖五件套(mobile_scanner 扫码/url_launcher 外链/
 # image_picker 加图/flutter_webrtc P2P 数据面/path_provider 持久化目录)必须
