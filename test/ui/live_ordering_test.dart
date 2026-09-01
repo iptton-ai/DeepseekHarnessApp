@@ -2,6 +2,8 @@
 // 复现用户报告:「用户主动发的消息永远显示在最低(视觉上最后一条)」。
 // 场景 A:静止会话直接发送。场景 B:运行中排队发送(web 对齐后恒 queue)。
 // 宿主不可达时 skip(活体靶机不在就别红)。
+// 注意:活体会话会真实出现在宿主侧栏(常由 dsh-update-watch 定时升级验证触发),
+// 所有 prompt 一律带 liveTag 前缀 —— 侧栏标题与消息里一眼可辨是自动化残留,可放心删除。
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,9 @@ import 'package:singleman/sessions/session_store.dart';
 import 'package:singleman/ui/chat_view_model.dart';
 
 const base = 'http://127.0.0.1:3080';
+
+// 活体消息统一标记:说明本会话是 dsh-update-watch 升级验证链路的自动化产物,非人工发送。
+const liveTag = '【dsh-update-watch·活体测试】升级验证自动消息,非人工发送,会话可删:';
 
 String _render(List<ChatNode> nodes) => nodes
     .map((n) => switch (n) {
@@ -63,7 +68,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 600));
 
     // 场景 A:静止会话直接发送。
-    final sent1 = await store.promptText(sid, '请只回复四个字:第一轮完成', clientTimeZone: 'UTC');
+    final sent1 = await store.promptText(sid, '$liveTag 请只回复四个字:第一轮完成', clientTimeZone: 'UTC');
     expect(sent1.accepted, isTrue);
     // 等 user/message + assistant/message 都到。
     var t0 = DateTime.now();
@@ -81,13 +86,13 @@ void main() {
     print('A 轮终态: ' + _render(vm.nodes));
 
     // 场景 B:新开一轮,运行中排队发第二条(恒 queue,对齐 web)。
-    await store.promptText(sid, '请从 1 慢数到 15,每个数单独一行,不要做别的', clientTimeZone: 'UTC');
+    await store.promptText(sid, '$liveTag 请从 1 慢数到 15,每个数单独一行,不要做别的', clientTimeZone: 'UTC');
     await Future<void>.delayed(const Duration(seconds: 4)); // 等它跑起来
     final runningNow = store.currentSummaries
         .firstWhere((s) => s.sessionId == sid)
         .running;
     print('B 轮运行中 running=' + runningNow.toString());
-    unawaited(vm.send('数完后请回复四个字:第二轮完成', (id, text) {
+    unawaited(vm.send('$liveTag 数完后请回复四个字:第二轮完成', (id, text) {
       return store.promptText(id, text, clientTimeZone: 'UTC');
     }));
     // 观察:发送后 2s(占位期)、turn 结束后。
