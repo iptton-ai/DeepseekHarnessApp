@@ -199,22 +199,21 @@ class _FakeSettingsHost with AlphaMuxServer {
         discoverRequests.add(<String, dynamic>{...args, ...request}
           ..remove('request'));
       }
-      await _ok(req, envelope['rpcId'] as String, {
-        'models': [
-          <String, dynamic>{
-            'id': 'glm-4.7',
-            'name': 'GLM-4.7',
-            'contextWindow': 204800,
-            'maxTokens': 131072,
-          },
-          <String, dynamic>{
-            'id': 'glm-5.3',
-            'name': 'GLM-5.3',
-            'contextWindow': 1000000,
-            'maxTokens': 131072,
-          },
-        ],
-      });
+      // alpha 宿主回裸数组(归一层负责 {models} 包裹)。
+      await _ok(req, envelope['rpcId'] as String, [
+        <String, dynamic>{
+          'id': 'glm-4.7',
+          'name': 'GLM-4.7',
+          'contextWindow': 204800,
+          'maxTokens': 131072,
+        },
+        <String, dynamic>{
+          'id': 'glm-5.3',
+          'name': 'GLM-5.3',
+          'contextWindow': 1000000,
+          'maxTokens': 131072,
+        },
+      ]);
       return;
     }
     if (req.method == 'POST' && path == '/api/settings/openSettingsDocument') {

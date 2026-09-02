@@ -58,6 +58,8 @@ class _FakeHost with AlphaMuxServer {
     if (req.method == 'POST' && path == '/api/agentPresets/list') {
       listRequests += 1;
       final envelope = await _readJson(req);
+      // alpha 宿主 roster = {presets, authorable},无 hasDocument
+      // (快照 AgentPresetRoster;归一层负责补形)。
       await _respond(req, {
         'type': 'server-response',
         'rpcId': envelope['rpcId'],
@@ -66,7 +68,6 @@ class _FakeHost with AlphaMuxServer {
           'value': <String, dynamic>{
             'presets': presets,
             'authorable': false,
-            'hasDocument': false,
           },
         },
       });
@@ -77,12 +78,13 @@ class _FakeHost with AlphaMuxServer {
       lastSelectPayload =
           ((envelope['payload'] as Map<String, dynamic>)['args'] as Map<String, dynamic>)
               .cast<String, dynamic>();
+      // alpha 宿主回裸 string(选中的 preset id;归一层包 {agentPreset})。
       await _respond(req, {
         'type': 'server-response',
         'rpcId': envelope['rpcId'],
         'result': {
           'ok': true,
-          'value': <String, dynamic>{'agentPreset': 'minimal'},
+          'value': 'minimal',
         },
       });
       return;
@@ -146,7 +148,7 @@ void main() {
       await host.stop();
     });
 
-    test('list:解析 presets/authorable/hasDocument', () async {
+    test('list:解析 presets/authorable/hasDocument(宿主裸 roster 归一)', () async {
       final value = await store.list();
       expect(value.presets, hasLength(2));
       expect(value.presets[0].id, 'standard');
@@ -154,6 +156,8 @@ void main() {
       expect(value.presets[0].isDefault, isTrue);
       expect(value.presets[1].isDefault, isFalse);
       expect(value.authorable, isFalse);
+      // hasDocument 宿主不回(App 无消费方),归一层用 authorable 补形。
+      expect(value.hasDocument, isFalse);
       expect(store.listCalls, 1);
     });
 

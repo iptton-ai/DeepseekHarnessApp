@@ -297,11 +297,31 @@ dynamic alphaNormalizeValue(String method, dynamic value) {
         };
       }
       return value;
+    case RpcMethods.agentPresetList:
+      // alpha roster = {presets, authorable}(快照 AgentPresetRoster 佐证);
+      // 生成模型(rc.2)多要一个 hasDocument(App 无消费方,用 authorable
+      // 补形)。已含键直通。
+      if (value is Map<String, dynamic> && !value.containsKey('hasDocument')) {
+        return <String, dynamic>{...value, 'hasDocument': value['authorable'] == true};
+      }
+      return value;
+    case RpcMethods.agentPresetSelect:
+      // alpha 回裸 string(选中的 preset id)→ {agentPreset} 包裹。
+      if (value is String) {
+        return <String, dynamic>{'agentPreset': value};
+      }
+      return value;
     case RpcMethods.credentialsDescribe:
       // alpha 回裸 record({REF: view});生成模型(rc.2)要 {credentials} 包裹。
       // 已含 credentials 键 = 旧形状直通(测试假主机)。
       if (value is Map<String, dynamic> && !value.containsKey('credentials')) {
         return <String, dynamic>{'credentials': value};
+      }
+      return value;
+    case RpcMethods.llmDiscoverModels:
+      // alpha 回裸数组(快照 result = array)→ {models:[...]} 包裹。
+      if (value is List) {
+        return <String, dynamic>{'models': value};
       }
       return value;
     case RpcMethods.llmProviders:
