@@ -1,6 +1,6 @@
 {
   "module": "api-workspace-controller",
-  "dshVersion": "0.1.2-alpha.4",
+  "dshVersion": "0.1.2-alpha.5",
   "schemas": {
     "directoryPicker/createDirectory:path": {
       "type": "string"
