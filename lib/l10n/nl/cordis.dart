@@ -290,4 +290,7 @@ class CordisNl implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(niet-tekstueel bericht)';
+  @override
+  String get degradedSkills => 'Vaardighedencatalogus kon niet laden; alleen opdrachten';
+
 }

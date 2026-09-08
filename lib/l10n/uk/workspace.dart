@@ -130,4 +130,7 @@ class WorkspaceUk implements WorkspaceL10n {
 
   @override
   String get noJobs => 'Немає фонових завдань';
+  @override
+  String get loadFailedSessions => 'Список сеансів тимчасово недоступний';
+
 }

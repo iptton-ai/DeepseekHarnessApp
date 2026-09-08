@@ -117,4 +117,7 @@ class WorkspaceIt implements WorkspaceL10n {
 
   @override
   String get noJobs => "Nessun lavoro in background";
+  @override
+  String get loadFailedSessions => 'L’elenco delle sessioni è temporaneamente non disponibile';
+
 }

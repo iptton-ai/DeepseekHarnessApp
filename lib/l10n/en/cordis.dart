@@ -278,4 +278,7 @@ class CordisEn implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(non-text message)';
+  @override
+  String get degradedSkills => 'Skill catalog failed to load; showing commands only';
+
 }

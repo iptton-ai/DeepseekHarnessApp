@@ -116,4 +116,7 @@ class WorkspaceFr implements WorkspaceL10n {
 
   @override
   String get noJobs => "Aucune tâche en arrière-plan";
+  @override
+  String get loadFailedSessions => 'La liste des sessions est momentanément indisponible';
+
 }

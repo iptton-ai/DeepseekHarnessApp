@@ -107,4 +107,7 @@ class WorkspaceEn implements WorkspaceL10n {
 
   @override
   String get noJobs => 'No background jobs';
+  @override
+  String get loadFailedSessions => 'Session list is unavailable right now';
+
 }

@@ -516,5 +516,11 @@ class ChatEn implements ChatL10n {
   // ── Deliverables row ──
   @override
   String deliverablesMore(int more) => "+$more files";
+  // ── 一次性操作失败兜底(网络断开时的用户可见反馈)──
+  @override
+  String actionFailed(Object error) => 'Operation failed: $error';
+
+  @override
+  String loadOlderFailed(Object error) => 'Failed to load earlier messages: $error';
 
 }

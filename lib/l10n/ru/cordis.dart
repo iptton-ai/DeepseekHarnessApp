@@ -300,4 +300,7 @@ class CordisRu implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(нетекстовое сообщение)';
+  @override
+  String get degradedSkills => 'Не удалось загрузить каталог навыков; только команды';
+
 }

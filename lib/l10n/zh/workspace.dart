@@ -105,4 +105,7 @@ class WorkspaceZh implements WorkspaceL10n {
 
   @override
   String get noJobs => '无后台任务';
+  @override
+  String get loadFailedSessions => '会话列表暂时无法加载';
+
 }

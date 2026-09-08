@@ -111,4 +111,7 @@ class WorkspaceNl implements WorkspaceL10n {
 
   @override
   String get noJobs => 'Geen achtergrondtaken';
+  @override
+  String get loadFailedSessions => 'Sessielijst is momenteel niet beschikbaar';
+
 }

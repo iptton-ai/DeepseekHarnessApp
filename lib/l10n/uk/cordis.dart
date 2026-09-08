@@ -304,4 +304,7 @@ class CordisUk implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(нетекстове повідомлення)';
+  @override
+  String get degradedSkills => 'Не вдалося завантажити каталог навичок; лише команди';
+
 }

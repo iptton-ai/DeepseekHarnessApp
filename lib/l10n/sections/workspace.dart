@@ -119,4 +119,8 @@ abstract class WorkspaceL10n {
 
   /// 任务为空时的空态文案。
   String get noJobs;
+
+  /// 断网且列表尚无数据时的错误态文案(配「立即重连」按钮;
+  /// 代替误导性的无限加载转圈)。
+  String get loadFailedSessions;
 }

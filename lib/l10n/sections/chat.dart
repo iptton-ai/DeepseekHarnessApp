@@ -700,4 +700,12 @@ abstract class ChatL10n {
   /// 剩余计数 chip(布局测量依赖其宽度,文案改动会改变截断点,属正常)。
   String deliverablesMore(int more);
 
+  // ── 一次性操作失败兜底(网络断开/宿主拒绝时的用户可见反馈)──
+
+  /// 通用一次性操作失败(新建会话/重命名/归档/导出/切模型/取消/排序落盘
+  /// 等),带底层异常原文;SnackBar 呈现,通常配「重试」动作。
+  String actionFailed(Object error);
+
+  /// 「加载更早」失败横幅(区别于首屏装载失败;按钮恢复可点即重试入口)。
+  String loadOlderFailed(Object error);
 }

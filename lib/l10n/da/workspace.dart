@@ -114,4 +114,7 @@ class WorkspaceDa implements WorkspaceL10n {
 
   @override
   String get noJobs => 'Ingen baggrundsjob';
+  @override
+  String get loadFailedSessions => 'Sessionslisten er i øjeblikket utilgængelig';
+
 }

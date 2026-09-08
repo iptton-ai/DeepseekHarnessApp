@@ -113,4 +113,7 @@ class WorkspaceEs implements WorkspaceL10n {
 
   @override
   String get noJobs => 'No hay tareas en segundo plano';
+  @override
+  String get loadFailedSessions => 'La lista de sesiones no está disponible ahora mismo';
+
 }

@@ -129,4 +129,7 @@ class WorkspaceRu implements WorkspaceL10n {
 
   @override
   String get noJobs => 'Нет фоновых задач';
+  @override
+  String get loadFailedSessions => 'Список сеансов временно недоступен';
+
 }

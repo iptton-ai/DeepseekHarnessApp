@@ -273,4 +273,7 @@ abstract class CordisL10n {
 
   /// 队列项预览:非文本消息占位。
   String get previewNonTextMessage;
+
+  /// 命令菜单降级:技能目录拉取失败(命令可用,技能组缺席)。
+  String get degradedSkills;
 }

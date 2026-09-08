@@ -551,4 +551,11 @@ class ChatIt implements ChatL10n {
   @override
   String deliverablesMore(int more) =>
       more == 1 ? "+ 1 file" : "+ $more file";
+  // ── 一次性操作失败兜底(网络断开时的用户可见反馈)──
+  @override
+  String actionFailed(Object error) => 'Operazione non riuscita: $error';
+
+  @override
+  String loadOlderFailed(Object error) => 'Impossibile caricare i messaggi precedenti: $error';
+
 }

@@ -295,4 +295,7 @@ class CordisDe implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(Nicht-Text-Nachricht)';
+  @override
+  String get degradedSkills => 'Fähigkeitskatalog konnte nicht geladen werden; nur Befehle';
+
 }

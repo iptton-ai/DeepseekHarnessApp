@@ -130,4 +130,7 @@ class WorkspacePl implements WorkspaceL10n {
 
   @override
   String get noJobs => 'Brak zadań w tle';
+  @override
+  String get loadFailedSessions => 'Lista sesji jest chwilowo niedostępna';
+
 }

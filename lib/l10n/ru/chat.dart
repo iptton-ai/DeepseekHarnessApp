@@ -549,4 +549,11 @@ class ChatRu implements ChatL10n {
   @override
   String deliverablesMore(int more) =>
       '+$more ${_p(more, 'файл', 'файла', 'файлов')}';
+  // ── 一次性操作失败兜底(网络断开时的用户可见反馈)──
+  @override
+  String actionFailed(Object error) => 'Не удалось выполнить операцию: $error';
+
+  @override
+  String loadOlderFailed(Object error) => 'Не удалось загрузить более ранние сообщения: $error';
+
 }

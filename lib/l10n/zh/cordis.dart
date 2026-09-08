@@ -266,4 +266,7 @@ class CordisZh implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(非文本消息)';
+  @override
+  String get degradedSkills => '技能目录加载失败，仅显示命令';
+
 }

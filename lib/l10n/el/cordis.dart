@@ -314,4 +314,7 @@ class CordisEl implements CordisL10n {
   @override
   String get previewNonTextMessage =>
       '(μήνυμα μη κειμένου)';
+  @override
+  String get degradedSkills => 'Αποτυχία φόρτωσης καταλόγου δεξιοτήτων· μόνο εντολές';
+
 }

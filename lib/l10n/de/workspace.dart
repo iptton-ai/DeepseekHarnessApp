@@ -115,4 +115,7 @@ class WorkspaceDe implements WorkspaceL10n {
 
   @override
   String get noJobs => 'Keine Hintergrundjobs';
+  @override
+  String get loadFailedSessions => 'Sitzungsliste ist derzeit nicht verfügbar';
+
 }

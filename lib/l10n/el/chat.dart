@@ -573,5 +573,11 @@ class ChatEl implements ChatL10n {
   @override
   String deliverablesMore(int more) =>
       more == 1 ? '+1 αρχείο' : '+$more αρχεία';
+  // ── 一次性操作失败兜底(网络断开时的用户可见反馈)──
+  @override
+  String actionFailed(Object error) => 'Η ενέργεια απέτυχε: $error';
+
+  @override
+  String loadOlderFailed(Object error) => 'Αποτυχία φόρτωσης προηγούμενων μηνυμάτων: $error';
 
 }

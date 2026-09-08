@@ -295,4 +295,7 @@ class CordisDa implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(ikke-tekstbesked)';
+  @override
+  String get degradedSkills => 'Kunne ikke indlæse færdighedskataloget; kun kommandoer';
+
 }

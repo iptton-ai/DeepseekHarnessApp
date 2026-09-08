@@ -112,4 +112,7 @@ class WorkspaceSv implements WorkspaceL10n {
 
   @override
   String get noJobs => 'Inga bakgrundsjobb';
+  @override
+  String get loadFailedSessions => 'Sessionslistan är inte tillgänglig just nu';
+
 }

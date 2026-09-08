@@ -121,4 +121,7 @@ class WorkspaceEl implements WorkspaceL10n {
 
   @override
   String get noJobs => 'Χωρίς εργασίες παρασκηνίου';
+  @override
+  String get loadFailedSessions => 'Η λίστα συνεδριών δεν είναι διαθέσιμη αυτή τη στιγμή';
+
 }

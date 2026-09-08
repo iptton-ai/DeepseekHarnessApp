@@ -280,4 +280,7 @@ class CordisEs implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(mensaje no textual)';
+  @override
+  String get degradedSkills => 'No se pudo cargar el catálogo de habilidades; solo comandos';
+
 }

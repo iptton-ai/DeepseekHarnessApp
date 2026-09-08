@@ -490,5 +490,11 @@ class ChatZh implements ChatL10n {
   // ── 产出文件行 ──
   @override
   String deliverablesMore(int more) => '+$more 个文件';
+  // ── 一次性操作失败兜底(网络断开时的用户可见反馈)──
+  @override
+  String actionFailed(Object error) => '操作失败：$error';
+
+  @override
+  String loadOlderFailed(Object error) => '加载更早消息失败：$error';
 
 }

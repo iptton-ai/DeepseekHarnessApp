@@ -292,4 +292,7 @@ class CordisSv implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(meddelande som inte är text)';
+  @override
+  String get degradedSkills => 'Kunskapskatalogen kunde inte läsas in; endast kommandon';
+
 }

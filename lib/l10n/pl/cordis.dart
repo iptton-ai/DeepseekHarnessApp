@@ -306,4 +306,7 @@ class CordisPl implements CordisL10n {
 
   @override
   String get previewNonTextMessage => '(wiadomość nietekstowa)';
+  @override
+  String get degradedSkills => 'Nie udało się wczytać katalogu umiejętności; tylko polecenia';
+
 }
