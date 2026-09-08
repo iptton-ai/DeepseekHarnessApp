@@ -111,7 +111,16 @@ Future<void> main() async {
     final sessions = store.currentSummaries;
     expect(sessions, isNotEmpty,
         reason: '活体主机应至少有一个会话(手动开一个再跑)');
-    final target = sessions.first.sessionId;
+    // 子会话必须用 durable parent address 寻址(否则 agent-busy),普通
+    // session/follow 只认非 subagent 会话 —— 目录顺序随宿主状态变化,
+    // 不能假定首行可用。
+    final ordinary = sessions
+        .where((s) => s.origin != 'subagent')
+        .map((s) => s.sessionId)
+        .toList();
+    expect(ordinary, isNotEmpty,
+        reason: '活体主机应至少有一个非 subagent 会话');
+    final target = ordinary.first;
     await store.loadHistory(target).timeout(const Duration(seconds: 20));
     final log = store.logFor(target);
     expect(log.events, isNotEmpty);
@@ -135,6 +144,48 @@ Future<void> main() async {
     store.start();
     final wss = await store.workspaces.first.timeout(const Duration(seconds: 10));
     expect(wss, isA<List<WorkspaceView>>());
+  }, skip: skip);
+
+  test('commands/execute accepts submittedAttachments (0.1.3-alpha.2 rename)', () async {
+    // 0.1.3-alpha.2 把该端点的必填参数 images 改名为 submittedAttachments
+    // (项也变为 {type:'image'|'file'} 判别联合)。未知命令在参数描述符校验
+    // **之后**由处理器返回 undefined(ok:true 无 value),不写任何日志 ——
+    // 因此这条探针既能真实校验参数面,又零副作用。
+    final auth = HostAuth(baseUri: Uri.parse(base));
+    addTearDown(auth.dispose);
+    final api = ApiClient(baseUri: Uri.parse(base), hostAuth: auth);
+    final sessions = await api.call(
+      RpcMethods.sessionList,
+      <String, dynamic>{},
+      parse: SessionListValue.fromJson,
+      timeout: const Duration(seconds: 10),
+    );
+    if (sessions.items.isEmpty) {
+      markTestSkipped('no session on the live host to address commands/execute');
+      return;
+    }
+    // subagent 会话必须用 durable parent address 投递(否则 agent-busy),
+    // 这里挑普通会话寻址。
+    final ordinary = sessions.items
+        .where((s) => s.origin != 'subagent')
+        .map((s) => s.sessionId)
+        .toList();
+    if (ordinary.isEmpty) {
+      markTestSkipped('no ordinary session on the live host');
+      return;
+    }
+    await api.callValue<void>(
+      'commands/execute',
+      <String, dynamic>{
+        'args': <String, dynamic>{
+          'agentId': ordinary.first,
+          'line': '/__conformance_noop__',
+          'submittedAttachments': <dynamic>[],
+        },
+      },
+      parse: (dynamic _) {},
+      timeout: const Duration(seconds: 10),
+    );
   }, skip: skip);
 
   test('unknown endpoint fails loud at the HTTP carrier (404, no envelope)', () async {

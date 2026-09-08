@@ -1,6 +1,6 @@
 {
   "module": "commands",
-  "dshVersion": "0.1.2-rc.1",
+  "dshVersion": "0.1.3-alpha.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -8,59 +8,17 @@
     "commands/execute:line": {
       "type": "string"
     },
-    "commands/execute:images": {
+    "commands/execute:submittedAttachments": {
       "type": "array",
       "items": {
-        "type": "object",
-        "properties": {
-          "mediaType": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "image/png"
-              },
-              {
-                "type": "string",
-                "const": "image/jpeg"
-              },
-              {
-                "type": "string",
-                "const": "image/webp"
-              },
-              {
-                "type": "string",
-                "const": "image/gif"
-              }
-            ]
-          },
-          "data": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "mediaType",
-          "data"
-        ],
-        "additionalProperties": false
-      }
-    },
-    "CommandsExecuteArgs": {
-      "type": "object",
-      "properties": {
-        "agentId": {
-          "type": "string"
-        },
-        "line": {
-          "type": "string"
-        },
-        "images": {
-          "type": "array",
-          "items": {
+        "anyOf": [
+          {
             "type": "object",
             "properties": {
+              "type": {
+                "type": "string",
+                "const": "image"
+              },
               "mediaType": {
                 "anyOf": [
                   {
@@ -89,17 +47,111 @@
               }
             },
             "required": [
+              "type",
               "mediaType",
               "data"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "file"
+              },
+              "receiptId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "receiptId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "CommandsExecuteArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "line": {
+          "type": "string"
+        },
+        "submittedAttachments": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "image"
+                  },
+                  "mediaType": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "image/png"
+                      },
+                      {
+                        "type": "string",
+                        "const": "image/jpeg"
+                      },
+                      {
+                        "type": "string",
+                        "const": "image/webp"
+                      },
+                      {
+                        "type": "string",
+                        "const": "image/gif"
+                      }
+                    ]
+                  },
+                  "data": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "mediaType",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  "receiptId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "receiptId"
+                ],
+                "additionalProperties": false
+              }
+            ]
           }
         }
       },
       "required": [
         "agentId",
-        "images",
-        "line"
+        "line",
+        "submittedAttachments"
       ],
       "additionalProperties": false
     },
@@ -190,7 +242,7 @@
               "hint": {
                 "type": "string"
               },
-              "images": {
+              "attachments": {
                 "type": "boolean"
               }
             },

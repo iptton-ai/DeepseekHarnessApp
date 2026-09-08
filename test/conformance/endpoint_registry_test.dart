@@ -1,5 +1,5 @@
 // Conformance: App 的 alpha 端点翻译层 ↔ tool/codegen/schemas 导出的 typert
-// 端点注册表(dsh 0.1.2-rc.1,stage 1 export-schemas.mjs 从安装版 dsh 的
+// 端点注册表(dsh 0.1.3-alpha.2,stage 1 export-schemas.mjs 从安装版 dsh 的
 // lib/typert.host.js 运行时贡献导出)。
 //
 // lib/wire/generated 仍钉 0.1.1-rc.2 契约(generate_dart.dart STAGE-2 HOLD:
@@ -32,7 +32,7 @@ void main() {
   final byName = {for (final e in endpoints) e.endpoint: e};
 
   test('registry pin: exported from the installed dsh (bump on upgrade)', () {
-    expect(manifest['dshVersion'] as String, '0.1.2-rc.1');
+    expect(manifest['dshVersion'] as String, '0.1.3-alpha.2');
     expect(manifest['source'] as String, 'typert-runtime');
   });
 
@@ -78,8 +78,9 @@ void main() {
       'goals/create': ['agentId', 'request'],
       'goals/edit': ['agentId', 'ref', 'request'],
       'goals/pause': ['agentId', 'ref'],
-      // commands/execute 的 images 是必填参数(空附件发 [])。
-      'commands/execute': ['agentId', 'line', 'images'],
+      // commands/execute 的 submittedAttachments 是必填参数(空附件发 [];
+      // 0.1.3-alpha.2 由 images 改名,项为 {type:'image'|'file'} 判别联合)。
+      'commands/execute': ['agentId', 'line', 'submittedAttachments'],
       'commands/list': ['agentId'],
       // llm/discoverModels: settingsNs 平铺 + request 包裹。
       'llm/discoverModels': ['settingsNs', 'request'],
@@ -127,13 +128,59 @@ void main() {
     expect((follow['required'] as List).cast<String>(), ['address']);
   });
 
-  test('commands/execute images is required (rc.7+ signature, alpha unchanged)', () {
+  test('commands/execute submittedAttachments: required + image|file union', () {
     final domain =
         jsonDecode(File('tool/codegen/schemas/commands.json').readAsStringSync())
             as Map<String, dynamic>;
     final args = (domain['schemas'] as Map<String, dynamic>)['CommandsExecuteArgs']
         as Map<String, dynamic>;
     expect((args['required'] as List).cast<String>(),
-        containsAll(<String>['agentId', 'line', 'images']));
+        containsAll(<String>['agentId', 'line', 'submittedAttachments']));
+    // 0.1.3-alpha.2:参数由 images 改名 submittedAttachments,项从裸
+    // {mediaType,data,name?} 变为 CommandSubmitAttachment 判别联合 ——
+    // image 支必须带 type:'image',file 支带 receiptId。
+    final props = args['properties'] as Map<String, dynamic>;
+    expect(props.containsKey('images'), isFalse,
+        reason: 'images 已在 0.1.3-alpha.2 改名为 submittedAttachments');
+    final union = ((props['submittedAttachments'] as Map<String, dynamic>)['items']
+        as Map<String, dynamic>)['anyOf'] as List;
+    final byType = <String, Map<String, dynamic>>{
+      for (final branch in union.cast<Map<String, dynamic>>())
+        ((branch['properties'] as Map<String, dynamic>)['type']
+            as Map<String, dynamic>)['const'] as String: branch,
+    };
+    expect(byType.keys.toSet(), <String>{'image', 'file'});
+    expect((byType['image']!['required'] as List).cast<String>(),
+        containsAll(<String>['type', 'mediaType', 'data']));
+    expect((byType['file']!['required'] as List).cast<String>(),
+        containsAll(<String>['type', 'receiptId']));
+  });
+
+  test('subagents/prompt delivery is required (0.1.3-alpha.2 wire)', () {
+    final domain = jsonDecode(
+            File('tool/codegen/schemas/subagent.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final req = (domain['schemas'] as Map<String, dynamic>)['SubagentPromptRequest']
+        as Map<String, dynamic>;
+    expect((req['required'] as List).cast<String>(),
+        containsAll(<String>['requestId', 'mode', 'delivery', 'content']));
+    final delivery =
+        (req['properties'] as Map<String, dynamic>)['delivery'] as Map<String, dynamic>;
+    expect(
+      (delivery['anyOf'] as List)
+          .cast<Map<String, dynamic>>()
+          .map((b) => b['const'])
+          .toList(),
+      <String>['queue', 'steer'],
+    );
+  });
+
+  test('fileUploads/upload registered but uncalled (new in 0.1.3-alpha.2)', () {
+    // 新端点:文件上传收据。App 目前只上行图片(prompt content image 块),
+    // 尚无文件附件功能,故只钉「在册且为 unary」,不做翻译。
+    final entry = byName['fileUploads/upload'];
+    expect(entry, isNotNull);
+    expect(entry!.mode, 'unary');
+    expect(entry.params, <String>['agentId', 'request']);
   });
 }

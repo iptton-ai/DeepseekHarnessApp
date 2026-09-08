@@ -6,12 +6,15 @@
 //   业务失败(agent-busy/session-not-found 等)在外层 RpcResult ok:false →
 //   ApiClient 折叠为 RpcBusinessError。subagent 会话作 agentId → agent-busy
 //   (ownership fence)→ 空目录+错误位,菜单降级为 skill-only(内联提示+重试)
-// - commands/execute {args:{agentId, line, images}} 成功 value 为
-//   {commandId, result} 或缺省(未解析到处理器);images 是 rc.7+ 新增必填
-//   (typert 网关按参数描述符严格校验,缺发即 internal「missing "images"」),
-//   无附件恒发空数组;带附件 = [{mediaType, data, name?}](无 type 字段,
-//   web SubmitImageAttachment 形状);未知命令服务端静默吞 → 客户端必须目录内预校验,
-//   否则本地拒绝;结局经 command/run|command/done 生命周期事件进会话日志
+// - commands/execute {args:{agentId, line, submittedAttachments}} 成功 value 为
+//   {commandId, result} 或缺省(未解析到处理器);submittedAttachments 是必填参数
+//   (typert 网关按参数描述符严格校验,缺发即 internal「missing
+//   "submittedAttachments"」),无附件恒发空数组。**0.1.3-alpha.2 改名**:此前为
+//   images 且图片项无 type 字段;现为 CommandSubmitAttachment 判别联合 =
+//   {type:'image', mediaType, data, name?} | {type:'file', receiptId}
+//   (file 项来自 fileUploads/upload 的收据,App 暂不上行文件);未知命令服务端
+//   静默吞 → 客户端必须目录内预校验,否则本地拒绝;结局经
+//   command/run|command/done 生命周期事件进会话日志
 // - 缓存 per-session(只缓存成功目录,失败不缓存,重试=重新拉取);
 //   失效:host/remote-event commands/change 与 agent-preset/selected → 丢弃;
 //   代际翻转(重连)→ 清空全部缓存
@@ -182,8 +185,10 @@ abstract class CommandStoreView {
   Future<CommandMenu> listAll(String sessionId, {bool force = false});
 
   /// 执行命令:客户端目录内预校验,未知命令本地拒绝(服务端静默吞)。
-  /// [images]:composer 草稿图随命令上行(宿主侧只有声明 input.images 的
-  /// 命令接受,如 /goal /plan;其余命令带图会被宿主拒绝并回落错误)。
+  /// [images]:composer 草稿图随命令上行(宿主侧只有声明 input.attachments
+  /// 的命令接受,如 /goal /plan;其余命令带图会被宿主拒绝并回落错误)。
+  /// 0.1.3-alpha.2:input 的 images 标志改名 attachments(仅描述符语义,
+  /// App 不消费该标志,是否接受仍由宿主裁决)。
   Future<void> execute(String sessionId, String line,
       {List<PendingImage>? images});
 }
@@ -358,14 +363,17 @@ class CommandStore implements CommandStoreView {
           'args': <String, dynamic>{
             'agentId': sessionId,
             'line': line,
-            // rc.7+ 主机把 composer 附件路由进斜杠命令后 images 成必填参数
-            // (typert 网关严格校验,缺失即 internal「missing "images"」);
-            // 无附件恒发空数组(web session.command(line) 同款)。带附件时
-            // 形状 = [{mediaType, data(base64), name?}](web SubmitImageAttachment,
-            // 无 type 字段 —— 与 prompt content 的图片块区分)。
-            'images': <dynamic>[
+            // 0.1.3-alpha.2 主机把 composer 附件路由进斜杠命令的必填参数从
+            // images 改名为 submittedAttachments,且项为判别联合
+            // (typert 网关严格校验,缺失即 internal「missing
+            // "submittedAttachments"」);无附件恒发空数组。带附件时形状 =
+            // [{type:'image', mediaType, data(base64), name?}]
+            // (CommandSubmitAttachment 的 image 支;file 支 {type:'file',
+            // receiptId} 需先走 fileUploads/upload,App 暂不上行文件)。
+            'submittedAttachments': <dynamic>[
               for (final img in images ?? const <PendingImage>[])
                 <String, dynamic>{
+                  'type': 'image',
                   'mediaType': img.mediaType,
                   'data': base64Encode(img.bytes),
                   if (img.name != null) 'name': img.name,

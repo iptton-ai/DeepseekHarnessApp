@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-09-03T12:40:25.092Z",
-  "dshVersion": "0.1.2-rc.1",
+  "generatedAt": "2026-09-08T10:13:25.173Z",
+  "dshVersion": "0.1.3-alpha.2",
   "zodVersion": "4.5.4",
   "source": "typert-runtime",
-  "methodCount": 74,
+  "methodCount": 75,
   "methods": [
     "agentPresets/copy",
     "agentPresets/deletePreset",
@@ -31,6 +31,7 @@
     "dynamicCordisRunner/syncInspectManifest",
     "dynamicCordisRunner/undefineFromPanel",
     "fileReferences/list",
+    "fileUploads/upload",
     "goals/clear",
     "goals/complete",
     "goals/create",
@@ -180,10 +181,10 @@
           "schema": "commands/execute:line"
         },
         {
-          "name": "images",
-          "wire": "images",
+          "name": "submittedAttachments",
+          "wire": "submittedAttachments",
           "source": "json",
-          "schema": "commands/execute:images"
+          "schema": "commands/execute:submittedAttachments"
         }
       ],
       "resultSchema": "commands/execute:result"
@@ -609,6 +610,26 @@
         }
       ],
       "resultSchema": "fileReferences/list:result"
+    },
+    {
+      "endpoint": "fileUploads/upload",
+      "package": "dsh-client-file-upload",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "EncodedFileUploadRequest"
+        }
+      ],
+      "resultSchema": "FileUploadValue"
     },
     {
       "endpoint": "goals/clear",
@@ -1444,13 +1465,19 @@
       "directoryPicker/list:path",
       "directoryPicker/pick:result"
     ],
+    "client-file-upload": [
+      "EncodedFileUploadRequest",
+      "FileUploadValue",
+      "FileUploadsUploadArgs",
+      "SessionId"
+    ],
     "commands": [
       "CommandsExecuteArgs",
       "CommandsListArgs",
       "SessionId",
-      "commands/execute:images",
       "commands/execute:line",
       "commands/execute:result",
+      "commands/execute:submittedAttachments",
       "commands/list:result"
     ],
     "cordis-host-runner": [

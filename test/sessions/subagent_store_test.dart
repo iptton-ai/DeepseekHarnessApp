@@ -423,6 +423,9 @@ void main() {
     expect(payload['parentSessionId'], 'parent-1');
     expect(payload['childSessionId'], 'child-1');
     expect(payload['mode'], 'continuable');
+    // 0.1.3-alpha.2:delivery 在 wire 上必填('queue'|'steer');App 的 composer
+    // 在 child 运行中恒禁用 → 只可能排队。
+    expect(payload['delivery'], 'queue');
     expect(payload['content'],
         <Map<String, dynamic>>[<String, dynamic>{'type': 'text', 'text': '继续'}]);
     expect(payload['clientTimeZone'], 'UTC');

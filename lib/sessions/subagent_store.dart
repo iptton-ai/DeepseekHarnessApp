@@ -454,6 +454,9 @@ class SubagentStore implements SubagentStoreView {
 
   /// 续聊:mode 恒 'continuable';仅当目录行 parentAvailable==true 且 child 非
   /// one-shot/非运行中时 UI 才暴露入口(store 不复查,服务端仍权威)。
+  /// delivery 恒 'queue':0.1.3-alpha.2 起该字段在 wire 上必填(区分 web 的
+  /// 「排队下一轮 vs 插话进最近 step」),而 App 的 composer 在 child 运行中
+  /// 恒禁用(见 SubagentTranscriptPage),故只可能排队 —— 'steer' 无触达路径。
   @override
   Future<SubagentPromptValue> promptChild(
     String parentSessionId,
@@ -465,6 +468,7 @@ class SubagentStore implements SubagentStoreView {
       'parentSessionId': parentSessionId,
       'childSessionId': childSessionId,
       'mode': 'continuable',
+      'delivery': 'queue',
       'content': <Map<String, dynamic>>[
         <String, dynamic>{'type': 'text', 'text': text},
       ],

@@ -1,0 +1,85 @@
+{
+  "module": "client-file-upload",
+  "dshVersion": "0.1.3-alpha.2",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "EncodedFileUploadRequest": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "FileUploadsUploadArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "data": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "data"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "FileUploadValue": {
+      "type": "object",
+      "properties": {
+        "receiptId": {
+          "type": "string"
+        },
+        "file": {
+          "type": "object",
+          "properties": {
+            "attachmentId": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "bytes": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "attachmentId",
+            "name",
+            "bytes"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "receiptId",
+        "file"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

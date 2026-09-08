@@ -1,6 +1,6 @@
 {
   "module": "subagent",
-  "dshVersion": "0.1.2-rc.1",
+  "dshVersion": "0.1.3-alpha.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -210,6 +210,18 @@
           "type": "string",
           "const": "continuable"
         },
+        "delivery": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "queue"
+            },
+            {
+              "type": "string",
+              "const": "steer"
+            }
+          ]
+        },
         "content": {
           "type": "array",
           "items": {
@@ -284,6 +296,7 @@
         "parentSessionId",
         "childSessionId",
         "mode",
+        "delivery",
         "content"
       ],
       "additionalProperties": false
@@ -306,6 +319,18 @@
             "mode": {
               "type": "string",
               "const": "continuable"
+            },
+            "delivery": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "queue"
+                },
+                {
+                  "type": "string",
+                  "const": "steer"
+                }
+              ]
             },
             "content": {
               "type": "array",
@@ -381,6 +406,7 @@
             "parentSessionId",
             "childSessionId",
             "mode",
+            "delivery",
             "content"
           ],
           "additionalProperties": false

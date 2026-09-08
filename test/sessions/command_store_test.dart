@@ -7,12 +7,14 @@
 // 不 import 共享 helper。
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/alpha_mux_server.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/sessions/command_store.dart';
 import 'package:singleman/sessions/goal_store.dart';
 
@@ -88,11 +90,14 @@ class _FakeHost with AlphaMuxServer {
       final envelope = await _readJson(req);
       executeRequests += 1;
       lastExecutePayload = envelope['payload'] as Map<String, dynamic>;
-      // 实测 wire(rc.7+ 主机):typert 网关按参数描述符严格校验,
-      // args 缺 images 必报 internal「missing "images"」(2026-08-21 活体实锤,
-      // 此前权限切换即被此错误打死)。镜像该校验防契约回归。
+      // 实测 wire(0.1.3-alpha.2 主机):typert 网关按参数描述符严格校验,
+      // args 缺 submittedAttachments 必报 internal「missing
+      // "submittedAttachments"」(此前参数名为 images,0.1.3-alpha.2 改名;
+      // 2026-08-21 活体实锤同族:此前权限切换即被此错误打死)。
+      // 镜像该校验防契约回归。
       final args = lastExecutePayload!['args'];
-      if (args is! Map<String, dynamic> || !args.containsKey('images')) {
+      if (args is! Map<String, dynamic> ||
+          !args.containsKey('submittedAttachments')) {
         await _respond(req, {
           'type': 'server-response',
           'rpcId': envelope['rpcId'],
@@ -101,7 +106,28 @@ class _FakeHost with AlphaMuxServer {
             'error': <String, dynamic>{
               'code': 'internal',
               'message':
-                  'typert gateway: commands/execute: args fields do not match the descriptor: missing "images"',
+                  'typert gateway: commands/execute: args fields do not match the descriptor: missing "submittedAttachments"',
+              'details': <String, dynamic>{},
+            },
+          },
+        });
+        return;
+      }
+      // 判别联合镜像:非空项必须带 type('image'|'file'),缺判别键 = 描述符拒绝。
+      final attachments = args['submittedAttachments'];
+      if (attachments is List &&
+          attachments.any((a) =>
+              a is! Map<String, dynamic> ||
+              (a['type'] != 'image' && a['type'] != 'file'))) {
+        await _respond(req, {
+          'type': 'server-response',
+          'rpcId': envelope['rpcId'],
+          'result': <String, dynamic>{
+            'ok': false,
+            'error': <String, dynamic>{
+              'code': 'internal',
+              'message':
+                  'typert gateway: commands/execute: submittedAttachments[0] does not match the union',
               'details': <String, dynamic>{},
             },
           },
@@ -349,7 +375,8 @@ void main() {
       expect(result.commands.single.name, 'goal');
     });
 
-    test('execute:目录内命令放行,信封 {args:{agentId,line,images:[]}}', () async {
+    test('execute:目录内命令放行,信封 {args:{agentId,line,submittedAttachments:[]}}',
+        () async {
       host.listCommands = [_command('compact', '紧凑显示')];
       await store.listCommands('session-s1');
       await store.execute('session-s1', '/compact off');
@@ -359,10 +386,36 @@ void main() {
         'args': <String, dynamic>{
           'agentId': 'session-s1',
           'line': '/compact off',
-          // rc.7+ 主机必填(缺发 = typert internal「missing "images"」)。
-          'images': <dynamic>[],
+          // 0.1.3-alpha.2 必填(缺发 = typert internal「missing
+          // "submittedAttachments"」)。
+          'submittedAttachments': <dynamic>[],
         },
       });
+    });
+
+    test('execute:带图项编码为 {type:image,mediaType,data,name?}(判别联合)', () async {
+      host.listCommands = [_command('goal', '目标')];
+      await store.listCommands('session-s1');
+      await store.execute('session-s1', '/goal 做完它', images: <PendingImage>[
+        PendingImage(
+          bytes: Uint8List.fromList(<int>[1, 2, 3]),
+          mediaType: 'image/png',
+          width: 2,
+          height: 2,
+          name: 'a.png',
+        ),
+      ]);
+      final args = (host.lastExecutePayload!['args'] as Map<String, dynamic>);
+      expect(args['submittedAttachments'], <dynamic>[
+        <String, dynamic>{
+          // 0.1.3-alpha.2:CommandSubmitAttachment 判别联合必带 type 判别键
+          // (旧 images 形状无 type,改名后缺 type 会被描述符拒绝)。
+          'type': 'image',
+          'mediaType': 'image/png',
+          'data': base64Encode(<int>[1, 2, 3]),
+          'name': 'a.png',
+        },
+      ]);
     });
 
     test('execute:预校验拒绝未知命令,不碰服务端', () async {
