@@ -1,0 +1,352 @@
+{
+  "module": "api-workspace-files",
+  "dshVersion": "0.1.5-alpha.1",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "WorkspaceFilesChangesArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceFileWatchFrame": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "ready"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "change"
+            },
+            "change": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "absolutePath": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "absolutePath",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "absolutePath": {
+                      "type": "string"
+                    },
+                    "absent": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "absolutePath",
+                    "absent"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "change"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "workspaceFiles/list:path": {
+      "type": "string"
+    },
+    "WorkspaceFilesListArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceDirectoryListing": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  {
+                    "type": "string",
+                    "const": "directory"
+                  },
+                  {
+                    "type": "string",
+                    "const": "other"
+                  }
+                ]
+              },
+              "size": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "entries",
+        "truncated"
+      ],
+      "additionalProperties": false
+    },
+    "workspaceFiles/read:path": {
+      "type": "string"
+    },
+    "WorkspaceFileRange": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "type": "number"
+        },
+        "limit": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorkspaceFilesReadArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "range": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "number"
+            },
+            "limit": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "path",
+        "range"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceFileText": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "number"
+        },
+        "eof": {
+          "type": "boolean"
+        },
+        "absolutePath": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "offset",
+        "text",
+        "lines",
+        "eof",
+        "absolutePath",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "workspaceFiles/readBytes:path": {
+      "type": "string"
+    },
+    "WorkspaceByteRange": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "type": "number"
+        },
+        "length": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorkspaceFilesReadBytesArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "range": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "number"
+            },
+            "length": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "path",
+        "range"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceFileBytes": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "type": "number"
+        },
+        "data": {
+          "type": "string"
+        },
+        "eof": {
+          "type": "boolean"
+        },
+        "absolutePath": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "offset",
+        "data",
+        "eof",
+        "absolutePath",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "workspaceFiles/stat:path": {
+      "type": "string"
+    },
+    "WorkspaceFilesStatArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceFileStat": {
+      "type": "object",
+      "properties": {
+        "absolutePath": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "absolutePath",
+        "version"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-09-08T10:13:25.173Z",
-  "dshVersion": "0.1.3-alpha.2",
+  "generatedAt": "2026-09-08T22:28:03.121Z",
+  "dshVersion": "0.1.5-alpha.1",
   "zodVersion": "4.5.4",
   "source": "typert-runtime",
-  "methodCount": 75,
+  "methodCount": 81,
   "methods": [
     "agentPresets/copy",
     "agentPresets/deletePreset",
@@ -36,6 +36,7 @@
     "goals/complete",
     "goals/create",
     "goals/edit",
+    "goals/get",
     "goals/pause",
     "goals/resume",
     "llm/discoverModels",
@@ -79,7 +80,12 @@
     "workspace/follow",
     "workspace/insertBefore",
     "workspace/insertSessionBefore",
-    "workspace/rename"
+    "workspace/rename",
+    "workspaceFiles/changes",
+    "workspaceFiles/list",
+    "workspaceFiles/read",
+    "workspaceFiles/readBytes",
+    "workspaceFiles/stat"
   ],
   "endpoints": [
     {
@@ -718,6 +724,20 @@
       "resultSchema": "GoalView"
     },
     {
+      "endpoint": "goals/get",
+      "package": "dsh-goal",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "goals/get:result"
+    },
+    {
       "endpoint": "goals/pause",
       "package": "dsh-goal",
       "mode": "unary",
@@ -1334,6 +1354,112 @@
         }
       ],
       "resultSchema": "WorkspaceValue"
+    },
+    {
+      "endpoint": "workspaceFiles/changes",
+      "package": "dsh-api-workspace-files",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "WorkspaceFileWatchFrame"
+    },
+    {
+      "endpoint": "workspaceFiles/list",
+      "package": "dsh-api-workspace-files",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "workspaceFiles/list:path"
+        }
+      ],
+      "resultSchema": "WorkspaceDirectoryListing"
+    },
+    {
+      "endpoint": "workspaceFiles/read",
+      "package": "dsh-api-workspace-files",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "workspaceFiles/read:path"
+        },
+        {
+          "name": "range",
+          "wire": "range",
+          "source": "json",
+          "schema": "WorkspaceFileRange"
+        }
+      ],
+      "resultSchema": "WorkspaceFileText"
+    },
+    {
+      "endpoint": "workspaceFiles/readBytes",
+      "package": "dsh-api-workspace-files",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "workspaceFiles/readBytes:path"
+        },
+        {
+          "name": "range",
+          "wire": "range",
+          "source": "json",
+          "schema": "WorkspaceByteRange"
+        }
+      ],
+      "resultSchema": "WorkspaceFileBytes"
+    },
+    {
+      "endpoint": "workspaceFiles/stat",
+      "package": "dsh-api-workspace-files",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "workspaceFiles/stat:path"
+        }
+      ],
+      "resultSchema": "WorkspaceFileStat"
     }
   ],
   "modules": {
@@ -1465,6 +1591,25 @@
       "directoryPicker/list:path",
       "directoryPicker/pick:result"
     ],
+    "api-workspace-files": [
+      "SessionId",
+      "WorkspaceByteRange",
+      "WorkspaceDirectoryListing",
+      "WorkspaceFileBytes",
+      "WorkspaceFileRange",
+      "WorkspaceFileStat",
+      "WorkspaceFileText",
+      "WorkspaceFileWatchFrame",
+      "WorkspaceFilesChangesArgs",
+      "WorkspaceFilesListArgs",
+      "WorkspaceFilesReadArgs",
+      "WorkspaceFilesReadBytesArgs",
+      "WorkspaceFilesStatArgs",
+      "workspaceFiles/list:path",
+      "workspaceFiles/read:path",
+      "workspaceFiles/readBytes:path",
+      "workspaceFiles/stat:path"
+    ],
     "client-file-upload": [
       "EncodedFileUploadRequest",
       "FileUploadValue",
@@ -1531,9 +1676,11 @@
       "GoalsCompleteArgs",
       "GoalsCreateArgs",
       "GoalsEditArgs",
+      "GoalsGetArgs",
       "GoalsPauseArgs",
       "GoalsResumeArgs",
-      "SessionId"
+      "SessionId",
+      "goals/get:result"
     ],
     "host-plugin-inventory": [
       "PluginInventorySnapshot"

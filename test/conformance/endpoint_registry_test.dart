@@ -1,5 +1,5 @@
 // Conformance: App 的 alpha 端点翻译层 ↔ tool/codegen/schemas 导出的 typert
-// 端点注册表(dsh 0.1.3-alpha.2,stage 1 export-schemas.mjs 从安装版 dsh 的
+// 端点注册表(dsh 0.1.5-alpha.1,stage 1 export-schemas.mjs 从安装版 dsh 的
 // lib/typert.host.js 运行时贡献导出)。
 //
 // lib/wire/generated 仍钉 0.1.1-rc.2 契约(generate_dart.dart STAGE-2 HOLD:
@@ -32,7 +32,7 @@ void main() {
   final byName = {for (final e in endpoints) e.endpoint: e};
 
   test('registry pin: exported from the installed dsh (bump on upgrade)', () {
-    expect(manifest['dshVersion'] as String, '0.1.3-alpha.2');
+    expect(manifest['dshVersion'] as String, '0.1.5-alpha.1');
     expect(manifest['source'] as String, 'typert-runtime');
   });
 
@@ -44,7 +44,13 @@ void main() {
     );
     final streams =
         endpoints.where((e) => e.mode == 'stream').map((e) => e.endpoint).toList()..sort();
-    expect(streams, ['session/control', 'session/follow', 'workspace/follow']);
+    // 0.1.5-alpha.1 新增 workspaceFiles/changes 流。
+    expect(streams, [
+      'session/control',
+      'session/follow',
+      'workspace/follow',
+      'workspaceFiles/changes',
+    ]);
   });
 
   test('translation table: every mapped target is a registered endpoint', () {
@@ -182,5 +188,40 @@ void main() {
     expect(entry, isNotNull);
     expect(entry!.mode, 'unary');
     expect(entry.params, <String>['agentId', 'request']);
+  });
+
+  test('0.1.5-alpha.1 additions registered but uncalled: goals/get + workspaceFiles/*',
+      () {
+    // 新增 6 端点(均无人调用,只钉在册;workspaceFiles 是 web 文件树面板的
+    // 后端,App 端无对应 UI)。goals/get 补齐了目标单查。
+    final additions = <String, (String, List<String>)>{
+      'goals/get': ('unary', <String>['agentId']),
+      'workspaceFiles/changes': ('stream', <String>['agentId']),
+      'workspaceFiles/list': ('unary', <String>['agentId', 'path']),
+      'workspaceFiles/read': ('unary', <String>['agentId', 'path', 'range']),
+      'workspaceFiles/readBytes': ('unary', <String>['agentId', 'path', 'range']),
+      'workspaceFiles/stat': ('unary', <String>['agentId', 'path']),
+    };
+    for (final e in additions.entries) {
+      final entry = byName[e.key];
+      expect(entry, isNotNull, reason: '${e.key} expected in registry');
+      expect(entry!.mode, e.value.$1, reason: e.key);
+      expect(entry.params, e.value.$2, reason: '${e.key} wire params drifted');
+    }
+  });
+
+  test('0.1.5-alpha.1 session-controller schema loosening stays tolerable', () {
+    // sourceEventSeqs 与 surfaceOp 由精确类型松化为 JsonValue(类型层精化,
+    // wire 行为未变);projections.values 新增可选 inbox 键(web 收件箱面板)。
+    // 钉住:App 依赖的其余必填字段不受影响。
+    final domain = jsonDecode(
+            File('tool/codegen/schemas/api-session-controller.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final schemas = domain['schemas'] as Map<String, dynamic>;
+    final event = ((schemas['SessionPage'] as Map<String, dynamic>)['properties']
+        as Map<String, dynamic>)['records'] as Map<String, dynamic>;
+    expect(event, isNotNull);
+    final follow = (schemas['SessionFollowRequest'] as Map<String, dynamic>);
+    expect((follow['required'] as List).cast<String>(), ['address']);
   });
 }
