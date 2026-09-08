@@ -233,19 +233,43 @@ class WorkspaceBrowser extends StatefulWidget {
   State<WorkspaceBrowser> createState() => _WorkspaceBrowserState();
 }
 
-/// 侧栏滚动位置记忆(Expando 挂在每代 WorkspaceStoreView 上):
-/// 抽屉关闭即卸载列表 State,重开时依此恢复上次滚动位置;同代重连
-/// (同 store 实例)保留,切主机整代重装(新 store)自然归零。
-class _SidebarScrollMemory {
+/// 侧栏视图状态记忆(Expando 挂在每代 WorkspaceStoreView 上):
+/// 抽屉关闭即卸载列表 State 与侧栏壳 State,重开时依此恢复滚动位置、
+/// 分组展开/收起、分组方式/排序方式与搜索态(展开/分组方式直接决定
+/// 列表内容高度,是滚动恢复的前置因素 —— 必须在首帧前种回,否则先按
+/// 默认布局再跳 offset 会落在错误位置);同代重连(同 store 实例)
+/// 保留,切主机整代重装(新 store)自然归零。
+class SidebarViewMemory {
   double offset = 0;
+
+  /// 已「展开其余」的分组键(未分组桶用空串)。
+  final Set<String> expanded = <String>{};
+
+  /// 整组被收起的分组键(默认展开)。
+  final Set<String> collapsed = <String>{};
+
+  /// 分组方式(工作区分组/单列表)。
+  WorkspaceGroupMode groupMode = WorkspaceGroupMode.workspace;
+
+  /// 排序方式(最近更新/手动)。
+  WorkspaceOrderMode orderMode = WorkspaceOrderMode.updated;
+
+  /// 搜索态:输入框是否展开 + 当前查询词(影响列表内容)。
+  bool searchOpen = false;
+  String query = '';
 }
 
-final Expando<_SidebarScrollMemory> _sidebarScrollMemories =
-    Expando<_SidebarScrollMemory>();
+final Expando<SidebarViewMemory> _sidebarViewMemories =
+    Expando<SidebarViewMemory>();
+
+/// 取该代 store 的侧栏视图状态记忆(无则建)。侧栏壳(_Sidebar)与
+/// 列表(WorkspaceBrowser)共用同一份,记忆随 store 实例生灭。
+SidebarViewMemory sidebarViewMemoryOf(WorkspaceStoreView store) =>
+    _sidebarViewMemories[store] ??= SidebarViewMemory();
 
 class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
-  late final _SidebarScrollMemory _scrollMemory =
-      _sidebarScrollMemories[widget.store] ??= _SidebarScrollMemory();
+  late final SidebarViewMemory _scrollMemory =
+      sidebarViewMemoryOf(widget.store);
   ScrollController? _scroll;
   bool _restorePending = true;
   List<WorkspaceView> _workspaces = const <WorkspaceView>[];
@@ -288,6 +312,10 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
   @override
   void initState() {
     super.initState();
+    // 分组展开/收起状态种回:首帧即按上次状态布局,滚动恢复的
+    // maxScrollExtent 才是真实值。
+    _expanded.addAll(_scrollMemory.expanded);
+    _collapsed.addAll(_scrollMemory.collapsed);
     _workspaces = widget.store.currentWorkspaces;
     _archived = widget.store.currentArchivedSessionIds.toSet();
     _sessions = widget.initialSessions;
@@ -663,7 +691,13 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
         alignment: Alignment.centerLeft,
       ),
       onPressed: () => setState(() {
-        expanded ? _expanded.remove(groupKey) : _expanded.add(groupKey);
+        if (expanded) {
+          _expanded.remove(groupKey);
+          _scrollMemory.expanded.remove(groupKey);
+        } else {
+          _expanded.add(groupKey);
+          _scrollMemory.expanded.add(groupKey);
+        }
       }),
       child: Text(
         expanded
@@ -814,7 +848,13 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
         style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
       ),
       onTap: () => setState(() {
-        collapsed ? _collapsed.remove(groupKey) : _collapsed.add(groupKey);
+        if (collapsed) {
+          _collapsed.remove(groupKey);
+          _scrollMemory.collapsed.remove(groupKey);
+        } else {
+          _collapsed.add(groupKey);
+          _scrollMemory.collapsed.add(groupKey);
+        }
       }),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

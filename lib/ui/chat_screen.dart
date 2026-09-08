@@ -726,9 +726,16 @@ class _SidebarState extends State<_Sidebar> {
   bool _searchOpen = false;
 
   /// 视图模式(web WorkspaceViewStore 复刻,默认与 web 一致:
-  /// 按工作区分组 + 最近更新优先)。
+  /// 按工作区分组 + 最近更新优先)。经侧栏视图状态记忆跨抽屉开合持久
+  /// (同代 store 键控,切主机整代重装自然回落默认)。
   WorkspaceGroupMode _groupMode = WorkspaceGroupMode.workspace;
   WorkspaceOrderMode _orderMode = WorkspaceOrderMode.updated;
+
+  /// 该代的侧栏视图状态记忆;workspaces 缺席(纯扁平回退)时为 null,
+  /// 各状态退化为进程内 ephemeral。
+  SidebarViewMemory? get _viewMemory => widget.workspaces == null
+      ? null
+      : sidebarViewMemoryOf(widget.workspaces!);
 
   @override
   void initState() {
@@ -739,6 +746,19 @@ class _SidebarState extends State<_Sidebar> {
         ..state.addListener(() {
           if (mounted) setState(() {});
         });
+    }
+    final mem = _viewMemory;
+    if (mem != null) {
+      _groupMode = mem.groupMode;
+      _orderMode = mem.orderMode;
+      _searchOpen = mem.searchOpen;
+      _query = mem.query;
+      if (_query.isNotEmpty) {
+        _searchController.text = _query;
+        // 种回非空查询时补发一次远端搜索(State 随抽屉卸载而亡,store
+        // 不会自动重放;250ms 防抖内合并)。
+        _remoteSearch?.search(_query);
+      }
     }
   }
 
@@ -792,6 +812,7 @@ class _SidebarState extends State<_Sidebar> {
 
   void _onQueryChanged(String v) {
     setState(() => _query = v);
+    _viewMemory?.query = v;
     // 远端内容搜索(web 250ms 防抖 + 代际守卫在 store 内)。
     _remoteSearch?.search(v);
   }
@@ -1317,6 +1338,7 @@ class _SidebarState extends State<_Sidebar> {
               _searchController.clear();
               _onQueryChanged('');
               setState(() => _searchOpen = false);
+              _viewMemory?.searchOpen = false;
             },
           ),
         ),
@@ -1331,7 +1353,10 @@ class _SidebarState extends State<_Sidebar> {
         // 组头常显「+」承载(web ProjectRowItem 同构)。
         IconButton(
           tooltip: tr.chat.searchHint,
-          onPressed: () => setState(() => _searchOpen = true),
+          onPressed: () {
+            setState(() => _searchOpen = true);
+            _viewMemory?.searchOpen = true;
+          },
           icon: const Icon(Icons.search, size: 20),
         ),
         if (widget.workspaces != null) ...[
@@ -1380,7 +1405,10 @@ class _SidebarState extends State<_Sidebar> {
             child: Text(m.label),
           ),
       ],
-      onSelected: (m) => setState(() => _orderMode = m),
+      onSelected: (m) => setState(() {
+        _orderMode = m;
+        _viewMemory?.orderMode = m;
+      }),
     );
   }
 
@@ -1404,7 +1432,10 @@ class _SidebarState extends State<_Sidebar> {
             child: Text(m.label),
           ),
       ],
-      onSelected: (m) => setState(() => _groupMode = m),
+      onSelected: (m) => setState(() {
+        _groupMode = m;
+        _viewMemory?.groupMode = m;
+      }),
     );
   }
 
