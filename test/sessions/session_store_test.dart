@@ -371,4 +371,26 @@ void main() {
       reason: '共享拉取快照早于创建时,靠 create 后的 upsert 重放补行',
     );
   });
+
+  test('follow 快照永不下发(半死连接)→ 快照等待超时上抛,不再永久悬挂', () async {
+    host.hangFollowSnapshot = true;
+    final shortStore = SessionStore(
+      api: api,
+      connection: controller,
+      snapshotTimeout: const Duration(milliseconds: 120),
+    );
+    controller.start();
+    shortStore.start();
+    await controller.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.ready)
+        .timeout(const Duration(seconds: 3));
+
+    // 流活着但不回快照:3 次尝试全部超时后抛 ApiTimeout(调用方 = VM 的
+    // 错误横幅 + 手动重试);修复前这里会永久挂死(装载转圈永不消失)。
+    await expectLater(
+      shortStore.loadHistory('session-s1'),
+      throwsA(isA<ApiTimeout>()),
+    ).timeout(const Duration(seconds: 8));
+    await shortStore.dispose();
+  });
 }

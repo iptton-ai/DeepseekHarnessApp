@@ -139,9 +139,18 @@ abstract class SessionStoreView {
 }
 
 class SessionStore implements SessionStoreView {
-  SessionStore({required this.api, required this.connection}) {
+  SessionStore({
+    required this.api,
+    required this.connection,
+    this.snapshotTimeout = const Duration(seconds: 20),
+  }) {
     _summariesController = StreamController<List<SessionSummary>>.broadcast();
   }
+
+  /// follow 快照等待上限(默认 20s;测试可注入缩短)。流活着但宿主
+  /// 不回快照时装载不能永久悬挂 —— 超时折 ApiTimeout,交由调用方的
+  /// 重试循环/错误横幅收口。
+  final Duration snapshotTimeout;
 
   final ApiClient api;
   final ConnectionController connection;
@@ -210,7 +219,9 @@ class SessionStore implements SessionStoreView {
         current.phase == ConnectionPhase.ready &&
         current.generation > _lastReadyGeneration) {
       _lastReadyGeneration = current.generation;
-      unawaited(refresh());
+      // 后台一致性拉取:失败静默(下一次代际 ready 重试),但不得成为
+      // zone 未处理异步错误。
+      unawaited(refresh().catchError((Object _) {}));
       _reopenFollows();
     }
   }
@@ -576,6 +587,10 @@ class SessionStore implements SessionStoreView {
 
   /// 开/复用 follow 并等首个 snapshot。在飞等待者共享(并发首页装载);
   /// 已开流(快照已被消费)则重开一条取新快照。
+  ///
+  /// 带超时:流活着但宿主不回快照(半死连接/宿主挂起)时不能永久悬挂
+  /// —— 超时折 ApiTimeout 进调用方重试循环,并摘除本等待者(否则下
+  /// 一次装载会共享到这个永不完成的 completer,永远挂着)。
   Future<AlphaFollowSnapshot> _awaitFollowSnapshot(String sessionId,
       SessionLog log,
       {int? maxMessages}) async {
@@ -588,8 +603,16 @@ class SessionStore implements SessionStoreView {
     _openFollow(sessionId, maxMessages: maxMessages);
     final completer = Completer<AlphaFollowSnapshot>();
     _snapshotWaiters[sessionId] = completer;
-    // 超时由调用方的重试循环兜(这里不另设计时器)。
-    return completer.future;
+    try {
+      return await completer.future.timeout(
+        snapshotTimeout,
+        onTimeout: () => throw ApiTimeout('session/follow snapshot', snapshotTimeout),
+      );
+    } finally {
+      if (identical(_snapshotWaiters[sessionId], completer)) {
+        _snapshotWaiters.remove(sessionId);
+      }
+    }
   }
 
   final Map<String, Completer<AlphaFollowSnapshot>> _snapshotWaiters = {};
@@ -686,7 +709,8 @@ class SessionStore implements SessionStoreView {
           cwd: cwd,
           agentPreset: value.agentPreset,
         ));
-    unawaited(refresh());
+    // 后台一致性拉取(新行可见性兜底):失败静默,代际 ready 会重试。
+    unawaited(refresh().catchError((Object _) {}));
     return value;
   }
 

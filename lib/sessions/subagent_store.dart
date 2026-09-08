@@ -239,7 +239,8 @@ abstract class SubagentStoreView {
 
 class SubagentStore implements SubagentStoreView {
   SubagentStore({required this.api, required this.connection,
-      Stream<List<SessionSummary>>? summaries}) {
+      Stream<List<SessionSummary>>? summaries,
+      this.snapshotTimeout = const Duration(seconds: 20)}) {
     _catalogsController =
         StreamController<Map<String, SubagentCatalogState>>.broadcast();
     _descendantsController =
@@ -252,6 +253,10 @@ class SubagentStore implements SubagentStoreView {
 
   final ApiClient api;
   final ConnectionController connection;
+
+  /// follow 快照等待上限(默认 20s;测试可注入缩短)。流活着但宿主
+  /// 不回快照时防永久悬挂 —— 与 SessionStore 同规。
+  final Duration snapshotTimeout;
 
   late final StreamController<Map<String, SubagentCatalogState>> _catalogsController;
   late final StreamController<Map<String, SubagentDescendants>>
@@ -566,7 +571,18 @@ class SubagentStore implements SubagentStoreView {
         maxMessages: maxMessages);
     final completer = Completer<AlphaFollowSnapshot>();
     _snapshotWaiters[childSessionId] = completer;
-    return completer.future;
+    // 超时防悬挂(同 SessionStore._awaitFollowSnapshot):超时摘等待者,
+    // 错误进调用方(transcript 页错误态 + 重试)。
+    try {
+      return await completer.future.timeout(
+        snapshotTimeout,
+        onTimeout: () => throw ApiTimeout('subagent follow snapshot', snapshotTimeout),
+      );
+    } finally {
+      if (identical(_snapshotWaiters[childSessionId], completer)) {
+        _snapshotWaiters.remove(childSessionId);
+      }
+    }
   }
 
   void _openSubagentFollow(String parentSessionId, String childSessionId,
