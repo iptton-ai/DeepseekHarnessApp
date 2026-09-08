@@ -46,11 +46,16 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  void _load() {
     widget
         .loadCatalog()
         .then((c) {
           if (mounted) {
             setState(() {
+              _error = null;
               _catalog = c;
               _picked = c.current;
               final efforts = _effortsOf(c.current);
@@ -81,7 +86,19 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
   Widget _buildContent(BuildContext context) {
     final error = _error;
     if (error != null) {
-      return Text(tr.settings.loadFailed('$error'));
+      // 失败可见 + 手动重试(断网时打开选择器不再只给一行死文案)。
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(tr.settings.loadFailed('$error')),
+          const SizedBox(height: 10),
+          TextButton(
+            key: const ValueKey('model-picker-retry'),
+            onPressed: _load,
+            child: Text(tr.settings.retry),
+          ),
+        ],
+      );
     }
 
     final catalog = _catalog;

@@ -244,4 +244,40 @@ void main() {
     await tester.pump();
     expectExactlyOneSelected(tester);
   });
+
+  testWidgets('目录加载失败:错误可见 + 重试按钮恢复(断网打开选择器)', (tester) async {
+    var fail = true;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: FilledButton(
+              key: const ValueKey('open'),
+              onPressed: () => showModelPicker(
+                context,
+                loadCatalog: () async {
+                  if (fail) throw StateError('network down');
+                  return _catalog();
+                },
+              ),
+              child: const Text('打开'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.byKey(const ValueKey('open')));
+    await tester.pump(); // 对话框路由入栈 initState。
+    await tester.pump(const Duration(milliseconds: 200)); // 失败回包 + setState。
+    // 错误态 + 重试按钮(不再是一行死文案)。
+    expect(find.byKey(const ValueKey('model-picker-retry')), findsOneWidget);
+
+    fail = false;
+    await tester.tap(find.byKey(const ValueKey('model-picker-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const ValueKey('model-picker-retry')), findsNothing);
+    expect(find.text('提供方一'), findsOneWidget);
+    expectExactlyOneSelected(tester);
+  });
 }

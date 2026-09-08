@@ -248,7 +248,15 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
       appBar: AppBar(title: Text(tr.cordis.catalogTitle)),
       body: !_initialLoaded || root == null
           ? const Center(child: CircularProgressIndicator())
-          : _buildTree(context, root),
+          // 首载失败(无旧条目可显示):错误态 + 重试,不再伪装成
+          // 永久转圈(_initialLoaded 翻转后 phase=error 但 entries 空)。
+          : root.phase == SubagentCatalogPhase.error && root.entries.isEmpty
+              ? _ErrorRetry(
+                  message: tr.cordis.loadFailedMessage(
+                      root.error?.toString()),
+                  onRetry: _load,
+                )
+              : _buildTree(context, root),
     );
   }
 

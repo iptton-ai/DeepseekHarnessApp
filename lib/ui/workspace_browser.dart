@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/session_attention_store.dart';
 import 'package:singleman/sessions/workspace_store.dart';
+import 'package:singleman/ui/retry_toast.dart';
 import 'package:singleman/ui/session_state_dot.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
@@ -166,6 +167,8 @@ class WorkspaceBrowser extends StatefulWidget {
     this.groupMode = WorkspaceGroupMode.workspace,
     this.orderMode = WorkspaceOrderMode.updated,
     this.loading = false,
+    this.disconnected = false,
+    this.onReconnect,
     this.subagentRunningCounts,
     this.initialSubagentRunningCounts = const <String, int>{},
     this.searchSnippets = const <String, String>{},
@@ -199,6 +202,14 @@ class WorkspaceBrowser extends StatefulWidget {
   /// 显示加载态,而非误导性的「新建会话」空态;已有数据(同主机重连)
   /// 则照常显示旧列表,不闪空。
   final bool loading;
+
+  /// 断线(down,退避自动重连中)。与 [loading] 分开传:空列表时显示
+  /// 错误态 + 「立即重连」按钮(手动重试入口),而不是无限转圈;
+  /// 已有数据照常显示旧列表。
+  final bool disconnected;
+
+  /// 断线错误态的「立即重连」回调(通常 = connection.resume)。
+  final VoidCallback? onReconnect;
 
   /// 运行中子代理计数流(sessionId → runningCount;对齐 web 行状态 chip
   /// 「N 个子代理运行中」,rows/Rows.tsx sessionStatuses)。null = 功能
@@ -340,9 +351,10 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
           : _applyOrder(visible, _kFlatOrderKey); // updated:updatedAt 倒序。
       final extras = _extraRows();
       if (rows.isEmpty && _workspaces.isEmpty && extras.isEmpty) {
-        return widget.loading
-            ? const SessionListLoading()
-            : _newSessionFallback();
+        if (widget.disconnected) {
+          return SessionListLoadError(onReconnect: widget.onReconnect);
+        }
+        return widget.loading ? const SessionListLoading() : _newSessionFallback();
       }
       _tryRestoreScroll();
       return ListView.builder(
@@ -357,6 +369,10 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
 
     // 装载窗口(切主机/首启连接中,尚无任何数据):整块给加载态 ——
     // 否则空簿会先渲染「未分组」兜底组头,把装载期伪装成空会话状态。
+    // 断线窗口(down)给错误态 + 立即重连,不让转圈无限挂着。
+    if (widget.disconnected && _workspaces.isEmpty && ungrouped.isEmpty) {
+      return SessionListLoadError(onReconnect: widget.onReconnect);
+    }
     if (widget.loading && _workspaces.isEmpty && ungrouped.isEmpty) {
       return const SessionListLoading();
     }
@@ -556,17 +572,18 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
         data.accountKey.isNotEmpty &&
         widget.callbacks.onReorderSession != null;
     if (remote) {
+      Future<void> commit() => widget.callbacks
+          .onReorderSession!(data.accountKey, data.sessionId, anchor);
       unawaited(
-        widget
-            .callbacks
-            .onReorderSession!(data.accountKey, data.sessionId, anchor)
-            .then(
-              (_) {},
-              onError: (Object e) {
-                // web 同款:拒绝仅告警,store 广播会把顺序收敛回真实状态。
-                debugPrint('session reorder rejected: ' + e.toString());
-              },
-            ),
+        commit().then(
+          (_) {},
+          onError: (Object e) {
+            // web 同款:拒绝不回滚本地;顺序由 store 广播收敛回真实状态。
+            debugPrint('session reorder rejected: ' + e.toString());
+            // 断网/宿主拒绝必须可见 + 可重试(重发同一提交)。
+            showActionErrorSnackBar(context, e, onRetry: commit);
+          },
+        ),
       );
     }
   }
@@ -594,16 +611,18 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     if (sourceIndex == -1) return;
     final anchorIndex = anchor == null ? order.length : order.indexOf(anchor);
     if (anchorIndex == sourceIndex || anchorIndex == sourceIndex + 1) return;
+    Future<void> commit() => widget.callbacks
+        .onReorderWorkspace!(data.workspaceId, anchor);
     unawaited(
-      widget.callbacks
-          .onReorderWorkspace!(data.workspaceId, anchor)
-          .then(
-            (_) {},
-            onError: (Object e) {
-              // web 同款:拒绝仅告警,store 广播把顺序收敛回真实状态。
-              debugPrint('workspace reorder rejected: ' + e.toString());
-            },
-          ),
+      commit().then(
+        (_) {},
+        onError: (Object e) {
+          // web 同款:拒绝不回滚本地;顺序由 store 广播收敛回真实状态。
+          debugPrint('workspace reorder rejected: ' + e.toString());
+          // 断网/宿主拒绝必须可见 + 可重试(重发同一提交)。
+          showActionErrorSnackBar(context, e, onRetry: commit);
+        },
+      ),
     );
   }
 
@@ -1146,6 +1165,53 @@ class SessionListLoading extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 会话列表断线错误态(down 且无任何数据):云端图标 + 说明 +
+/// 「立即重连」按钮 —— 自动退避重连照常进行,这里给的是**手动**重试
+/// 入口,并解释当前不是「没有会话」而是「连不上」。
+class SessionListLoadError extends StatelessWidget {
+  const SessionListLoadError({super.key, this.onReconnect});
+
+  final VoidCallback? onReconnect;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      key: const ValueKey('session-list-error'),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              size: 26,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              tr.workspace.loadFailedSessions,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+            ),
+            if (onReconnect != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton(
+                key: const ValueKey('session-list-retry'),
+                onPressed: onReconnect,
+                child: Text(
+                  tr.chat.reconnectNow,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
