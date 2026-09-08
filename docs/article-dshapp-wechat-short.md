@@ -1,5 +1,7 @@
 # 把 DeepSeek Harness 装进口袋:DshAPP 快速上手
 
+> **⚠️ 历史存档(2026-08-28 起)。** 本文的「隧道/中转」方案已退役,现役为 P2P 直连(网关只做配对 + 信令,业务流量手机 ↔ 电脑直连)。现役指引见 [dsh-gateway-worker](https://github.com/iptton-ai/dsh-gateway-worker) 与 [dsh-mobile](https://github.com/iptton-ai/dsh-mobile) 仓库 README;P2P 方案介绍见同目录 [article-dshapp-p2p-wechat.md](article-dshapp-p2p-wechat.md)。
+
 > 精简版:三件开源组件 + 一次扫码,让你在手机上安全使用跑在自己电脑上的 DeepSeek Harness(dsh)。
 
 ## 这是什么

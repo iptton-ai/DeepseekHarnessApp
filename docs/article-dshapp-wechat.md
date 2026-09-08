@@ -1,5 +1,7 @@
 # 把 DeepSeek Harness 装进口袋:DshAPP 开源三件套全介绍
 
+> **⚠️ 历史存档(2026-08-28 起)。** 本文写于中转架构时代(SSH 隧道 / cloudflared / Rust 网关),**该方案已整体退役**。现役方案为 P2P 直连:网关(Cloudflare Worker)只做配对 + WebRTC 信令,业务流量手机 ↔ 电脑 DataChannel 直连,零中转、零隧道、零服务器。现役指引以 [dsh-gateway-worker](https://github.com/iptton-ai/dsh-gateway-worker) 与 [dsh-mobile](https://github.com/iptton-ai/dsh-mobile) 仓库 README 为准;P2P 方案介绍见同目录 [article-dshapp-p2p-wechat.md](article-dshapp-p2p-wechat.md)。
+
 > 一个 Flutter 原生客户端 + 一个 dsh 插件 + 一个自托管网关,让你安全地在手机上使用跑在自己电脑上的 DeepSeek Harness。
 
 ## 为什么做这个项目
