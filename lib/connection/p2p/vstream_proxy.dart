@@ -32,6 +32,19 @@ class _BridgedStream {
   bool remoteClosed = false; // 收到对端 CLOSE/通道死亡 → 不再向 dc 发送
 }
 
+/// CLOSE 收尾:先冲刷已排队字节再断,防响应被 destroy 截断。flush 可能以
+/// error 完成(远端 CLOSE 迟到而本地 socket 已异常):此时同样必须
+/// destroy —— 否则连接挂死,且 error 无人接走会成未处理异步错误
+/// (审计 S1,2026-09-03 修)。
+void destroyAfterFlush(Socket socket) {
+  socket
+      .flush()
+      .whenComplete(() {
+        socket.destroy();
+      })
+      .ignore();
+}
+
 /// 本地回环代理。bind 后 [attach] 接入(重连后可再 attach 新通道替换旧的);
 /// baseUri 恒定,dispose 才释放端口。
 class VstreamProxy {
@@ -86,10 +99,13 @@ class VstreamProxy {
     _detachChannel();
     await _acceptSub?.cancel();
     _acceptSub = null;
-    for (final s in _bridged.values) {
+    // 与 _onChannelGone 同理:先摘表再杀(destroy 同步触发 onDone 重入
+    // _bridged.remove,边迭代边删表会炸)。
+    final streams = _bridged.values.toList();
+    _bridged.clear();
+    for (final s in streams) {
       _kill(s, notifyRemote: false);
     }
-    _bridged.clear();
     for (final s in _pending) {
       s.destroy();
     }
@@ -182,8 +198,7 @@ class VstreamProxy {
           final s = _bridged.remove(frame.sid);
           if (s != null) {
             s.remoteClosed = true;
-            // 先冲刷已排队字节再断,防响应被 destroy 截断。
-            s.socket.flush().then((_) => s.socket.destroy());
+            destroyAfterFlush(s.socket);
           }
         case VstreamOp.open:
         case VstreamOp.ping:
@@ -199,10 +214,17 @@ class VstreamProxy {
     if (!identical(channel, _channel)) return;
     // 通道死亡:全部桥接流立即杀死(应用侧 socket 断 → 控制器代际重建);
     // pending 队列保留到 accept 超时,等新通道 attach 后继续服务。
-    for (final s in _bridged.values) {
+    //
+    // 必须先摘表再杀:dart:io Socket.destroy() 的控制器是 sync:true,
+    // onDone 在 destroy 的同一调用栈同步触发(_openStream 挂的 onDone 会
+    // _bridged.remove)—— 边迭代边删表炸 ConcurrentModificationError,
+    // 余下 socket 永不被杀、清表也不执行,应用侧连接挂死(真机表现:
+    // 永远 connecting,2026-09-02 实锤)。
+    final streams = _bridged.values.toList();
+    _bridged.clear();
+    for (final s in streams) {
       _kill(s, notifyRemote: false);
     }
-    _bridged.clear();
   }
 
   void _flushPending() {

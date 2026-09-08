@@ -26,8 +26,9 @@ void main() {
     expect(res.statusCode, 200);
     final body = await res.transform(utf8.decoder).join();
     expect(body, contains('GET /api/host.describe HTTP/1.1'));
-    // Dart 把下行请求头名规范化为小写回显;断言按小写。
-    expect(body, contains('x-probe: 1'));
+    // Dart HttpClient 请求头名会按 title-case 规范化下发(x-probe→X-Probe),
+    // 回显断言按小写对拍(SDK 行为漂移,勿再按字面大小写断言)。
+    expect(body.toLowerCase(), contains('x-probe: 1'));
     expect(body.toLowerCase(), contains('host: 127.0.0.1:${proxy.port}'),
         reason: 'Host 头天然 loopback(dsh 信任围栏前提)');
 
@@ -99,6 +100,36 @@ void main() {
     await proxy.dispose();
   });
 
+  test('DataChannel 死亡时有活桥接流:清账不被 destroy 同步重入炸断(回归 2026-09-02)', () async {
+    // dart:io Socket.destroy() 的控制器是 sync:true:onDone 在 destroy 的
+    // 同一调用栈同步触发,而 onDone 里会 _bridged.remove —— 旧实现边迭代
+    // _bridged 边 destroy 必炸 ConcurrentModificationError,余下 socket 永
+    // 不被杀、清表不执行,应用侧连接挂死(真机表现:永远 connecting)。
+    // Mac 侧保持静默(不应答不关流),保证通道死亡时桥接流仍活着。
+    final proxy = await VstreamProxy.bind();
+    final (phone, _) = FakeChannel.pair();
+    proxy.attach(phone);
+
+    final ends = <Completer<void>>[];
+    for (var i = 0; i < 2; i++) {
+      final s = await Socket.connect('127.0.0.1', proxy.port);
+      final done = Completer<void>();
+      s.listen((_) {}, onDone: done.complete, onError: (_) => done.complete());
+      ends.add(done);
+    }
+    await pump();
+    expect(proxy.streamCount, 2, reason: '两条静默流在通道死亡前必须已被桥接');
+
+    phone.die();
+    await pump();
+    expect(proxy.streamCount, 0, reason: '通道死亡后桥接表必须清空');
+    // 每一条 socket 都真正收到终结:清账循环完整跑完,无一漏杀。
+    await Future.wait(ends.map((c) => c.future))
+        .timeout(const Duration(seconds: 5));
+
+    await proxy.dispose();
+  });
+
   test('通道未就绪先 accept:attach 后冲刷 pending,请求不丢', () async {
     final proxy = await VstreamProxy.bind();
     final (latePhone, lateMac) = FakeChannel.pair();
@@ -150,4 +181,47 @@ void main() {
 
     await proxy.dispose();
   });
+
+  test('CLOSE 收尾:flush 失败也必须 destroy 且不留未处理异步错误(回归 2026-09-03)', () async {
+    // 旧实现 flush().then((_) => destroy()) 无兜底:本地 socket 已异常时
+    // flush 以 error 完成 → destroy 永不调用(连接挂死),error 无人接走
+    // 成未处理异步错误。真实 socket 上无法确定性触发(错误事件先到会把
+    // 流从桥接表摘走),故用最小假件直接钉收尾路径。
+    final s = _FakeFlushSocket(StateError('socket broken'));
+    destroyAfterFlush(s);
+    await pump();
+    expect(s.flushCalls, 1);
+    expect(s.destroyed, isTrue, reason: 'flush 以 error 完成时 destroy 仍必须调用');
+  });
+
+  test('CLOSE 收尾:flush 成功后 destroy 一次', () async {
+    final s = _FakeFlushSocket(null);
+    destroyAfterFlush(s);
+    await pump();
+    expect(s.flushCalls, 1);
+    expect(s.destroyed, isTrue);
+  });
+}
+
+/// 最小假 Socket:只实现 CLOSE 收尾路径碰到的 flush/destroy,其余成员经
+/// noSuchMethod 兜底(本组测试不做真 IO)。
+class _FakeFlushSocket implements Socket {
+  _FakeFlushSocket(this.flushError);
+
+  /// null = flush 正常完成;非 null = flush 以该 error 失败。
+  final Object? flushError;
+  int flushCalls = 0;
+  bool destroyed = false;
+
+  @override
+  Future flush() {
+    flushCalls++;
+    return flushError == null ? Future.value() : Future.error(flushError!);
+  }
+
+  @override
+  void destroy() => destroyed = true;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
