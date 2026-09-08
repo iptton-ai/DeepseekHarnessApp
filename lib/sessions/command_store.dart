@@ -325,10 +325,13 @@ class CommandStore implements CommandStoreView {
   Future<CommandMenu> listAll(String sessionId, {bool force = false}) async {
     final result = await listCommands(sessionId, force: force);
     var skills = <SkillEntry>[];
+    var skillsFailed = false;
     try {
       skills = await this.skills.list(sessionId, force: force);
-    } catch (_) {
-      // skill.list 失败 → 技能组静默丢弃(audit §3:只显示可用组)。
+    } catch (e) {
+      // skill.list 失败:技能组缺席,但**必须可见** —— 菜单标降级
+      //(横幅 + 重试入口),不再静默吞成「只有命令」的正常样子。
+      skillsFailed = true;
     }
     return CommandMenu(
       commands: <CommandMenuItem>[
@@ -337,8 +340,8 @@ class CommandStore implements CommandStoreView {
       skills: <CommandMenuItem>[
         for (final s in skills) CommandMenuItem.skill(s),
       ],
-      degraded: result.isDegraded,
-      errorCode: result.error?.code,
+      degraded: result.isDegraded || skillsFailed,
+      errorCode: result.isDegraded ? result.error?.code : 'skills',
       errorMessage: result.error?.message,
     );
   }

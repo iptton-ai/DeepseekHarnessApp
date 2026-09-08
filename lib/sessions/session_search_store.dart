@@ -90,6 +90,15 @@ class SessionSearchStore {
     }
   }
 
+  /// 错误态手动重试(状态行点按):按当前 query 立即重发,不走防抖。
+  /// 非 error 态或空 query 为 no-op。
+  void retry() {
+    final s = _notifier.value;
+    if (s.status != SessionSearchStatus.error || s.query.isEmpty) return;
+    _timer?.cancel();
+    _fire(s.query);
+  }
+
   void _setState(SessionSearchState s) {
     _notifier.value = s;
   }

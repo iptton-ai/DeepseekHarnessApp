@@ -113,4 +113,47 @@ void main() {
     expect(s.items.length, 2);
     expect(s.hasMore, isTrue);
   });
+
+  test('错误态 retry():立即重发当前 query(不走防抖),成功回 ready', () async {
+    var fail = true;
+    final calls = <String>[];
+    final store = SessionSearchStore(
+      search: (q) async {
+        calls.add(q);
+        if (fail) throw StateError('network down');
+        return SessionSearchValue(
+          items: const [SessionSearchItem(sessionId: 'hit', snippet: 's')],
+          hasMore: false,
+        );
+      },
+    );
+    addTearDown(store.dispose);
+    store.search('kw');
+    await Future<void>.delayed(kSessionSearchDebounce * 2);
+    expect(store.state.value.status, SessionSearchStatus.error);
+
+    fail = false;
+    store.retry(); // 状态行点按重试:立即生效,无 250ms 防抖。
+    await pumpEventQueue();
+    expect(store.state.value.status, SessionSearchStatus.ready);
+    expect(store.state.value.items.single.sessionId, 'hit');
+    expect(calls, ['kw', 'kw']);
+  });
+
+  test('retry() 在非 error 态为 no-op', () async {
+    final calls = <String>[];
+    final store = SessionSearchStore(
+      search: (q) async {
+        calls.add(q);
+        return SessionSearchValue(items: const [], hasMore: false);
+      },
+    );
+    addTearDown(store.dispose);
+    store.retry(); // idle 态
+    store.search('kw');
+    await Future<void>.delayed(kSessionSearchDebounce * 2);
+    store.retry(); // ready 态
+    await pumpEventQueue();
+    expect(calls, ['kw']);
+  });
 }

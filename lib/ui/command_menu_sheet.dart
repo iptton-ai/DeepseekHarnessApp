@@ -391,8 +391,10 @@ class _DegradedBanner extends StatelessWidget {
     final theme = Theme.of(context);
     final reason = errorCode == 'agent-busy'
         ? tr.cordis.degradedAgentBusy
-        : (tr.cordis.degradedCatalogPrefix
-            + (errorCode == null ? '' : ' (' + errorCode! + ')'));
+        : errorCode == 'skills'
+            ? tr.cordis.degradedSkills
+            : (tr.cordis.degradedCatalogPrefix
+                + (errorCode == null ? '' : ' (' + errorCode! + ')'));
     return Container(
       key: const ValueKey('command-menu-degraded'),
       color: theme.colorScheme.errorContainer.withValues(alpha: 0.5),

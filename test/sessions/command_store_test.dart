@@ -487,13 +487,20 @@ void main() {
       expect(menu.skills, hasLength(1));
     });
 
-    test('listAll:skill.list 失败 → 技能组静默丢弃,不抛异常', () async {
+    test('listAll:skill.list 失败 → 菜单降级可见(errorCode=skills),命令仍可用', () async {
       host.listCommands = [_command('compact', '紧凑显示')];
+      host.skills = [_skill('android', 'Android 开发')];
       host.skillListFails = true;
       final menu = await store.listAll('session-s1');
-      expect(menu.degraded, isFalse);
+      expect(menu.degraded, isTrue);
+      expect(menu.errorCode, 'skills');
       expect(menu.commands, hasLength(1));
       expect(menu.skills, isEmpty);
+      // 恢复后 force 重拉(横幅「重试」入口的路径):降级解除。
+      host.skillListFails = false;
+      final menu2 = await store.listAll('session-s1', force: true);
+      expect(menu2.degraded, isFalse);
+      expect(menu2.skills, isNotEmpty);
     });
   });
 
