@@ -47,6 +47,7 @@ import 'package:singleman/connection/privacy_consent.dart';
 import 'package:singleman/ui/model_picker.dart';
 import 'package:singleman/ui/onboarding_sheet.dart';
 import 'package:singleman/ui/privacy_gate.dart';
+import 'package:singleman/ui/retry_toast.dart';
 import 'package:singleman/ui/theme_mode_row.dart';
 
 const kDefaultBase = 'http://127.0.0.1:3080';
@@ -232,6 +233,20 @@ Future<void> _rebootGeneration(
   );
 }
 
+/// 一次性操作失败的用户可见反馈(替代静默 debugPrint):SnackBar 带
+/// 「重试」动作;重试再失败会再次提示,由用户判断是否重复操作(创建类
+/// 操作首次可能已在宿主侧生效,自动重发会重复 —— 手动重试把决定权
+/// 留给用户,列表刷新即可看到首次结果)。
+void _notifyActionError(GlobalKey<NavigatorState> navKey, Object error,
+    {Future<void> Function()? onRetry}) {
+  final ctx = navKey.currentContext;
+  if (ctx == null) {
+    debugPrint('action failed (no context): ' + error.toString());
+    return;
+  }
+  showActionErrorSnackBar(ctx, error, onRetry: onRetry);
+}
+
 /// 新建会话回调工厂(web connectWorkspace 语义对齐):
 /// - workspaceId 非空 = 归入该工作区(组头「+」/轨道「+」解析):先按
 ///   reusableBlankId 四条件扫描复用已有 blank,命中直接 select(草稿按
@@ -243,6 +258,7 @@ Future<void> Function(String? workspaceId) _makeOnNewSession({
   required SessionStore store,
   required ChatViewModel vm,
   required WorkspaceStoreView workspaces,
+  required GlobalKey<NavigatorState> navKey,
 }) {
   final inflight = <String, Future<void>>{};
 
@@ -254,6 +270,7 @@ Future<void> Function(String? workspaceId) _makeOnNewSession({
       vm.select(value.sessionId);
     } on Object catch (e) {
       debugPrint('createSession failed: ' + e.toString());
+      _notifyActionError(navKey, e, onRetry: () => create(workspaceId));
     }
   }
 
@@ -540,6 +557,7 @@ void boot({
           store: store,
           vm: vm,
           workspaces: workspaces,
+          navKey: navKey,
         ),
         draftStore: drafts,
         actions: SessionActions(
@@ -569,15 +587,18 @@ void boot({
               loadCatalog: () => store.sessionModels(sid),
             );
             if (result == null) return;
+            Future<void> apply() => store.selectModel(
+                  sid,
+                  provider: result.provider,
+                  model: result.model,
+                  reasoningEffort: result.reasoningEffort,
+                );
             try {
-              await store.selectModel(
-                sid,
-                provider: result.provider,
-                model: result.model,
-                reasoningEffort: result.reasoningEffort,
-              );
+              await apply();
             } on Object catch (e) {
               debugPrint('selectModel failed: ' + e.toString());
+              // picker 已关:失败必须可见,重试直接重发同一选择。
+              _notifyActionError(navKey, e, onRetry: apply);
             }
           },
           onRename: (sessionId, title) async {
@@ -585,22 +606,29 @@ void boot({
               await store.renameSession(sessionId, title);
             } on Object catch (e) {
               debugPrint('rename failed: ' + e.toString());
+              _notifyActionError(navKey, e,
+                  onRetry: () => store.renameSession(sessionId, title));
             }
           },
           onFork: (sessionId) async {
+            Future<void> fork() => store.forkSession(sessionId);
             try {
-              await store.forkSession(sessionId);
+              await fork();
             } on Object catch (e) {
               debugPrint('fork failed: ' + e.toString());
+              // 首次 fork 可能已在宿主生效(响应丢失),手动重试由用户判断。
+              _notifyActionError(navKey, e, onRetry: fork);
             }
           },
           onExport: (sessionId) async {
+            final path = Directory.systemTemp.path + '/' + sessionId + '.zip';
+            Future<void> export() => store.exportSessionZip(sessionId, path);
             try {
-              final path = Directory.systemTemp.path + '/' + sessionId + '.zip';
-              await store.exportSessionZip(sessionId, path);
+              await export();
               debugPrint('exported to ' + path);
             } on Object catch (e) {
               debugPrint('export failed: ' + e.toString());
+              _notifyActionError(navKey, e, onRetry: export);
             }
           },
         ),
@@ -642,12 +670,12 @@ void boot({
             sid == null ? null : store.attachmentLimitsFor(sid),
         theme: theme,
         goals: goals,
-        onCancelSession: (sessionId) async {
-          try {
-            await interactor.cancelSession(sessionId);
-          } on Object catch (e) {
+        onCancelSession: (sessionId) {
+          Future<void> cancel() => interactor.cancelSession(sessionId);
+          cancel().catchError((Object e) {
             debugPrint('cancel failed: ' + e.toString());
-          }
+            _notifyActionError(navKey, e, onRetry: cancel);
+          });
         },
         onOpenPairing: openPairing,
         hostStatus: hostStatus.status,
