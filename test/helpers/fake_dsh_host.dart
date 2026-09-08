@@ -44,6 +44,12 @@ class FakeDshHost {
 
   /// 接下来 N 次 session/page 返回 HTTP 500(载波错误,可重试);0 = 正常。
   int failSessionHistoryTimes = 0;
+
+  /// 接下来 N 次 skills/list 返回 HTTP 500(载波错误);0 = 正常。
+  int failSkillsListTimes = 0;
+
+  /// session/follow 开流但永不下发快照(半死连接;快照超时回归靶)。
+  bool hangFollowSnapshot = false;
   bool hangDescribe = false;
   bool wrongRpcIdEcho = false;
   bool businessError = false;
@@ -419,6 +425,11 @@ class FakeDshHost {
     }
     if (req.method == 'POST' && path == '/api/skills/list') {
       final envelope = await _envelope(req);
+      if (failSkillsListTimes > 0) {
+        failSkillsListTimes -= 1;
+        await _json(req, 500, <String, dynamic>{'error': 'skills boom'});
+        return;
+      }
       // 实测活体主机:skill.list 按 sessionId 寻址(从会话头解析项目
       // 根目录);缺参直接 bad-request —— 假主机锁同一契约。
       final args = _argsOf(envelope);
@@ -528,6 +539,11 @@ class FakeDshHost {
           return;
         }
         historyCalls += 1;
+        if (hangFollowSnapshot) {
+          // 半死连接注入:流开成功但快照永不下发(客户端快照等待超时
+          // 的回归靶;不注册 streamId,不发任何帧)。
+          return;
+        }
         if (failSessionHistoryTimes > 0) {
           // 瞬时载波故障注入:快照改为流错误(客户端退避重试,重开 follow)。
           failSessionHistoryTimes -= 1;

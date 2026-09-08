@@ -89,4 +89,31 @@ void main() {
       dead.dispose();
     }
   });
+
+  test('idempotent read auto-retries transient 5xx once (skills/list)', () async {
+    // 瞬态载波故障(网关打嗝):幂等读补一发重试后成功 —— 用户无感自愈。
+    host.failSkillsListTimes = 1;
+    final value = await client.callValue<dynamic>(
+      RpcMethods.skillList,
+      <String, dynamic>{'sessionId': 'session-s1'},
+      parse: (dynamic v) => v,
+    );
+    expect(value, isA<Map<String, dynamic>>());
+    expect(value['skills'], isA<List>());
+  });
+
+  test('non-idempotent history does NOT auto-retry at ApiClient layer', () async {
+    // session/history 不在幂等读白名单(重试归 store 层的重试循环管):
+    // 500 只打一次,立即上抛 —— 写/重操作绝不盲目自动重发。
+    host.failSessionHistoryTimes = 1;
+    await expectLater(
+      client.callValue<dynamic>(
+        RpcMethods.sessionHistory,
+        <String, dynamic>{'sessionId': 's', 'throughSeq': 1},
+        parse: (dynamic v) => v,
+      ),
+      throwsA(isA<CarrierError>().having((e) => e.httpStatus, 'status', 500)),
+    );
+    expect(host.historyCalls, 1);
+  });
 }

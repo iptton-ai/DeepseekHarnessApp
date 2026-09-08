@@ -265,6 +265,44 @@ Map<String, dynamic> alphaWireArgs(String method, Map<String, dynamic> payload) 
 /// alpha wire method(旧点命名 → <ns>/<method>;未知原样)。
 String alphaWireMethod(String method) => _methodMap[method] ?? method;
 
+/// 幂等读方法集(旧点命名;commands/* 斜杠名透传):无副作用的查询面,
+/// 载波瞬态故障(连接被掐/响应截断/网关 5xx 打嗝)自动补一发重试。
+/// **写操作(prompt/create/mutate/…)绝不进此集** —— 请求可能已被宿主
+/// 执行、只是响应回不来,盲目重发会造成重复创建/重复发送;写的失败
+/// 路径 = 立即上抛,由调用方提示用户 + 手动重试。
+const Set<String> _idempotentReads = <String>{
+  RpcMethods.sessionList,
+  RpcMethods.sessionModels,
+  RpcMethods.hostDescribe,
+  RpcMethods.sessionSearch,
+  RpcMethods.subagentList,
+  RpcMethods.settingsDescribe,
+  RpcMethods.credentialsDescribe,
+  RpcMethods.llmProviders,
+  RpcMethods.skillList,
+  RpcMethods.agentPresetList,
+  RpcMethods.agentPresetRead,
+  RpcMethods.hostListDirectory,
+  'commands/list',
+  'messageFeedback/list',
+};
+
+/// 载波错误是否瞬态(可安全重试):socket 层失败(拔线/连接被重置)、
+/// 响应体截断(断网在响应中途 → utf8/json 解码失败)、连接级 HttpException、
+/// 服务端 5xx/52x(CF 网关打嗝)。信封形状错误与 4xx 不是瞬态。
+bool _isTransientCarrier(CarrierError e) {
+  final status = e.httpStatus;
+  if (status != null) return status >= 500;
+  return e.reason.startsWith('socket:') ||
+      e.reason.startsWith('connect refused:') ||
+      e.reason.startsWith('connection:') ||
+      e.reason.startsWith('non-json body') ||
+      e.reason.startsWith('malformed response');
+}
+
+/// 幂等读瞬态重试的退避间隔。
+const Duration _kTransientRetryDelay = Duration(milliseconds: 350);
+
 /// 响应值归一:alpha 裸形状 → 生成模型 fromJson 同形。
 /// [method] 为**旧**方法名(store 调用面)。
 dynamic alphaNormalizeValue(String method, dynamic value) {
@@ -431,11 +469,22 @@ class ApiClient {
   }) async {
     final limit = timeout ?? _defaultTimeout;
     final rpcId = _mintRpcId();
+    Future<T> attempt() => _roundTrip(method, payload, rpcId, parse).timeout(
+          limit,
+          onTimeout: () => throw ApiTimeout(method, limit),
+        );
     try {
-      return await _roundTrip(method, payload, rpcId, parse).timeout(
-        limit,
-        onTimeout: () => throw ApiTimeout(method, limit),
-      );
+      // 幂等读的瞬态故障补一发重试(断网中途/网关打嗝自愈;超时不重试 ——
+      // 那是调用方节奏问题,双倍等待反而伤 UX)。重试仍失败则原样上抛。
+      if (_idempotentReads.contains(method)) {
+        try {
+          return await attempt();
+        } on CarrierError catch (e) {
+          if (!_isTransientCarrier(e)) rethrow;
+          await Future<void>.delayed(_kTransientRetryDelay);
+        }
+      }
+      return await attempt();
     } on ApiTimeout {
       rethrow;
     } on CarrierError {
@@ -444,6 +493,10 @@ class ApiClient {
       rethrow;
     } on SocketException catch (e) {
       throw CarrierError('socket: ${e.message}');
+    } on HttpException catch (e) {
+      // 连接中途被掐(dart:_http 的「Connection closed while receiving
+      // data」族):请求一半断网的典型形态,必须折叠进载波错误面。
+      throw CarrierError('connection: ${e.message}');
     } on FormatException catch (e) {
       throw CarrierError('malformed response: ${e.message}');
     }
@@ -487,6 +540,8 @@ class ApiClient {
       rethrow;
     } on SocketException catch (e) {
       throw CarrierError('socket: ${e.message}');
+    } on HttpException catch (e) {
+      throw CarrierError('connection: ${e.message}');
     } on FormatException catch (e) {
       throw CarrierError('malformed response: ${e.message}');
     }
@@ -592,7 +647,8 @@ class ApiClient {
   }
 
   /// GET 下载面(非 RPC):流式响应逐块写给 [consume]。
-  /// session.export ZIP 走这里;HTTP 非 200 折叠为 CarrierError。
+  /// session.export ZIP 走这里;HTTP 非 200 与断网中途(连接被掐/socket
+  /// 错误)都折叠为 CarrierError,由调用方提示 + 手动重试。
   Future<void> download(
     String path, {
     Map<String, String> queryParameters = const {},
@@ -604,14 +660,22 @@ class ApiClient {
       req = await _httpClient.getUrl(uri);
     } on SocketException catch (e) {
       throw CarrierError('connect refused: ' + e.message);
+    } on HttpException catch (e) {
+      throw CarrierError('connection: ' + e.message);
     }
     _applyAuth(req);
     final res = await req.close();
     if (res.statusCode != 200) {
       throw CarrierError('http ' + res.statusCode.toString(), httpStatus: res.statusCode);
     }
-    await for (final chunk in res) {
-      await consume(chunk);
+    try {
+      await for (final chunk in res) {
+        await consume(chunk);
+      }
+    } on SocketException catch (e) {
+      throw CarrierError('socket: ' + e.message);
+    } on HttpException catch (e) {
+      throw CarrierError('connection: ' + e.message);
     }
   }
 
