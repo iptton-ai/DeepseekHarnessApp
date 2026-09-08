@@ -350,8 +350,10 @@ class ChatViewModel extends ChangeNotifier {
   bool loadingOlderSelected = false;
 
   /// 向前补一页更早历史(主列表/轨迹页「加载更早」;装载后经日志流
-  /// 自动重算节点)。失败静默保留窗口(对齐 web:按钮恢复可点;不写
-  /// lastError —— 那是初始装载失败的横幅位)。
+  /// 自动重算节点)。失败写 lastError 横幅(dismiss-only)—— 「加载更早」
+  /// 按钮恢复可点本身就是重试入口,但失败不能再静默(窗口没变用户
+  /// 无从得知点按没生效);不占用 historyLoadFailedPrefix(那是首屏
+  /// 装载失败的带按钮横幅位)。
   Future<void> loadOlderSelected() async {
     final id = _selectedId;
     if (id == null || loadingOlderSelected) return;
@@ -361,6 +363,7 @@ class ChatViewModel extends ChangeNotifier {
       await _store.loadOlder(id);
     } on Object catch (e) {
       debugPrint('loadOlder failed (kept window): $e');
+      lastError = tr.chat.loadOlderFailed(e);
     } finally {
       loadingOlderSelected = false;
       notifyListeners();

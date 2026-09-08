@@ -239,7 +239,7 @@ void main() {
   });
 
   group('ChatViewModel.loadingOlderSelected 时序', () {
-    test('装载期间置位,完成清除;异常静默不写 lastError', () async {
+    test('装载期间置位,完成清除;异常写 lastError 横幅(可见,不再静默)', () async {
       final view = _FakeView();
       view.current = [_summary('s1')];
       view.logFor('s1')..hasOlder = true;
@@ -258,11 +258,12 @@ void main() {
       expect(vm.loadingOlderSelected, isFalse);
       expect(vm.lastError, isNull);
 
-      // 异常:静默,状态仍复位。
+      // 异常:可见横幅(dismiss-only;重试入口 = 恢复可点的按钮本身),
+      // 防重入状态复位。
       view.loadOlderImpl = (_) async => throw 'boom';
       await vm.loadOlderSelected();
       expect(vm.loadingOlderSelected, isFalse);
-      expect(vm.lastError, isNull);
+      expect(vm.lastError, contains('加载更早消息失败'));
       vm.dispose();
     });
 

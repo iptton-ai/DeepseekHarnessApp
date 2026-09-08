@@ -29,6 +29,7 @@ import 'package:singleman/sessions/goal_store.dart';
 import 'package:singleman/ui/chat_view_model.dart';
 import 'package:singleman/ui/goal_skill_widgets.dart';
 import 'package:singleman/ui/image_intake.dart';
+import 'package:singleman/ui/retry_toast.dart';
 import 'package:singleman/ui/stats_bar.dart';
 import 'package:singleman/ui/command_menu_sheet.dart';
 import 'package:singleman/ui/composer_pro.dart';
@@ -359,12 +360,21 @@ class ChatScreen extends StatelessWidget {
                                     railContext,
                                     store: directory!,
                                     onConfirm: (path) async {
+                                      Future<void> run() =>
+                                          workspaces!.create(path);
                                       try {
-                                        await workspaces!.create(path);
+                                        await run();
                                       } on Object catch (e) {
                                         debugPrint(
                                           'workspace create failed: ' +
                                               e.toString(),
+                                        );
+                                        // 失败必须可见(断网中途等),
+                                        // 重试重发同一 path。
+                                        showActionErrorSnackBar(
+                                          railContext,
+                                          e,
+                                          onRetry: run,
                                         );
                                       }
                                     },
@@ -825,6 +835,7 @@ class _SidebarState extends State<_Sidebar> {
   }
 
   /// 搜索状态行(loading/error/hasMore;小字 onSurfaceVariant)。
+  /// error 行可点按 = 手动重试(即时重发当前 query,不走防抖)。
   Widget? _searchStatusLine() {
     final s = _remoteState;
     if (s == null) return null;
@@ -843,15 +854,40 @@ class _SidebarState extends State<_Sidebar> {
       SessionSearchStatus.error => ValueKey('search-error'),
       _ => ValueKey('search-more'),
     };
+    final body = Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+    );
     return Padding(
       key: key,
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
-      ),
+      child: s.status == SessionSearchStatus.error
+          ? Semantics(
+              button: true,
+              child: InkWell(
+                key: const ValueKey('search-error-retry'),
+                onTap: () => _remoteSearch?.retry(),
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.refresh,
+                        size: 13,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(child: body),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          : body,
     );
   }
 
@@ -980,7 +1016,14 @@ class _SidebarState extends State<_Sidebar> {
                         query: _query,
                         groupMode: _groupMode,
                         orderMode: _orderMode,
-                        loading: widget.vm.phase != ConnectionPhase.ready,
+                        // loading 只表示「连接建立中」;down(断网退避重试中)
+                        // 单独传 —— 空列表时浏览器显示错误态 + 立即重连,
+                        // 而非无限转圈(已有数据则照常显示旧列表)。
+                        loading:
+                            widget.vm.phase == ConnectionPhase.connecting,
+                        disconnected:
+                            widget.vm.phase == ConnectionPhase.down,
+                        onReconnect: widget.onReconnect,
                         // 远端内容搜索合并(web SearchResults 本地匹配 +
                         // 远端补充):snippet 命中行 subtitle 优先,补充行
                         // 追加在本地匹配之后(去重/归档/blank 过滤在浏览器)。
@@ -1011,20 +1054,27 @@ class _SidebarState extends State<_Sidebar> {
                           onFork: (id) => widget.actions?.onFork?.call(id),
                           // 归档(web onSessionArchive 同款):非破坏性、
                           // 免确认直接提交;行在 archived 集回带(响应/
-                          // changed 帧)后消失,失败非致命仅告警。
+                          // changed 帧)后消失。失败必须可见 + 可重试。
                           onArchive: widget.workspaces == null
                               ? null
                               : (id) {
+                                  Future<void> run() =>
+                                      widget.workspaces!.archiveSession(id);
                                   unawaited(
-                                    widget.workspaces!
-                                        .archiveSession(id)
-                                        .then(
-                                          (_) {},
-                                          onError: (Object e) => debugPrint(
-                                            'session archive rejected: ' +
-                                                e.toString(),
-                                          ),
-                                        ),
+                                    run().then(
+                                      (_) {},
+                                      onError: (Object e) {
+                                        debugPrint(
+                                          'session archive rejected: ' +
+                                              e.toString(),
+                                        );
+                                        showActionErrorSnackBar(
+                                          context,
+                                          e,
+                                          onRetry: run,
+                                        );
+                                      },
+                                    ),
                                   );
                                 },
                           // 手动排序落盘:真实工作区账号才到这里(未分组/单列表
@@ -1062,11 +1112,14 @@ class _SidebarState extends State<_Sidebar> {
                   children: [
                     Expanded(
                       child: legacyRows.isEmpty
-                          ? (widget.vm.phase != ConnectionPhase.ready
-                                ? const SessionListLoading()
-                                : _SidebarEmptyState(
-                                    hasQuery: _query.isNotEmpty,
-                                  ))
+                          ? (widget.vm.phase == ConnectionPhase.down
+                              ? SessionListLoadError(
+                                  onReconnect: widget.onReconnect)
+                              : widget.vm.phase != ConnectionPhase.ready
+                                  ? const SessionListLoading()
+                                  : _SidebarEmptyState(
+                                      hasQuery: _query.isNotEmpty,
+                                    ))
                           : ListView.builder(
                               padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
                               itemCount: legacyRows.length,
@@ -3038,7 +3091,9 @@ class _MessagePaneState extends State<_MessagePane> {
         _GoalDock(vm: vm, goals: widget.goals),
         // A3 统计条(web StatsLine:composer dock;空会话零渲染)。
         SessionStatsBar(stats: vm.stats),
-        if (sid != null && vm.phase != ConnectionPhase.ready)
+        // 连接提示条:断线/连接中都要可见 —— 不依赖已选会话(冷启动
+        // 断网 + 无会话时,对话区是唯一能解释「为什么发不了」的位置)。
+        if (vm.phase != ConnectionPhase.ready)
           _ConnectionNotice(vm: vm, onReconnect: widget.onReconnect),
         if (vm.lastError != null && !vm.canRetryLastError)
           Semantics(

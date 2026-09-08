@@ -44,7 +44,12 @@ class _FakeView implements SessionStoreView {
   }
 
   @override
-  Future<void> loadOlder(String sessionId) async {}
+  Future<void> loadOlder(String sessionId) async {
+    if (loadOlderError != null) throw loadOlderError!;
+  }
+
+  /// 非空时 loadOlder 抛此错误(测「加载更早」失败的可见横幅)。
+  Object? loadOlderError;
 
   @override
   Future<String> fork(String sessionId, {int? atSeq}) async => 'forked';
@@ -429,6 +434,31 @@ void main() {
     // ready 态徽标改显「已连接」(「gen N」对用户表意不明,已重构;
     // 代际诊断信息收进徽标 tooltip)。
     expect(find.text('已连接'), findsOneWidget);
+    vm.dispose();
+  });
+
+  test('「加载更早」失败 → lastError 横幅可见(不再静默),防重入解除', () async {
+    final view = _FakeView();
+    view.current = [_summary('s1')];
+    view.logFor('s1');
+    view.loadOlderError = 'CarrierError(socket: connection reset)';
+    final vm = ChatViewModel(store: view, connection: null);
+    view.emit();
+    await Future<void>.delayed(Duration.zero);
+    expect(vm.lastError, isNull);
+
+    await vm.loadOlderSelected();
+    // 失败必须可见:横幅文案(非首屏装载前缀 → dismiss-only,重试入口
+    // = 恢复可点的「加载更早」按钮本身)。
+    expect(vm.lastError, contains('加载更早消息失败'));
+    expect(vm.loadingOlderSelected, isFalse); // finally 解除防重入。
+
+    // 成功后横幅随新动作清除。
+    view.loadOlderError = null;
+    await vm.loadOlderSelected();
+    expect(vm.lastError, contains('加载更早消息失败')); // 旧横幅不清(仅新发送/装载清)—— 按当前语义。
+    vm.dismissLastError();
+    expect(vm.lastError, isNull);
     vm.dispose();
   });
 }
