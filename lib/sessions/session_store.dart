@@ -113,6 +113,10 @@ class SessionLog {
   int? get earliestLoadedSeq =>
       _events.isEmpty ? null : _events.first.seq;
 
+  /// 某 seq 是否已装载(缺口回填的衔接判定;与 earliest 无关 ——
+  /// 日志可因缓存/翻页持有低于缺口的更早事件)。
+  bool containsSeq(int seq) => _seenSeqs.contains(seq);
+
   /// 服务端还有更早的历史(loadHistory 尾页 hasMore 回填;loadOlder 消费)。
   bool hasOlder = false;
 
@@ -580,7 +584,8 @@ class SessionStore implements SessionStoreView {
   ///
   /// alpha 形态:首页(beforeSeq 缺席)= session/follow 快照(开流即得
   /// 初始窗口,顺带 cursor);更早页 = session/page HTTP(throughSeq =
-  /// follow cursor)。
+  /// follow cursor)。首页窗口与既有日志尾巴之间出现中段缺口时自动
+  /// 回填(见 [_backfillAfterWindow])。
   Future<bool> _fetchPage(
     String sessionId,
     SessionLog log, {
@@ -591,39 +596,92 @@ class SessionStore implements SessionStoreView {
       // follow 依赖活代际(远程经 WS);连接未就绪(桌面直连裸 ApiClient /
       // 代际重建窗口)回落 HTTP 首页 —— page 携带 sentinel throughSeq。
       if (connection.current?.phase != ConnectionPhase.ready) {
-        return _fetchHttpPage(sessionId, log, maxMessages: maxMessages);
+        final result =
+            await _fetchHttpPage(sessionId, log, maxMessages: maxMessages);
+        return result.hasMore;
       }
       return _fetchFirstPageViaFollow(sessionId, log, maxMessages: maxMessages);
     }
-    return _fetchHttpPage(sessionId, log,
+    final result = await _fetchHttpPage(sessionId, log,
         maxMessages: maxMessages, beforeSeq: beforeSeq);
+    return result.hasMore;
+  }
+
+  /// 缺口回填页数上限:防病态序列(宿主日志异常/谎报 hasMore)导致
+  /// 回填循环失控。
+  static const int _kGapFillMaxPages = 20;
+
+  /// 首页窗口头与既有日志尾巴之间的中段缺口回填。
+  ///
+  /// 场景:断线/冷启动窗口期间新事件超过快照窗口(maxMessages)时,
+  /// 窗口头部与本地已装载尾巴之间出现空洞 —— seq 去重只处理重叠,
+  /// 不补中段(存量隐患:热重连期间 >50 事件即永远缺洞;快照缓存
+  /// 放大了触发面)。
+  ///
+  /// 衔接判定 = 既有尾巴的下一格([SessionLog.containsSeq]),不能用
+  /// earliestLoadedSeq —— 缓存/翻页可持有低于缺口的更早事件,会让
+  /// 「已衔接」误判。锚点推进 = 上一页的窗口头(而非全局 earliest,
+  /// 同因)。失败/页数上限静默(缺口保留,loadOlder 手动路径不受影响)。
+  Future<void> _backfillAfterWindow(
+    String sessionId,
+    SessionLog log, {
+    required int? windowHead,
+    required int priorTail,
+  }) async {
+    if (windowHead == null || priorTail < 0 || windowHead <= priorTail + 1) {
+      return;
+    }
+    try {
+      var anchor = windowHead;
+      for (var page = 0; page < _kGapFillMaxPages; page++) {
+        if (log.containsSeq(priorTail + 1)) return;
+        final result = await _fetchHttpPage(sessionId, log,
+            maxMessages: 50, beforeSeq: anchor);
+        if (!result.hasMore) return;
+        final next = result.windowHead;
+        if (next == null || next >= anchor) return; // 无进展,防死循环
+        anchor = next;
+      }
+    } on Object {
+      // 回填失败静默:主装载路径已完成,缺口由 loadOlder 兜底。
+    }
   }
 
   /// HTTP session/page 单次尝试循环(首页回落与 loadOlder 共用)。
-  Future<bool> _fetchHttpPage(
+  /// HTTP session/page 单次尝试循环(首页回落、loadOlder 与缺口回填共用)。
+  ///
+  /// 返回 hasMore + 本页窗口头(页内最小 seq;缺口回填的锚点推进用)。
+  /// 首页(beforeSeq 缺席)落地后自动做缺口检查:窗口头 vs 既有尾巴。
+  Future<({bool hasMore, int? windowHead})> _fetchHttpPage(
     String sessionId,
     SessionLog log, {
     required int maxMessages,
     int? beforeSeq,
   }) async {
-    final payload = <String, dynamic>{
-      'sessionId': sessionId,
-      'throughSeq': log.cursor > 0 ? log.cursor : _kThroughSeqSentinel,
-      'maxMessages': maxMessages,
-      if (beforeSeq != null) 'beforeSeq': beforeSeq,
-    };
-    Object? lastError;
-    for (var attempt = 0; attempt < _kHistoryAttempts; attempt++) {
-      try {
-        final value = await api.call(
-          RpcMethods.sessionHistory,
-          payload,
-          parse: SessionHistoryValue.fromJson,
-          timeout: _kHistoryTimeout,
-        );
-        if (log.appendAll([for (final entry in value.events) entry.event]) > 0) {
-          _touchLogActivity();
-        }
+      final payload = <String, dynamic>{
+        'sessionId': sessionId,
+        'throughSeq': log.cursor > 0 ? log.cursor : _kThroughSeqSentinel,
+        'maxMessages': maxMessages,
+        if (beforeSeq != null) 'beforeSeq': beforeSeq,
+      };
+      Object? lastError;
+      for (var attempt = 0; attempt < _kHistoryAttempts; attempt++) {
+        try {
+          final value = await api.call(
+            RpcMethods.sessionHistory,
+            payload,
+            parse: SessionHistoryValue.fromJson,
+            timeout: _kHistoryTimeout,
+          );
+          // 首页(beforeSeq 缺席)才做缺口检查:窗口头 vs 既有尾巴。
+          final priorTail = beforeSeq == null ? log.lastSeq : -1;
+          final entries = value.events;
+          final pageHead = entries.isEmpty
+              ? null
+              : entries.map((e) => e.event.seq).reduce(min);
+          if (log.appendAll([for (final entry in entries) entry.event]) > 0) {
+            _touchLogActivity();
+          }
         final block = value.projections;
         var overlayChanged = false;
         if (block != null) {
@@ -665,7 +723,11 @@ class SessionStore implements SessionStoreView {
         }
         if (overlayChanged) _emitSummaries();
         log.hasOlder = value.hasMore && value.events.isNotEmpty;
-        return log.hasOlder;
+        if (beforeSeq == null && pageHead != null) {
+          await _backfillAfterWindow(sessionId, log,
+              windowHead: pageHead, priorTail: priorTail);
+        }
+        return (hasMore: log.hasOlder, windowHead: pageHead);
       } on ApiTimeout catch (e) {
         lastError = e;
       } on CarrierError catch (e) {
@@ -692,12 +754,12 @@ class SessionStore implements SessionStoreView {
     Object? lastError;
     for (var attempt = 0; attempt < _kHistoryAttempts; attempt++) {
       try {
+        // 快照的 records 追加与缺口回填已收敛在 _openFollow 监听器
+        // (单一追加路径);waiter 在回填完成后才放行,这里只消费
+        // cursor/projections/hasMore。
         final snapshot =
             await _awaitFollowSnapshot(sessionId, log, maxMessages: maxMessages);
         log.cursor = snapshot.cursor;
-        if (log.appendAll(snapshot.records) > 0) {
-          _touchLogActivity();
-        }
         final block = snapshot.projections;
         if (block != null) {
           final asOf = block['asOfSeq'];
@@ -780,8 +842,13 @@ class SessionStore implements SessionStoreView {
 
   final Map<String, Completer<AlphaFollowSnapshot>> _snapshotWaiters = {};
 
-  /// 开流并常驻订阅(快照 → waiter;追加事件由控制器合成旧 mux 帧流入
-  /// _onMuxFrame,这里只管快照等待与错误上抛)。
+  /// 开流并常驻订阅。快照处理收敛在监听器(单一追加路径):
+  /// - records 立即 appendAll(seq 去重,装载路径/重开路径共用;
+  ///   此前重开路径只更新 cursor 丢弃 records —— 断线期间落在快照
+  ///   窗口里的事件整体丢失,存量隐患);
+  /// - 窗口头与既有尾巴有缺口时自动回填([_backfillAfterWindow]);
+  /// - 装载等待者(_awaitFollowSnapshot)等回填完成才放行 ——
+  ///   loadHistory 返回即已连续。
   AlphaStreamHandle<AlphaFollowFrame> _openFollow(String sessionId,
       {int? maxMessages}) {
     final handle = connection.openFollow(sessionId, maxMessages: maxMessages);
@@ -792,9 +859,21 @@ class SessionStore implements SessionStoreView {
         if (_disposed) return;
         if (frame is AlphaFollowSnapshot) {
           final waiter = _snapshotWaiters.remove(sessionId);
-          logFor(sessionId).cursor = frame.cursor;
+          final log = logFor(sessionId);
+          log.cursor = frame.cursor;
+          final priorTail = log.lastSeq;
+          final windowHead = frame.records.isEmpty
+              ? null
+              : frame.records.map((e) => e.seq).reduce(min);
+          if (log.appendAll(frame.records) > 0) {
+            _touchLogActivity();
+          }
+          final settled = _backfillAfterWindow(sessionId, log,
+              windowHead: windowHead, priorTail: priorTail);
           if (waiter != null && !waiter.isCompleted) {
-            waiter.complete(frame);
+            settled.whenComplete(() {
+              if (!waiter.isCompleted) waiter.complete(frame);
+            });
           }
         }
         // AlphaFollowEvent:控制器已合成 mux 帧,_onMuxFrame 投递日志。

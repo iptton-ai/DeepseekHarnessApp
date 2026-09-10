@@ -27,6 +27,11 @@ mixin AlphaMuxServer {
   List<Map<String, dynamic>> sessionEventsOf(String sessionId) =>
       const <Map<String, dynamic>>[];
 
+  /// follow 快照缺省窗口:请求未带 maxMessages 时的开窗大小。
+  /// null = 不开窗(全量倾倒,历史行为);真实宿主带缺省窗口的假
+  /// 主机覆写此钩子(如 50)。
+  int? get followSnapshotDefaultWindow => null;
+
   /// follow 快照投影覆写(组合方可选)。
   Map<String, dynamic>? followProjectionOverride(String sessionId) => null;
 
@@ -154,7 +159,8 @@ mixin AlphaMuxServer {
           _followStreams[owner] = streamId;
           followSnapshotCalls += 1;
           var events = sessionEventsOf(owner);
-          final max = (request?['maxMessages'] as num?)?.toInt();
+          final max = (request?['maxMessages'] as num?)?.toInt() ??
+              followSnapshotDefaultWindow;
           var hasMore = false;
           if (max != null && events.length > max) {
             events = events.sublist(events.length - max);
