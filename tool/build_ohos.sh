@@ -24,17 +24,26 @@ trap 'exit 143' TERM
 
 ./tool/ohos_deps.sh on
 
-# 防静默坏包:OHOS fork 依赖五件套(mobile_scanner 扫码/url_launcher 外链/
-# image_picker 加图/flutter_webrtc P2P 数据面/path_provider 持久化目录)必须
-# 已解析到 git 源(gitcode fork)。模板被改坏/解析异常时在这里炸出来,而不是
-# 装到手机上才发现对应功能静默死(fork 缺位构建不报错,7a96a5c 只加了
-# flutter_webrtc override 未同步此断言 —— 2026-08-29 审计补;path_provider
-# 2026-09-01 从 pubspec.yaml 常驻 override 移入同机制,第五件入列)。
-for pkg in mobile_scanner url_launcher image_picker flutter_webrtc path_provider; do
+# 防静默坏包:OHOS 依赖五件套必须已解析到 fork 源。模板被改坏/解析异常时在
+# 这里炸出来,而不是装到手机上才发现对应功能静默死(fork 缺位构建不报错,
+# 7a96a5c 只加了 flutter_webrtc override 未同步此断言 —— 2026-08-29 审计补;
+# path_provider 2026-09-01 从 pubspec.yaml 常驻 override 移入同机制,第五件入列)。
+for pkg in url_launcher image_picker flutter_webrtc path_provider; do
   if ! grep -A8 "^  ${pkg}:" pubspec.lock | grep -q 'source: git'; then
     echo "[build_ohos] pubspec.lock 里 ${pkg} 未解析到 git 源,中止" >&2
     exit 1
   fi
 done
+# mobile_scanner 例外(2026-09-09 起):解析到 vendored path 源
+# (third_party/mobile_scanner_ohos = gitcode fork 7.1.4 + 本地补丁,见
+# 其 PATCHES.md)。path 源目录缺位 = 同样是静默死,这里一并断言。
+if ! grep -A8 "^  mobile_scanner:" pubspec.lock | grep -q 'source: path'; then
+  echo "[build_ohos] pubspec.lock 里 mobile_scanner 未解析到 vendored path 源,中止" >&2
+  exit 1
+fi
+if [[ ! -f third_party/mobile_scanner_ohos/ohos/src/main/ets/MobileScannerPlugin.ets ]]; then
+  echo "[build_ohos] vendored mobile_scanner 缺少 ArkTS 实现,中止" >&2
+  exit 1
+fi
 
 flutter build hap "$@"

@@ -1,0 +1,43 @@
+# Vendored copy of CPF-Flutter/fluttertpc_mobile_scanner br_v7.1.4_ohos
+# (f5a4ff52) with local patches; see PATCHES.md in this directory.
+name: mobile_scanner
+description: A universal Flutter barcode and QR code scanner using CameraX/ML Kit for Android and Ohos, AVFoundation/Apple Vision for iOS & macOS, and ZXing for web.
+version: 7.1.4+ohos-patch.1
+repository: https://github.com/juliansteenbakker/mobile_scanner
+
+screenshots:
+- description: 'Mobile Scanner Example'
+  path: example/screenshots/example_advanced.png
+- description: 'Mobile Scanner Example Settings'
+  path: example/screenshots/example_advanced_settings.png
+- description: 'Mobile Scanner Example Homepage'
+  path: example/screenshots/homepage.png
+
+environment:
+  sdk: ">=3.7.0 <4.0.0"
+  flutter: ">=3.29.0"
+
+dependencies:
+  collection: ">=1.15.0 <2.0.0"
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  meta: ">=1.16.0 <2.0.0"
+  plugin_platform_interface: ^2.0.2
+  web: ">=0.5.1 <2.0.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  mocktail: ^1.0.4
+  very_good_analysis: ">=8.0.0 <11.0.0"
+
+# PATCH(见 PATCHES.md):只声明 ohos 平台 —— 本副本仅随 OHOS 构建启用
+# (tool/ohos_deps.sh),其他平台一律走 pub.dev 原版;误在 Android/iOS 构建下
+# 启用此 override 会在构建期显式失败,而非缺目录的含糊警告/运行时静默死。
+flutter:
+  plugin:
+    platforms:
+      ohos:
+        pluginClass: MobileScannerPlugin

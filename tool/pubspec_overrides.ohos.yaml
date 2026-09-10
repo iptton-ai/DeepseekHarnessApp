@@ -1,9 +1,9 @@
 # OHOS 构建专用依赖覆盖模板(由 tool/ohos_deps.sh on 复制到仓库根生效)。
 # 五件套 gitcode OHOS fork 全在此切换:mobile_scanner(扫码)/url_launcher(外链)/
 # image_picker(加图)/flutter_webrtc(P2P 数据面)/path_provider(持久化目录)。
-# ⚠️ mobile_scanner fork 的 android/ Kotlin 源在该 ref 下编译必炸(Unresolved
-#    reference 连锁,Android release 构建即栽在这),因此这份 override 只允许在
-#    OHOS 构建时启用,Android/iOS/桌面一律走 pub.dev 原版(默认态,文件不存在)。
+# ⚠️ 原版 fork 的 android/ Kotlin 源编译必炸(vendored 副本未携带 android/ 目录,
+#    但 pubspec 平台声明仍在,Android 构建同样只允许在 pub.dev 原版下进行),
+#    因此这份 override 只允许在 OHOS 构建时启用
 # path_provider:pub.dev 原版无 ohos 实现;fork(2.1.5 同版本号最小 diff,只增
 #    ohos default_package,传递解析 path_provider_ohos)按平台切换。2026-09-01
 #    从 pubspec.yaml 常驻 override 移入本文件(F-Droid:默认态 pubspec.lock
@@ -15,11 +15,13 @@ dependency_overrides:
       url: https://gitcode.com/CPF-Flutter/flutter_packages.git
       path: packages/path_provider/path_provider
       ref: 7cc9f4cfbd464943096dc7c87288252c543df5cb # br_path_provider-v2.1.5_ohos
+  # mobile_scanner 走 vendored 本地补丁副本(2026-09-09):原 gitcode fork
+  # br_v7.1.4_ohos(f5a4ff52)+ ArkTS 补丁 —— 相机启动失败不再吞错 + ScanKit
+  # 冷启动自动重试(首启授权后扫码黑屏根因修复)。补丁内容与来源锚点见
+  # third_party/mobile_scanner_ohos/PATCHES.md。上游 fork 无 9.x 分支,pub.dev
+  # 上游亦停在 7.4.0,无现成新版可换;上游若发布等效修复可回收回 git 源。
   mobile_scanner:
-    git:
-      url: https://gitcode.com/CPF-Flutter/fluttertpc_mobile_scanner.git
-      # ref 钉死分支头 commit(=pubspec.lock resolved-ref),防分支漂移(供应链审计同策略)
-      ref: f5a4ff52f003e1645db1d4de743a2db0313665a8 # br_v7.1.4_ohos 分支头
+    path: third_party/mobile_scanner_ohos
   # url_launcher OHOS 实现(pub.dev 无 ohos 平台);fork 基于上游 6.3.2 只增
   # ohos 平台实现,与 mobile_scanner 同款按平台切换策略(仅 OHOS 构建启用)。
   url_launcher:

@@ -79,3 +79,9 @@ app.*.map.json
 
 # 本地备份文件
 *.backup
+
+# vendored mobile_scanner fork(third_party/mobile_scanner_ohos)构建产物:
+# hvigor 在 ohos/ 下生成的 build/oh_modules/.hvigor 不入库(源码本身入库)
+/third_party/mobile_scanner_ohos/ohos/build/
+/third_party/mobile_scanner_ohos/ohos/oh_modules/
+/third_party/mobile_scanner_ohos/ohos/.hvigor/
