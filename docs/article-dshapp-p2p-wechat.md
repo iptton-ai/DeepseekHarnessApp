@@ -143,7 +143,7 @@ dsh plugin --profile web install
 
 客户端 [github.com/iptton-ai/DeepseekHarnessApp](https://github.com/iptton-ai/DeepseekHarnessApp)(Android / iOS / 鸿蒙,另有桌面版,F-Droid 收录进行中)。宿主端「移动接入」→ 配对 → 出二维码;App 扫码 → 核对主机码 → 确认。之后打开 App 即自动直连。
 
-**第 4 步(桌面用户注记)**:dsh 0.1.2-alpha 起,Mac 上跑的 DshAPP 桌面版也走这套鉴权——桌面用 App 同样需要装好插件,浏览器访问则不受影响。
+**第 4 步(桌面用户注记)**:dsh 0.1.2-alpha 起,dsh 宿主上跑的 DshAPP 桌面版也走这套鉴权——桌面用 App 同样需要装好插件,浏览器访问则不受影响。
 
 > 💡 全文连同仓库链接可以直接丢给你的 AI 编程助手,让它替你执行——每个仓库的 README 都是按「人和 agent 都能照做」的标准写的。
 

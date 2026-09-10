@@ -10,7 +10,7 @@ DeepSeek Harness(下称 DSH)是 DeepSeek 开源的插件化 AI Agent 运行时:�
 
 但它有个天然的边界:**DSH 的 Web GUI 默认只监听 `127.0.0.1`**,官方也明确说自己不带 TLS 和认证,要交给前置反代处理。换句话说,它只打算被"同一台机器上的浏览器"使用。
 
-于是问题来了:人不在电脑前呢?出门在外想看一眼家里 Mac 上跑的长任务、回复一个审批卡、往队列里插一句话——官方客户端覆盖不到。而 DSH 自带 bash 工具,任何能连上它的人都等于拿到了你电脑的执行权,**绝对不能图省事把端口直接暴露到公网**。
+于是问题来了:人不在电脑前呢?出门在外想看一眼家里 dsh 宿主上跑的长任务、回复一个审批卡、往队列里插一句话——官方客户端覆盖不到。而 DSH 自带 bash 工具,任何能连上它的人都等于拿到了你电脑的执行权,**绝对不能图省事把端口直接暴露到公网**。
 
 DshAPP 项目就是为了填这个空:**在不开洞、不给 dsh 增加任何攻击面的前提下,把 DSH 安全地装进口袋。**
 
@@ -21,7 +21,7 @@ DshAPP 项目就是为了填这个空:**在不开洞、不给 dsh 增加任何�
 | 组件 | 仓库 | 角色 |
 |---|---|---|
 | DshAPP | `iptton-ai/DeepseekHarnessApp` | 手机/桌面原生客户端(Flutter) |
-| dsh-mobile | `iptton-ai/dsh-mobile` | Mac 侧 dsh 插件:隧道 + 配对 + 设备管理 |
+| dsh-mobile | `iptton-ai/dsh-mobile` | dsh 宿主侧插件:隧道 + 配对 + 设备管理 |
 | 网关 | `iptton-ai/dsh-mobile-gateway` | 自托管鉴权网关(Rust),或 CF Worker 形态 |
 
 <div align="center">
@@ -47,7 +47,7 @@ DshAPP 项目就是为了填这个空:**在不开洞、不给 dsh 增加任何�
   <text x="380" y="230" text-anchor="middle" font-size="15" fill="#6b7280">扫码配对 · 设备令牌</text>
   <text x="380" y="252" text-anchor="middle" font-size="15" fill="#6b7280">HTTP / WS 中转</text>
 
-  <!-- Mac -->
+  <!-- dsh 宿主 -->
   <rect x="530" y="95" width="190" height="170" rx="12" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
   <rect x="585" y="118" width="80" height="50" rx="5" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
   <rect x="573" y="172" width="104" height="7" rx="3" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
@@ -83,7 +83,7 @@ DshAPP 是 Flutter 原生客户端,不是套壳网页。协议契约直接从 DS
 
 ### 连接多个 dsh 宿主
 
-这是最近落地的重点功能:一台手机可以同时保存**多台电脑**(家里 Mac、公司 Mac、测试服务器)的配对凭证,在设置页随时切换。当前为"多凭证可切换"模式(同一时刻连接一台,切换即整链路重建);某台宿主令牌失效时,配对页会直接给出"切换到其他已配对主机"的入口,不会被一台失联的机器卡死。
+这是最近落地的重点功能:一台手机可以同时保存**多台电脑**(家里的 dsh 宿主、公司的 dsh 宿主、测试服务器)的配对凭证,在设置页随时切换。当前为"多凭证可切换"模式(同一时刻连接一台,切换即整链路重建);某台宿主令牌失效时,配对页会直接给出"切换到其他已配对主机"的入口,不会被一台失联的机器卡死。
 
 <div align="center">
 
@@ -105,12 +105,12 @@ DshAPP 是 Flutter 原生客户端,不是套壳网页。协议契约直接从 DS
 
   <rect x="356" y="88" width="350" height="62" rx="10" fill="#f0fdf4" stroke="#10b981" stroke-width="2"/>
   <circle cx="384" cy="119" r="8" fill="#10b981"/>
-  <text x="404" y="114" font-size="18" font-weight="bold" fill="#065f46">家里的 Mac</text>
+  <text x="404" y="114" font-size="18" font-weight="bold" fill="#065f46">家里的 dsh 宿主</text>
   <text x="404" y="136" font-size="14" fill="#047857">当前活动 · 在线</text>
 
   <rect x="356" y="134" width="350" height="62" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
   <circle cx="384" cy="165" r="8" fill="#94a3b8"/>
-  <text x="404" y="160" font-size="18" font-weight="bold" fill="#334155">公司的 Mac</text>
+  <text x="404" y="160" font-size="18" font-weight="bold" fill="#334155">公司的 dsh 宿主</text>
   <text x="404" y="182" font-size="14" fill="#64748b">点击即切换(整链路重建)</text>
 
   <rect x="356" y="180" width="350" height="62" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
@@ -131,11 +131,11 @@ DshAPP 是 Flutter 原生客户端,不是套壳网页。协议契约直接从 DS
 - **输入区**:命令菜单、权限切换(只读 / 工作区可写 / 完全访问,危险档有确认)、模型选择器(分组折叠、推理力度)、图片附件(限额本地预拒);
 - **会话管理**:工作区分组 / 单列表两种形态、最近更新排序、长按拖拽手动排序、搜索、会话 fork、导出 ZIP;
 - **更多面板**:子代理目录、后台任务、轨迹视图、目标(goal)、技能菜单、消息反馈;
-- **细节**:深浅色主题、首用引导、自定义本机设备名(Mac 侧能看到)、断线自动重连。
+- **细节**:深浅色主题、首用引导、自定义本机设备名(dsh 宿主侧能看到)、断线自动重连。
 
 ## 插件篇:dsh-mobile
 
-Mac 这半边是一个标准的 dsh 插件 `dsh-mobile`,一条命令安装:
+dsh 宿主这半边是一个标准的 dsh 插件 `dsh-mobile`,一条命令安装:
 
 ```bash
 dsh plugin --profile web add github:iptton-ai/dsh-mobile
@@ -175,7 +175,7 @@ dsh plugin --profile web add github:iptton-ai/dsh-mobile
 
   <rect x="580" y="110" width="140" height="90" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="2"/>
   <rect x="630" y="122" width="52" height="34" rx="4" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
-  <text x="650" y="182" text-anchor="middle" font-size="16" font-weight="bold" fill="#92400e">Mac</text>
+  <text x="650" y="182" text-anchor="middle" font-size="16" font-weight="bold" fill="#92400e">dsh 宿主</text>
 
   <line x1="190" y1="140" x2="258" y2="140" stroke="#374151" stroke-width="3"/>
   <path d="M258 140 l-10 -6 v12 z" fill="#374151"/>
@@ -204,7 +204,7 @@ dsh plugin --profile web add github:iptton-ai/dsh-mobile
 
   <rect x="580" y="410" width="140" height="90" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
   <rect x="630" y="422" width="52" height="34" rx="4" fill="none" stroke="#0f766e" stroke-width="2.5"/>
-  <text x="650" y="482" text-anchor="middle" font-size="16" font-weight="bold" fill="#0f766e">Mac</text>
+  <text x="650" y="482" text-anchor="middle" font-size="16" font-weight="bold" fill="#0f766e">dsh 宿主</text>
 
   <line x1="190" y1="440" x2="258" y2="440" stroke="#374151" stroke-width="3"/>
   <path d="M258 440 l-10 -6 v12 z" fill="#374151"/>
@@ -226,11 +226,11 @@ dsh plugin --profile web add github:iptton-ai/dsh-mobile
 |---|---|---|
 | 前置条件 | 一台 VPS + 域名 | Cloudflare 账号 |
 | 部署 | `docker compose up` | Deploy Button 一键 |
-| 流量路径 | 手机 → 你的服务器 → SSH 隧道 → Mac | 手机 → CF 边缘 → cloudflared → Mac |
+| 流量路径 | 手机 → 你的服务器 → SSH 隧道 → dsh 宿主 | 手机 → CF 边缘 → cloudflared → dsh 宿主 |
 | 适合 | 有服务器、想完全自持 | 不想维护任何机器 |
 | 信任根 | 你的 ssh key | 你的 CF 账号 + ADMIN_KEY |
 
-**进阶:LAN 直连形态(能力已验证,但纯手动、无图形入口)。** 在家同一 WiFi 时技术上还有第三条路——网关二进制直接跑在 Mac 本机,手机局域网直连,零服务器零隧道(HTTP 明文,仅限可信家庭网络)。网关层面我们实测过:配对、中转、WebSocket 全通。但要说清楚:**这只是网关支持的一种部署形态,还没有做进任何 UI**——「移动接入」页只有上面两种形态,这条路需要你在 Mac 上手动带环境变量启动网关、手动完成应约步骤,手机端在配对页手输 `http://<Mac 的局域网 IP>:8102`。普通读者请把它当作"不存在";喜欢折腾的朋友可以折腾,也欢迎给它投票,票高了我们把它做成插件的第三形态。
+**进阶:LAN 直连形态(能力已验证,但纯手动、无图形入口)。** 在家同一 WiFi 时技术上还有第三条路——网关二进制直接跑在 dsh 宿主本机,手机局域网直连,零服务器零隧道(HTTP 明文,仅限可信家庭网络)。网关层面我们实测过:配对、中转、WebSocket 全通。但要说清楚:**这只是网关支持的一种部署形态,还没有做进任何 UI**——「移动接入」页只有上面两种形态,这条路需要你在 dsh 宿主上手动带环境变量启动网关、手动完成应约步骤,手机端在配对页手输 `http://<dsh 宿主的局域网 IP>:8102`。普通读者请把它当作"不存在";喜欢折腾的朋友可以折腾,也欢迎给它投票,票高了我们把它做成插件的第三形态。
 
 另外要说明:**网关是纯字节管道,聊天 JSON 和图片会流经它**;但 dsh 与 LLM 供应商之间的流量不经网关。自部署时管道里只有你自己的数据;也因此,请不要使用你不信任的第三方网关。
 
@@ -249,7 +249,7 @@ docker compose up -d
 
 前面放你的 TLS 反代(nginx / Caddy 均可,样例配置在仓库 `deploy/` 目录,注意开 WS upgrade 和流式透传)。
 
-**② Mac(一次性)**
+**② dsh 宿主(一次性)**
 
 ```bash
 dsh plugin --profile web add github:iptton-ai/dsh-mobile
@@ -273,13 +273,13 @@ dsh plugin --profile web add github:iptton-ai/dsh-mobile
   <rect x="300" y="66" width="160" height="40" rx="8" fill="#ecfdf5" stroke="#10b981"/>
   <text x="380" y="92" text-anchor="middle" font-size="17" font-weight="bold" fill="#065f46">网关</text>
   <rect x="540" y="66" width="160" height="40" rx="8" fill="#fff7ed" stroke="#f59e0b"/>
-  <text x="620" y="92" text-anchor="middle" font-size="17" font-weight="bold" fill="#92400e">Mac · 插件</text>
+  <text x="620" y="92" text-anchor="middle" font-size="17" font-weight="bold" fill="#92400e">dsh 宿主 · 插件</text>
 
   <line x1="140" y1="106" x2="140" y2="470" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="6 5"/>
   <line x1="380" y1="106" x2="380" y2="470" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="6 5"/>
   <line x1="620" y1="106" x2="620" y2="470" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="6 5"/>
 
-  <!-- 1 Mac 出码 -->
+  <!-- 1 dsh 宿主出码 -->
   <line x1="616" y1="140" x2="146" y2="140" stroke="#374151" stroke-width="2.5"/>
   <path d="M146 140 l10 -6 v12 z" fill="#374151"/>
   <text x="380" y="130" text-anchor="middle" font-size="16" fill="#111827">① 出二维码:邀请码 D′ + 主机码 H(仅本机生成)</text>
@@ -312,8 +312,8 @@ dsh plugin --profile web add github:iptton-ai/dsh-mobile
   <path d="M144 450 l10 -6 v12 z" fill="#10b981"/>
   <text x="260" y="440" text-anchor="middle" font-size="16" font-weight="bold" fill="#065f46">⑥ 发放 30 天设备令牌,进入主界面</text>
 
-  <text x="380" y="508" text-anchor="middle" font-size="15" fill="#6b7280">Mac 侧同步显示新设备名,不是你的手机?一键吊销</text>
-  <text x="380" y="532" text-anchor="middle" font-size="15" fill="#6b7280">没有摄像头(如鸿蒙)时:手机先生成配对码,在 Mac「移动接入」页手输应约,同样核对主机码</text>
+  <text x="380" y="508" text-anchor="middle" font-size="15" fill="#6b7280">dsh 宿主侧同步显示新设备名,不是你的手机?一键吊销</text>
+  <text x="380" y="532" text-anchor="middle" font-size="15" fill="#6b7280">没有摄像头(如鸿蒙)时:手机先生成配对码,在 dsh 宿主「移动接入」页手输应约,同样核对主机码</text>
 </svg>
 
 </div>
@@ -326,9 +326,9 @@ dsh plugin --profile web add github:iptton-ai/dsh-mobile
 
 **网关层(公网唯一暴露面)**
 
-- 全部中转请求(HTTP + WebSocket)强制 `Authorization: Bearer` 设备令牌;令牌为 HS256 JWT,SQLite 登记 jti,**任意时刻可吊销**(App 内或 Mac 侧一键);
+- 全部中转请求(HTTP + WebSocket)强制 `Authorization: Bearer` 设备令牌;令牌为 HS256 JWT,SQLite 登记 jti,**任意时刻可吊销**(App 内或 dsh 宿主侧一键);
 - 密码登录**默认禁用**(不配置即只有配对一条路),App 侧密码登录入口已整体移除——在线爆破面归零;
-- 配对三重防抢注:①配对码 10 位(约 50bit)存活唯一、30 分钟不可复用,抢注会被真手机顶掉;②claim 不自动成交,手机端必须**人工比对 Mac 本地生成的主机码**——假 dsh 的码对不上;③配对完成 Mac 侧回显设备名,异常即撤销;
+- 配对三重防抢注:①配对码 10 位(约 50bit)存活唯一、30 分钟不可复用,抢注会被真手机顶掉;②claim 不自动成交,手机端必须**人工比对 dsh 宿主本地生成的主机码**——假 dsh 的码对不上;③配对完成 dsh 宿主侧回显设备名,异常即撤销;
 - 登录 / 配对接口均有每 IP 限速;公开面请求体上限收紧到 64KiB(中转面保留 160MiB 供图片);
 - 删除了 CORS 任意来源放行;默认绑定 127.0.0.1(fail-closed),必须显式配置才对外。
 
@@ -360,7 +360,7 @@ dsh plugin --profile web add github:iptton-ai/dsh-mobile
 ## 链接汇总
 
 - 客户端 DshAPP:`github.com/iptton-ai/DeepseekHarnessApp`
-- Mac 插件 dsh-mobile:`github.com/iptton-ai/dsh-mobile`
+- dsh 宿主插件 dsh-mobile:`github.com/iptton-ai/dsh-mobile`
 - Rust 网关 dsh-mobile-gateway:`github.com/iptton-ai/dsh-mobile-gateway`
 - CF Worker 网关 dsh-gateway-worker:`github.com/iptton-ai/dsh-gateway-worker`
 - 上游 DeepSeek Harness:`github.com/deepseek-ai/deepseek-harness`
