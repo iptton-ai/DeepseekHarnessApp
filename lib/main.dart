@@ -31,6 +31,7 @@ import 'package:singleman/sessions/job_store.dart';
 import 'package:singleman/sessions/session_attention_store.dart';
 import 'package:singleman/sessions/session_store.dart';
 import 'package:singleman/sessions/settings_store.dart';
+import 'package:singleman/sessions/snapshot_cache.dart';
 import 'package:singleman/sessions/subagent_store.dart';
 import 'package:singleman/sessions/theme_store.dart';
 import 'package:singleman/sessions/workspace_store.dart';
@@ -57,6 +58,43 @@ const kDefaultBase = 'http://127.0.0.1:3080';
 /// main() boot 前 load();经参数线程注入 SinglemanApp → ChatScreen →
 /// _MessagePane(同 attachments 路径)。
 final DraftStore drafts = DraftStore();
+
+/// 本地快照缓存(顶层全局单例,同 drafts 论证:跨代存活,boot 每代
+/// bind 重挂)。冷启动/回前台 stale-while-revalidate:水合只垫显示,
+/// 网络对账永远权威(store 侧守卫);文件按主机键隔离。
+final SnapshotCache snapshotCache = SnapshotCache();
+
+/// App 生命周期宿主(全局唯一,main() 安装;此前全仓无任何生命周期
+/// 观察者 —— 回前台与普通断网走同一条「socket 死亡检测 + 指数退避」
+/// 路径,移动端典型代价 = 退避最长 8s + 中转 10s 的干等)。
+/// - resumed:回前台快连 —— mux(controller.wake:down 清退避立即重建
+///   / ready 只读活性探测防半开)+ relay(link.wake 同语义)。
+/// - paused/hidden/detached:快照缓存强制冲刷(进程可能即被杀/冻结,
+///   防抖窗口不再可靠 —— 这是落盘的最后可靠窗口)。
+class _LifecycleHost with WidgetsBindingObserver {
+  _LifecycleHost._() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  static _LifecycleHost? _instance;
+
+  static void install() => _instance ??= _LifecycleHost._();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _activeConnection?.wake();
+        _activePlan?.link?.wake();
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        snapshotCache.flush();
+      case AppLifecycleState.inactive:
+        break; // iOS 多任务切换器/键盘拉起:非离场,不动作
+    }
+  }
+}
 
 /// 每代 boot 各自的 Navigator 全局键(在 boot() 内创建,经 SinglemanApp
 /// 注入 MaterialApp)。**严禁跨代共享**:换键整树重挂时,同键的新
@@ -104,6 +142,8 @@ class _ScopeThemeChannel implements ThemeSettingsChannel {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 回前台快连 + 退后台缓存冲刷(见 _LifecycleHost 注释)。
+  _LifecycleHost.install();
   // 界面语言装载(隐私门之前:OHOS 首启政策页也要按语言渲染)。
   // 读不到持久化选择时按系统语言解析,zh 兜底。
   await LocaleController.instance.load();
@@ -523,6 +563,24 @@ void boot({
   // 多宿主网关下同网关可有多条(复合键 id),排除当前连接用活动条目 id
   // 而非裸网关地址。
   final connectedHostId = hosts.book.value.active?.id;
+  // 本地快照缓存:冷启动窗口先垫显示(水合只进未被网络落地的 store),
+  // 代际 ready 后既有全量对账收敛一致性;缓存带回上次选中会话。
+  // 键与 _ConnectionGate 同源(条目 id / remoteBase)→ 多主机天然隔离。
+  unawaited(
+    snapshotCache
+        .bind(
+          hostKey: connectedHostId ?? plan.remoteBase.toString(),
+          sessions: store,
+          workspaces: workspaces,
+          selectionProvider: () => vm.selectedId,
+        )
+        .then((restored) {
+      if (restored == null) return;
+      if (vm.sessions.any((s) => s.sessionId == restored)) {
+        vm.select(restored);
+      }
+    }),
+  );
   runApp(
     // 键 = 本代连接的活动主机身份。二次 runApp 会按类型复用元素树:
     // 不换键的话,WorkspaceBrowser/主题壳/连接门卫等旧 State 会跨代存续,

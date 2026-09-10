@@ -109,6 +109,7 @@ class ConnectionController {
   bool _started = false;
   bool _authBlocked = false;
   _LiveGeneration? _live;
+  Timer? _retryTimer;
 
   /// 网关已拒绝当前凭据(401)。为 true 时重试循环已停,
   /// 重新登录(刷新令牌)后调 [resume] 恢复。
@@ -120,6 +121,56 @@ class ConnectionController {
     _started = false;
     _authBlocked = false;
     start();
+  }
+
+  /// 回前台快连(AppLifecycle resumed;main._LifecycleHost 调用)。
+  ///
+  /// - down:取消挂起的退避计时、退避清零、立即重建代际 —— 移动端
+  ///   退后台回前台不必再等指数退避(最长 8s)。
+  /// - ready:廉价活性探测(3s modelCatalog)。OS 冻结期的半开连接
+  ///   不会立刻触发 socket.done,假 ready 要等用户下次操作才暴露;
+  ///   探测失败立即走代际失效(退避重建),健康连接只花一次只读 RPC。
+  /// - connecting:在飞握手自会出结果,不动。
+  /// isActive 判定:计时器触发后字段仍持过期引用,非 active 即视为
+  /// 在飞/已通,此时重入 _spawnGeneration 会叠代际。
+  void wake() {
+    if (_disposed || _authBlocked || !_started) return;
+    final cur = _current;
+    if (cur == null) return;
+    switch (cur.phase) {
+      case ConnectionPhase.down:
+        final timer = _retryTimer;
+        if (timer != null && timer.isActive) {
+          timer.cancel();
+          _retryTimer = null;
+        }
+        _attempt = 0;
+        _spawnGeneration();
+      case ConnectionPhase.ready:
+        unawaited(_probeLiveness());
+      case ConnectionPhase.connecting:
+        break;
+    }
+  }
+
+  /// 活性探测:失败 → 代际失效(退避重建)。探测腿与握手共用
+  /// modelCatalog(幂等只读);期间代际已翻转则放弃(新代自会收敛)。
+  Future<void> _probeLiveness() async {
+    final gen = _current?.generation;
+    if (gen == null) return;
+    try {
+      await apiClient.callValue<dynamic>(
+        'session/modelCatalog',
+        <String, dynamic>{},
+        parse: (dynamic v) => v,
+        timeout: const Duration(seconds: 3),
+      );
+    } on Object catch (e) {
+      if (_disposed || _authBlocked) return;
+      final cur = _current;
+      if (cur == null || cur.generation != gen) return;
+      _invalidate(gen, 'liveness probe failed: ' + e.toString());
+    }
   }
 
   /// 代际快照流(connecting → ready → down → connecting ...)。
@@ -160,6 +211,8 @@ class ConnectionController {
 
   Future<void> dispose() async {
     _disposed = true;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     await _live?.teardown('disposed');
     await _snapshots.close();
     await _muxFrames.close();
@@ -180,6 +233,7 @@ class ConnectionController {
 
   void _spawnGeneration() async {
     if (_disposed) return;
+    _retryTimer = null; // 由计时器触发的重建:清过期引用(wake 判 isActive)
     _generation += 1;
     final gen = _generation;
     _emit(ConnectionSnapshot(generation: gen, phase: ConnectionPhase.connecting));
@@ -298,7 +352,8 @@ class ConnectionController {
       failureReason: reason,
     ));
     final backoff = _nextBackoff();
-    Timer(backoff, _spawnGeneration);
+    _retryTimer?.cancel();
+    _retryTimer = Timer(backoff, _spawnGeneration);
   }
 
   /// 401 判定:任一腿的 CarrierError 带 httpStatus 401,或失败串/腿错误

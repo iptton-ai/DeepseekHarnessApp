@@ -112,4 +112,94 @@ void main() {
         .timeout(const Duration(seconds: 10));
     expect(ready.describe, isNotNull);
   });
+
+  // ── wake:回前台快连(AppLifecycle resumed 驱动) ─────────────────────
+
+  test('wake: down + 退避挂起 → 取消计时立即重建代际', () async {
+    // 本地慢退避控制器(5s):不 wake 就绝无第二次重建 —— 150ms 内
+    // 出现新代 connecting 只能归因于 wake 抢跑了退避计时。
+    final slow = ConnectionController(
+      baseUri: host.baseUri,
+      initialBackoff: const Duration(seconds: 5),
+      maxBackoff: const Duration(seconds: 5),
+      probeTimeout: const Duration(milliseconds: 400),
+    );
+    addTearDown(() => slow.dispose());
+    slow.start();
+    final ready = await slow.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.ready)
+        .timeout(const Duration(seconds: 3));
+
+    // 先订 down 再杀主机(广播流:晚订会错过首个 down 快照)。
+    final downFuture = slow.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.down)
+        .timeout(const Duration(seconds: 5));
+    await host.stop();
+    final down = await downFuture;
+    expect(down.generation, ready.generation);
+
+    final next = slow.snapshots
+        .firstWhere((s) => s.generation > down.generation)
+        .timeout(const Duration(milliseconds: 150));
+    slow.wake();
+    final snap = await next;
+    expect(snap.phase, ConnectionPhase.connecting);
+  });
+
+  test('wake: ready + 探测失败 → 代际失效并恢复', () async {
+    controller.start();
+    await controller.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.ready)
+        .timeout(const Duration(seconds: 3));
+
+    // 探测腿改业务错误:WS 仍活(无 socket.done),只有探测能暴露
+    // 半开/僵死 —— 这正是 ready 态 wake 探测的存在意义。
+    host.businessError = true;
+    final downFuture = controller.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.down)
+        .timeout(const Duration(seconds: 5));
+    controller.wake();
+    final down = await downFuture;
+    expect(down.failureReason, contains('liveness'));
+
+    // 恢复探测腿 → 退避重建拿回 ready。
+    host.businessError = false;
+    final ready = await controller.snapshots
+        .firstWhere(
+            (s) => s.phase == ConnectionPhase.ready && s.generation > down.generation)
+        .timeout(const Duration(seconds: 5));
+    expect(ready.describe, isNotNull);
+  });
+
+  test('wake: ready + 探测成功 → 连接不动(零重建)', () async {
+    controller.start();
+    final ready = await controller.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.ready)
+        .timeout(const Duration(seconds: 3));
+    final describeBefore = host.describeCalls;
+    final gen = ready.generation;
+
+    controller.wake();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    // 探测腿确实打了(只读 RPC),但代际不动、仍 ready。
+    expect(host.describeCalls, greaterThan(describeBefore));
+    expect(controller.current!.generation, gen);
+    expect(controller.current!.phase, ConnectionPhase.ready);
+  });
+
+  test('wake: connecting(在飞握手)→ no-op,不叠代际', () async {
+    host.hangDescribe = true;
+    controller.start();
+    await controller.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.connecting)
+        .timeout(const Duration(seconds: 3));
+    final gen = controller.current!.generation;
+
+    controller.wake();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(controller.current!.generation, gen,
+        reason: 'connecting 态 wake 不得触发新代际(在飞握手自会出结果)');
+    expect(controller.current!.phase, ConnectionPhase.connecting);
+  });
 }

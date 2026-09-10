@@ -167,6 +167,19 @@ class _RelayClient {
     _open();
   }
 
+  /// 回前台快连:退避计时挂起时取消并立即重试(已通/在连不受影响)。
+  /// isActive 判定 —— 计时器触发后字段仍持过期引用,非 active 即
+  /// 「在连/已通」,此时重入 _open 会与在飞连接交错出双通道。
+  void wake() {
+    if (_disposed || _phase == LinkPhase.rejected) return;
+    final timer = _retryTimer;
+    if (timer == null || !timer.isActive) return;
+    timer.cancel();
+    _retryTimer = null;
+    _attempt = 0;
+    _open();
+  }
+
   Future<void> dispose() async {
     _disposed = true;
     _emit(const LinkState(LinkPhase.disposed));
@@ -324,6 +337,9 @@ class RelayLink implements RemoteLink {
 
   @override
   Stream<LinkState> get states => _states.stream;
+
+  @override
+  void wake() => _client.wake();
 
   /// 绑定代理并启动中转客户端。返回链路(业务 baseUri = proxyBase)。
   static Future<RelayLink> start({

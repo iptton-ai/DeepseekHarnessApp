@@ -60,6 +60,10 @@ class P2pLink implements RemoteLink {
   /// App 侧业务 baseUri(http://127.0.0.1:<port>;恒定)。
   Uri get proxyBase => proxy.base;
 
+  /// 备选链路无独立退避计时(重试在 SignalClient 内部管理),回前台
+  /// 快连由 mux 层 wake 驱动 —— 显式 no-op。
+  void wake() {}
+
   Stream<LinkState> get states => _states.stream;
 
   /// 绑定代理并启动信令。返回业务 baseUri。

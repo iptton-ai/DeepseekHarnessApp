@@ -136,6 +136,60 @@ void main() {
     expect(gw.rsids.last, isNot(firstRsid));
     await link.dispose();
   });
+
+  test('wake: 退避挂起时立即重试(host-offline 503 场景)', () async {
+    final gw = FakeRelayGateway();
+    gw.rejectStatus = 503;
+    await gw.bind();
+    final link = await RelayLink.start(
+      gatewayBase: gw.base,
+      token: () => 'test-token',
+    );
+    addTearDown(() async => link.dispose());
+    addTearDown(gw.dispose);
+
+    await waitForPhase(link.states, LinkPhase.down);
+    // 首轮退避 500ms:100ms 处仍在退避窗内,此刻 wake 必须把下一次
+    // upgrade 尝试提前到 ~立即(attempts 计数在网关侧)。
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final attemptsBefore = gw.upgradeAttempts;
+
+    final attempts = Completer<int>();
+    late final StreamSubscription<void> sub;
+    sub = Stream<void>.periodic(const Duration(milliseconds: 20)).listen((_) {
+      if (gw.upgradeAttempts > attemptsBefore && !attempts.isCompleted) {
+        attempts.complete(gw.upgradeAttempts);
+        unawaited(sub.cancel());
+      }
+    });
+    final timer = Timer(const Duration(milliseconds: 300), () {
+      if (!attempts.isCompleted) {
+        attempts.completeError(TimeoutException('wake did not retry'));
+      }
+    });
+    link.wake();
+    expect(await attempts.future, greaterThan(attemptsBefore));
+    timer.cancel();
+  });
+
+  test('wake: tunnelUp(健康链路)→ no-op,不重连', () async {
+    final gw = FakeRelayGateway();
+    await gw.bind();
+    final link = await RelayLink.start(gatewayBase: gw.base, token: () => 'test-token');
+    addTearDown(() => link.dispose());
+    addTearDown(gw.dispose);
+
+    final phase = waitForPhase(link.states, LinkPhase.tunnelUp);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    gw.admitHost();
+    await phase;
+    final attemptsBefore = gw.upgradeAttempts;
+
+    link.wake();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(gw.upgradeAttempts, attemptsBefore,
+        reason: '健康链路 wake 不得触发重连(新 rsid = 掉线重连)');
+  });
 }
 
 List<int> utf8Bytes(String s) => s.codeUnits;
