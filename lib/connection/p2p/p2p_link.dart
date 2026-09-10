@@ -9,25 +9,18 @@
 //   未就绪期间的表现就是握手失败 → 控制器退避重试
 // - 每个 offer 建新 RtcSession(旧会话关闭);DataChannel 打开 → attach 代理
 // - 通道死亡:代理杀桥接流(应用侧断线重连),信令重连后拿新 offer 重建
-// - 信令被拒(令牌吊销):P2pPhase.rejected 终态 —— 上层须回配对页
+// - 信令被拒(令牌吊销):LinkPhase.rejected 终态 —— 上层须回配对页
 import 'dart:async';
 
 import 'package:singleman/connection/p2p/rtc_session.dart';
 import 'package:singleman/connection/p2p/signal_client.dart';
 import 'package:singleman/connection/p2p/vstream_proxy.dart';
+import 'package:singleman/connection/remote_link.dart';
 
 export 'package:singleman/connection/p2p/rtc_session.dart' show RtcSessionFactory;
-
-/// 链路状态(设置页/连接门卫的「移动接入」状态条数据源)。
-enum P2pPhase { connecting, signaling, tunnelUp, down, rejected, disposed }
-
-class P2pState {
-  const P2pState(this.phase, {this.detail});
-  final P2pPhase phase;
-  final String? detail;
-  @override
-  String toString() => 'P2pState($phase${detail == null ? '' : ': $detail'})';
-}
+export 'package:singleman/connection/remote_link.dart';
+// LinkPhase/LinkState 为 RemoteLink 共享状态类型(定义在 remote_link.dart;
+// 旧名 P2pPhase/P2pState 自 2026-09-10 中转还原起统一改名)。
 
 /// 原生 close 兜底:flutter_webrtc 插件通道对已死会话/OHOS fork API 漂移会
 /// 同步 throw,不吞就是未处理 zone 异常(71eb747 实证此类异常撕裂链路循环)。
@@ -41,7 +34,7 @@ Future<void> _closeQuietly(RtcSession? session) async {
   }
 }
 
-class P2pLink {
+class P2pLink implements RemoteLink {
   P2pLink._({
     required this.proxy,
     required SignalClient signal,
@@ -54,7 +47,7 @@ class P2pLink {
   final SignalClient _signal;
   final RtcSessionFactory _rtc;
 
-  final _states = StreamController<P2pState>.broadcast();
+  final _states = StreamController<LinkState>.broadcast();
   StreamSubscription<SignalState>? _signalSub;
   StreamSubscription<SignalEvent>? _eventsSub;
   StreamSubscription<void>? _channelClosedSub;
@@ -67,7 +60,7 @@ class P2pLink {
   /// App 侧业务 baseUri(http://127.0.0.1:<port>;恒定)。
   Uri get proxyBase => proxy.base;
 
-  Stream<P2pState> get states => _states.stream;
+  Stream<LinkState> get states => _states.stream;
 
   /// 绑定代理并启动信令。返回业务 baseUri。
   static Future<P2pLink> start({
@@ -90,9 +83,9 @@ class P2pLink {
     _signalSub = _signal.states.listen((s) {
       switch (s.phase) {
         case SignalPhase.connected:
-          _emit(P2pState(P2pPhase.signaling));
+          _emit(LinkState(LinkPhase.signaling));
         case SignalPhase.rejected:
-          _emit(P2pState(P2pPhase.rejected, detail: s.detail));
+          _emit(LinkState(LinkPhase.rejected, detail: s.detail));
         case SignalPhase.connecting:
         case SignalPhase.idle:
         case SignalPhase.disposed:
@@ -105,7 +98,7 @@ class P2pLink {
 
   // ── 本地 TCP 侧:桥接全在 VstreamProxy 内,无额外逻辑 ──────────────────
 
-  void _emit(P2pState s) {
+  void _emit(LinkState s) {
     if (!_states.isClosed) _states.add(s);
   }
 
@@ -127,7 +120,7 @@ class P2pLink {
         _dropSession('peer bye');
       case SignalServerError():
         // host-offline 等:信令层已退避重发 connect;状态回落 signaling。
-        _emit(P2pState(P2pPhase.signaling, detail: 'gateway: host-offline'));
+        _emit(LinkState(LinkPhase.signaling, detail: 'gateway: host-offline'));
     }
   }
 
@@ -159,7 +152,7 @@ class P2pLink {
           return;
         }
         _session = null;
-        _emit(P2pState(P2pPhase.down, detail: 'answer 失败: $e'));
+        _emit(LinkState(LinkPhase.down, detail: 'answer 失败: $e'));
         unawaited(_closeQuietly(session));
       },
     ));
@@ -168,7 +161,7 @@ class P2pLink {
       channel = await session.channel.timeout(const Duration(seconds: 30));
     } on Object {
       if (_disposed || gen != _sessionGen || !identical(_session, session)) return;
-      _emit(const P2pState(P2pPhase.down, detail: 'datachannel 超时/失败'));
+      _emit(const LinkState(LinkPhase.down, detail: 'datachannel 超时/失败'));
       if (identical(_session, session)) {
         _session = null;
         unawaited(_closeQuietly(session));
@@ -183,9 +176,9 @@ class P2pLink {
     _channelClosedSub?.cancel();
     _channelClosedSub = channel.closed.listen((_) {
       if (!identical(_session, session)) return;
-      _emit(const P2pState(P2pPhase.down, detail: 'datachannel closed'));
+      _emit(const LinkState(LinkPhase.down, detail: 'datachannel closed'));
     });
-    _emit(const P2pState(P2pPhase.tunnelUp));
+    _emit(const LinkState(LinkPhase.tunnelUp));
   }
 
   Future<void> _dropSession(String reason) async {
@@ -200,7 +193,7 @@ class P2pLink {
     if (_disposed) return;
     _disposed = true;
     _sessionGen += 1;
-    _emit(const P2pState(P2pPhase.disposed));
+    _emit(const LinkState(LinkPhase.disposed));
     await _signalSub?.cancel();
     await _eventsSub?.cancel();
     await _channelClosedSub?.cancel();

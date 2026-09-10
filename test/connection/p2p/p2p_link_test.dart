@@ -92,8 +92,8 @@ void main() {
       },
     );
     final tunnelUp = link.states
-        .where((s) => s.phase == P2pPhase.tunnelUp)
-        .cast<P2pState>()
+        .where((s) => s.phase == LinkPhase.tunnelUp)
+        .cast<LinkState>()
         .first;
 
     // 网关半边:ack + offer(对齐 Mac offerer 行为)。
@@ -182,8 +182,8 @@ void main() {
       'data': <String, dynamic>{'type': 'offer', 'sdp': 'offer-1'},
     });
     final firstUp = link.states
-        .where((s) => s.phase == P2pPhase.tunnelUp)
-        .cast<P2pState>()
+        .where((s) => s.phase == LinkPhase.tunnelUp)
+        .cast<LinkState>()
         .first;
     await firstUp.timeout(const Duration(seconds: 3));
     final base1 = link.proxyBase;
@@ -191,8 +191,8 @@ void main() {
     // 通道死亡 → down;随后宿主侧重连,新 offer → 恢复。
     (channels.first as FakeChannel).die();
     final secondUp = link.states
-        .where((s) => s.phase == P2pPhase.tunnelUp)
-        .cast<P2pState>()
+        .where((s) => s.phase == LinkPhase.tunnelUp)
+        .cast<LinkState>()
         .first;
     gw.send(<String, dynamic>{'t': 'ack', 'sid': 2, 'ice': const []});
     gw.send(<String, dynamic>{
@@ -227,8 +227,8 @@ void main() {
       },
     );
     final rejected = link.states
-        .where((s) => s.phase == P2pPhase.rejected)
-        .cast<P2pState>()
+        .where((s) => s.phase == LinkPhase.rejected)
+        .cast<LinkState>()
         .first;
     await rejected.timeout(const Duration(seconds: 3));
     await link.dispose();
@@ -245,8 +245,8 @@ void main() {
       rtc: ({required onAnswer, required onLocalCandidate}) => failing,
     );
     final down = link.states
-        .where((s) => s.phase == P2pPhase.down)
-        .cast<P2pState>()
+        .where((s) => s.phase == LinkPhase.down)
+        .cast<LinkState>()
         .first;
     await gw.nextMessage(); // connect
     gw.send(<String, dynamic>{'t': 'ack', 'sid': 1, 'ice': const []});

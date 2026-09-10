@@ -15,8 +15,8 @@ import 'package:singleman/connection/device_identity.dart';
 import 'package:singleman/connection/host_auth.dart';
 import 'package:singleman/connection/host_book.dart';
 import 'package:singleman/connection/host_info.dart';
-import 'package:singleman/connection/p2p/p2p_link.dart';
-import 'package:singleman/connection/p2p/rtc_session_flutter.dart';
+import 'package:singleman/connection/relay/relay_link.dart';
+import 'package:singleman/connection/remote_link.dart';
 import 'package:singleman/connection/remote_auth.dart';
 import 'package:singleman/sessions/agent_preset_store.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
@@ -146,35 +146,31 @@ Future<void> main() async {
 /// 上一次 boot 的活动连接(换 base 整代重装时释放,防旧退避循环永驻)。
 ConnectionController? _activeConnection;
 
-/// 上一次 boot 的 plan(持有 P2pLink —— 隧道的信令/WebRTC/本地代理宿主,
+/// 上一次 boot 的 plan(持有 RemoteLink —— 隧道的中转客户端/本地代理宿主,
 /// 整代重装时随旧 plan 释放)。
 ConnectionPlan? _activePlan;
 
-/// 信令被拒(令牌被吊销)过的网关:防「rejected→reboot→再 rejected」环。
+/// 链路被拒(令牌被吊销)过的网关:防「rejected→reboot→再 rejected」环。
 /// 重配对成功(onLoginDone)后清除。
-Uri? _p2pRejectedFor;
+Uri? _linkRejectedFor;
 
-/// 远程 plan 装配 P2P 隧道(信令 + WebRTC answerer + 本地回环代理):
-/// baseUri 换成本地代理地址(恒定端口),真实网关记入 gatewayUri。
-/// loopback 桌面/待配对 plan 原样返回;令牌已被拒的网关直接退配对页。
+/// 远程 plan 装配中转链路(网关 WS + 本地回环代理;默认链路,P2P 在
+/// 办公网/蜂窝不可用,2026-09-10 还原):baseUri 换成本地代理地址(恒定
+/// 端口),真实网关记入 gatewayUri。loopback 桌面/待配对 plan 原样返回;
+/// 令牌已被拒的网关直接退配对页。
 Future<ConnectionPlan> _withTunnel(ConnectionPlan plan) async {
   if (plan.needsLogin || isLoopbackBase(plan.baseUri)) return plan;
-  if (_p2pRejectedFor == plan.baseUri) {
-    debugPrint('p2p: gateway $_p2pRejectedFor rejected before, back to pairing');
+  if (_linkRejectedFor == plan.baseUri) {
+    debugPrint('relay: gateway $_linkRejectedFor rejected before, back to pairing');
     return plan.invalidated();
   }
   final gateway = plan.baseUri;
   final tokenProvider = plan.tokenProvider;
-  final link = await P2pLink.start(
+  final link = await RelayLink.start(
     gatewayBase: gateway,
     token: () => tokenProvider.token,
-    rtc: ({required void Function(String sdp) onAnswer,
-           required void Function(Map<String, dynamic> candidate) onLocalCandidate}) {
-      return FlutterRtcSession(
-          onAnswer: onAnswer, onLocalCandidate: onLocalCandidate);
-    },
   );
-  debugPrint('p2p: tunnel proxy at ${link.proxyBase} (gateway $gateway)');
+  debugPrint('relay: tunnel proxy at ${link.proxyBase} (gateway $gateway)');
   return plan.withTunnel(link.proxyBase, link);
 }
 
@@ -189,7 +185,7 @@ ConnectionController? get activeConnectionForTest => _activeConnection;
 ///
 /// 串行化(2026-08-29 审计):await _withTunnel 期间(ServerSocket.bind
 /// 窗口)可插入第二次重启 —— 不排队时两次重装交叉执行,先完成一代的
-/// ConnectionController(双 WS/退避 Timer)与 P2pLink 永不 dispose。排队后
+/// ConnectionController(双 WS/退避 Timer)与 RemoteLink 永不 dispose。排队后
 /// 逐代顺序执行,每代开头重读 _activeConnection/_activePlan,交叉不可能。
 Future<void> _rebootQueue = Future<void>.value();
 
@@ -371,14 +367,14 @@ void boot({
 
   if (!plan.needsLogin) startConnected();
 
-  // 信令被拒(令牌被网关吊销):重试无意义,退回配对页重配。
-  // _p2pRejectedFor 防环(rejected→reboot→又 rejected);重配成功清除。
+  // 链路被拒(令牌被网关吊销):重试无意义,退回配对页重配。
+  // _linkRejectedFor 防环(rejected→reboot→又 rejected);重配成功清除。
   if (plan.link != null) {
     final link = plan.link!;
     final gateway = plan.remoteBase;
     link.states.listen((s) {
-      if (s.phase == P2pPhase.rejected && _p2pRejectedFor != gateway) {
-        _p2pRejectedFor = gateway;
+      if (s.phase == LinkPhase.rejected && _linkRejectedFor != gateway) {
+        _linkRejectedFor = gateway;
         unawaited(_reboot(
           plan.invalidated(),
           hosts,
@@ -426,7 +422,7 @@ void boot({
   Future<void> onLoginDone(RemoteLoginSuccess success) async {
     final previousActiveId = hosts.book.value.active?.id;
     await hosts.adopt(success);
-    _p2pRejectedFor = null;
+    _linkRejectedFor = null;
     final activeChanged = hosts.book.value.active?.id != previousActiveId;
     plan.tokenProvider.token = success.token;
     hostStatus.seedMachine(success.hostLabel);

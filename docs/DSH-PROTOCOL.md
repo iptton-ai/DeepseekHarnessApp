@@ -81,7 +81,7 @@ HostFrame:会话创建/销毁(`host/session-added`)、运行状态(`host/session
 - **LAN**:需 `dsh web --host <本机IP>` + `--trusted-host <authority>`;`--host 0.0.0.0` 被故意拒绝(直接报错退出)。全接口绑定时,web-app 会自动把本机 IPv4 LAN 字面地址加入信任表
 - **特权方法钉死 loopback**(LAN 客户端调了→403):`host.pickDirectory` `host.openPath`、整个 `settings.*`(含 describe 读)、整个 `credentials.*`、`agentPreset.read/copy/openDocument/remove`。核心聊天/审批/会话面**不受限**
 - 围栏是**可达性策略,不是认证**——没有身份验证层。DSH 带 bash 工具 = 任何可达者可 RCE。公网暴露 🔴 绝对禁止,直到上游加认证
-- **M6 补充(已被 P2P 取代,2026-08-28)**:旧公网形态经网关中转(令牌校验后 SSH 反向隧道 + Host 改写为 `127.0.0.1:3080`)已退役;现行为 **P2P 直连**(见 §10)—— 业务字节经 DataChannel 落地宿主 `127.0.0.1:<dsh 端口>`,dsh 同样视为 loopback 同机客户端,特权方法放行;鉴权边界收敛于「配对令牌 ↔ 信令准入」(只有持有效设备令牌才能建立 DataChannel)
+- **M6 补充(2026-09-10 再更新)**:旧公网形态曾三次更迭 —— SSH 反向隧道中转(rc 时代)→ WebRTC P2P-only(2026-08-28)→ **WS 中转(现行,见 §10)**:业务字节为 vstream 帧,经网关 `/relay/*` WS 落地宿主 `127.0.0.1:<dsh 端口>`,dsh 视为 loopback 同机客户端,特权方法放行;鉴权边界 = 配对令牌(手机腿)+ host ticket(宿主腿)+ rsid 配对行归属仲裁
 - Host 头是 DNS-rebinding 防线:必须为 loopback authority 或匹配 trustedHosts(WHATWG 归一化比较);带 `Origin` 时必须等于 Host authority;显式 `sec-fetch-site: cross-site` 拒绝
 - **无协议版本字段**(客户端与主机同发同布,版本协商是上游 reserved 项;我们作为首个独立客户端应在握手层预留)
 
@@ -176,7 +176,7 @@ rc.7 安装已含,rc.6 及更早无这些端点 → 404 → 客户端降级隐�
 - session.prompt mode 枚举(zod 实证):**'queue' | 'steer'**(steer=插话进运行中轮次;生成代码里 mode 是 Object,调用方须传字符串字面量)
 - 主题持久化:web 的 Appearance 行写 settings 命名空间 **"ui-theme"**(preference 键,light/dark/system)——theme/* 远程端点不可达,但 settings.mutate 可达,客户端主题同步走此通道(W3 用)
 - 轨迹视图(web trajectory)零新 RPC:消费 runtime 的会话快照 + loadOlder(= session.history 分页,SessionStore 已有)。W3 实现为 SessionLog 上的纯客户端视图(轮次分组/ledger 行/检查器)
-- 图片消息回显:**本部署模型目录无视觉模型**(全 catalog 无 image/vision 能力标记;prompt 带 image → attachment-error "does not support image input")。user/message 事件的图片引用形状无法在活体采样 → W3 的 refs 提取按防御式实现(data.content[] 中 type=='image' 携带 attachmentId 等 ImageAttachmentRef 字段),以 fixture 测试验收;真机有视觉模型后再活体验证(M4 结论同源:回执按需补)
+- 图片消息回显形状(2026-09-10 活体实锤,曾因无视觉模型长期无法采样):user/message 事件的图片块 = `{type:'image', attachment:{attachmentId('sha256:…'), mediaType, bytes, width, height, name?, originalDimensions?}}` —— **引用字段在嵌套 attachment 对象里**(dsh llm ContentBlockMap ImageBlock + session-format v0 校验器一致佐证);`originalDimensions` 仅归一化缩放过才出现。**坑史**:W3/W4 的 refs 提取曾按平铺 `{type:'image', attachmentId,…}` fixture 实现并全绿 —— 该形状在 wire 上从未存在,真机带图消息全被静默丢弃(App 图片不显示的根因,已修,event_nodes `_imageRefs` 嵌套优先 + 平铺兜底)。file 块 = `{type:'file', attachment:{attachmentId,name,bytes}}`(无图片字段,勿误当图片);上行 prompt content 图片块不变(`{type:'image', mediaType, data(base64), name?}`);下行取图 `session/attachment` → `{attachment:{平铺字段}, data:base64}`(活体对拍吻合)。本部署现已具备视觉模型(2026-09-10 实测带图消息受理成功)
 
 ## 8. 本机环境事实
 
@@ -185,13 +185,17 @@ rc.7 安装已含,rc.6 及更早无这些端点 → 404 → 客户端降级隐�
 - DSH_HOME:`~/.dsh`(profiles:web 等)
 - 上游仓库:github.com/deepseek-ai/deepseek-harness(monorepo,契约在 `packages/host/apiproxy`)
 
-## 10. 远程链路:P2P-only(2026-08-28 冻结;规范源 dsh-mobile PROTOCOL.md v1)
+## 10. 远程链路:WS 中转为默认(2026-09-10 还原;规范源 dsh-mobile PROTOCOL.md v2)
 
-网关(dsh-gateway-worker @ CF Worker)只做**配对 + WebRTC 信令**,永不接触业务字节;业务流量手机 ↔ Mac WebRTC DataChannel 直连(SCTP/DTLS 自带加密)。
+网关(dsh-gateway-worker @ CF Worker)做**配对 + 信令 + WS 中转**。默认数据链路 = vstream 帧经网关 WS 转发;P2P 直连(DataChannel)降为备选 —— 办公网 UDP 过滤/蜂窝无公网 IP 下打洞不可用,中转是唯一可靠路径(2026-08-28 的 P2P-only 决策就此回滚,信令面保留)。
 
-- **信令**:`wss://<gateway>/signal/client?token=<设备令牌>`(手机,按需)/ `/signal/host?ticket=`(Mac,常驻),JSON 文本帧。手机 `{"t":"connect"}` → `{"t":"ack","sid":..,"ice":[..]}` / `{"t":"error","error":"host-offline"}`;Mac 是 offerer(非 trickle,gather 完整才发);SDP/ICE 统一 `{"t":"signal","sid":..,"data":{...}}` 信封;网关 20s `ping` → 必答 `pong`(实现只发 ping、无静默掐断计数 —— 2026-08-29 核对网关 alarm 轮询);`bye` = 对端断开。心跳由网关发起 → CF 边缘空闲 WS 掐断坑(~126s)不适用信令面。**升级失败分流(2026-08-29)**:非 101 状态码仅 401/403(令牌吊销/未绑定宿主)是 rejected 终态,其余(5xx/52x/302 强制门户)按指数退避重试 —— dart:io `WebSocket.connect` 的异常不带状态码区分不了,手机侧 `signal_client` 走手动 Upgrade 握手先读状态码
-- **vstream 帧**(DataChannel `dsh`,ordered+reliable):10 字节帧头 = magic u8 `0xD5` + sid u32 BE + cmd u8(1=OPEN 2=DATA 3=CLOSE 4=PING) + len u32 BE + payload;DATA ≤16KB 发送侧分片;sid 各自空间自增,帧方向已区分归属
-- **手机侧本地回环代理**:`ServerSocket(127.0.0.1:0)`,每条 accepted 连接 = 一条 vstream;App 的 baseUri = `http://127.0.0.1:<port>` → **HttpClient/双下行 WS 栈零改动**(§1/§2 的 wire 语义原样成立);Host 头天然 loopback 过 §6 围栏。代理端口在链路代内恒定:DataChannel 断开只杀桥接流 → ConnectionController 既有退避重建自愈,无需上层感知
+- **中转端点**(与信令同一 DO,JSON 文本 + 二进制 vstream 帧):`/relay/client?token=&rsid=<手机生成>`(手机数据腿)、`/relay/host?ticket=`(Mac 控制腿,常驻)、`/relay/host?ticket=&rsid=`(Mac 数据腿,每对手机一条)。配对流:手机带自生成 rsid 接入 → 网关按令牌 tunnel_host 找控制腿(无 → 升级前 503 host-offline)→ 落 `relay_pairs` 行 + 手机收 `ack` + 控制腿收 `relay-open{rsid,jti,device}` → Mac 拨数据腿(票据 + rsid 行归属双重校验)→ **双方**收 `ready` → 之后二进制消息逐帧透传(tag 即路由,每消息恰一帧,与 DataChannel 消息边界同构)
+- **中转清理语义**:任一数据腿断 = 网关关对端 + 删行,手机重连生成**新 rsid** 从头配对;控制腿断**不拆**既有配对(票据刷新抖动无害);半开配对由网关 20s alarm 清扫(数据腿 90s 不建立即回收);心跳与信令面共用(网关 20s ping,客户端答 pong)
+- **vstream 帧**(载体无关:DataChannel 与中转 WS 同一格式):10 字节帧头 = magic u8 `0xD5` + sid u32 BE + cmd u8(1=OPEN 2=DATA 3=CLOSE 4=PING) + len u32 BE + payload;DATA ≤16KB 发送侧分片;sid 各自空间自增,帧方向已区分归属
+- **手机侧本地回环代理**(载体无关):`ServerSocket(127.0.0.1:0)`,每条 accepted 连接 = 一条 vstream;App 的 baseUri = `http://127.0.0.1:<port>` → **HttpClient/双下行 WS 栈零改动**(§1/§2 的 wire 语义原样成立);Host 头天然 loopback 过 §6 围栏,alpha cookie 铸造 authority = 本机代理端口照旧。代理端口在链路代内恒定:载体断开只杀桥接流 → ConnectionController 既有退避重建自愈,无需上层感知
+- **App 侧链接抽象**:`RemoteLink`(proxyBase/states/dispose;`lib/connection/remote_link.dart`)—— `relay/relay_link.dart`(默认)与 `p2p/p2p_link.dart`(备选)同构实现,状态类型 LinkPhase/LinkState 共享。升级失败分流与信令面同款:401/403 = rejected 终态(回配对页),503(host-offline)/5xx/52x/302 = 指数退避重试(dart:io WebSocket.connect 异常不带状态码 → 手动 Upgrade 握手先读状态码)
+- **P2P 备选(信令面)`:wss://<gateway>/signal/client|host` 原样保留:手机 `{"t":"connect"}` → `ack{sid,ice}`;Mac offerer(非 trickle);SDP/ICE 统一 `{"t":"signal","sid":..,"data":{...}}` 信封;`bye` = 对端断开
 - **App 语义要点**:特权面/图片路由/「已连接」判定的连接身份一律用真实网关地址(`ConnectionPlan.remoteBase`),不能用 127.0.0.1 代理地址 —— `hostImageRoute` 的 remoteBase 参数、`PrivilegeScope`、`HostStatusController.authed` 三处已对齐
 - **配对面不变**:§9.1 之前的配对协议(/pair/start|poll|confirm、`#c&h&l` 邀请、host_ref=宿主键)、`/auth/revoke` 吊销,均照旧
-- 实现:`lib/connection/p2p/`(signal_client / vstream_codec / vstream_proxy / p2p_link / rtc_session_flutter);flutter_webrtc(OHOS 走 CPF-Flutter fork override)
+- 实现:`lib/connection/relay/`(relay_link = 默认)+ `lib/connection/p2p/`(signal_client / vstream_codec / vstream_proxy / p2p_link / rtc_session_flutter = 备选);宿主侧 dsh-mobile createRelayService(控制腿 + 每对手机一条数据腿,vstream 泵与 DataChannel 共用)
+- **安全边界差异(知悉项)**:P2P 的机密性边界 = 端到端 DTLS;中转的网关在数据路径上(WSS 两跳,网关不解析帧内容但信任边界包含网关)—— 自部署网关时知悉

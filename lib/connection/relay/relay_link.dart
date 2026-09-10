@@ -1,0 +1,365 @@
+// 中转链路(DSH-REMOTE 协议 v2 §3 手机半边,默认远程数据链路)。
+//
+//   ConnectionController/ApiClient(零改动)
+//        ↓ baseUri = 本地回环代理(端口恒定)
+//   VstreamProxy ──vstream 帧──→ RelayChannel ──wss──→ 网关 DO
+//        网关按 rsid 配对透传二进制帧 ←──wss── 宿主 dsh-mobile 数据腿
+//
+// 与 P2pLink 的生命周期语义完全一致(整代重装架构对齐):
+// - start() 即绑定本地端口并常驻;未就绪期间的表现 = 握手失败 →
+//   控制器退避重试,上层无感
+// - 每次重连生成新 rsid(网关按 rsid 建配对,重连 = 全新配对流)
+// - 数据腿断开:代理杀桥接流(应用侧断线重连),本客户端退避重连
+// - 升级被拒 401/403(令牌吊销/未绑定宿主)= rejected 终态 —— 上层须回
+//   配对页;宿主不在线 = 升级前 503 host-offline,瞬时故障退避重试
+// - 心跳由网关侧发起(20s ping),客户端只应答(与信令面共用模型)
+//
+// 手动 Upgrade 握手与 signal_client 同款:dart:io WebSocket.connect 对
+// 一切升级失败抛同一 WebSocketException 且不带状态码,区分不了「吊销」
+// 与「网关打嗝」—— 手动发起先读状态码再决定升级。
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:singleman/connection/p2p/vstream_proxy.dart';
+import 'package:singleman/connection/remote_link.dart';
+
+/// 手动握手看到的非 101 状态(仅 401/403 是鉴权终态)。
+class RelayUpgradeRefused implements Exception {
+  const RelayUpgradeRefused(this.statusCode);
+  final int statusCode;
+  @override
+  String toString() => 'relay upgrade refused: HTTP $statusCode';
+}
+
+/// vstream 帧的 WS 载体实现。**WS 的唯一订阅者**(dart:io WebSocket 是单
+/// 订阅流,客户端不得再 listen):文本帧(ack/ready/ping)经 [texts] 内抛
+/// 给 _RelayClient 处理;二进制帧即 vstream 帧,经 [messages] 交付代理。
+class RelayChannel implements VstreamChannel {
+  RelayChannel._(this._ws) {
+    _wsSub = _ws.listen(
+      (data) {
+        if (data is String) {
+          if (!_texts.isClosed) _texts.add(data);
+        } else {
+          if (!_messages.isClosed) {
+            _messages.add(
+                data is Uint8List ? data : Uint8List.fromList(data as List<int>));
+          }
+        }
+      },
+      onDone: _onGone,
+      onError: (_) => _onGone(),
+      cancelOnError: true,
+    );
+  }
+
+  final WebSocket _ws;
+  final _messages = StreamController<Uint8List>.broadcast();
+  final _texts = StreamController<String>.broadcast();
+  final _closed = Completer<void>();
+  StreamSubscription<dynamic>? _wsSub;
+  bool _open = true;
+
+  /// 通道文本帧(协议控制面:ack/ready/ping;只给 _RelayClient 消费)。
+  Stream<String> get texts => _texts.stream;
+
+  static RelayChannel adopt(WebSocket ws) => RelayChannel._(ws);
+
+  void sendText(String text) {
+    if (!_open) return;
+    try {
+      _ws.add(text);
+    } on Object {
+      // 已断开的 ws add 抛错忽略(closed 事件会清场)。
+    }
+  }
+
+  void _onGone() {
+    if (!_open) return;
+    _open = false;
+    if (!_messages.isClosed) _messages.close();
+    if (!_texts.isClosed) _texts.close();
+    if (!_closed.isCompleted) _closed.complete();
+  }
+
+  @override
+  bool get isOpen => _open;
+
+  @override
+  void send(Uint8List bytes) {
+    if (!_open) return;
+    try {
+      _ws.add(bytes);
+    } on Object {
+      // 同 sendText:断开后的发送交给 closed 事件清场。
+    }
+  }
+
+  @override
+  Stream<Uint8List> get messages => _messages.stream;
+
+  @override
+  Stream<void> get closed => _closed.future.asStream();
+
+  Future<void> close() async {
+    _open = false;
+    await _wsSub?.cancel();
+    _wsSub = null;
+    if (!_messages.isClosed) _messages.close();
+    if (!_texts.isClosed) _texts.close();
+    if (!_closed.isCompleted) _closed.complete();
+    try {
+      await _ws.close();
+    } on Object {
+      // 已断开的 ws close 抛错忽略。
+    }
+  }
+}
+
+/// 中转客户端状态机:每次 _open 用新 rsid 连 /relay/client,ready 交付
+/// 通道;断开退避重连;401/403 终态。
+class _RelayClient {
+  _RelayClient({
+    required Uri gatewayBase,
+    required String? Function() token,
+    Future<WebSocket> Function(Uri uri)? connectOverride,
+    Duration initialBackoff = const Duration(milliseconds: 500),
+    Duration maxBackoff = const Duration(seconds: 10),
+  })  : _gatewayBase = gatewayBase,
+        _token = token,
+        _connectOverride = connectOverride,
+        _initialBackoff = initialBackoff,
+        _maxBackoff = maxBackoff;
+
+  final Uri _gatewayBase;
+  final String? Function() _token;
+  final Future<WebSocket> Function(Uri uri)? _connectOverride;
+  final Duration _initialBackoff;
+  final Duration _maxBackoff;
+
+  final _states = StreamController<LinkState>.broadcast();
+  final _channels = StreamController<RelayChannel>.broadcast();
+
+  RelayChannel? _channel;
+  StreamSubscription<String>? _textsSub;
+  StreamSubscription<void>? _closedSub;
+  Timer? _retryTimer;
+  int _attempt = 0;
+  bool _disposed = false;
+  LinkPhase _phase = LinkPhase.connecting;
+
+  Stream<LinkState> get states => _states.stream;
+  Stream<RelayChannel> get channels => _channels.stream;
+
+  Uri _endpoint(String rsid) {
+    final scheme = _gatewayBase.scheme == 'https' ? 'wss' : 'ws';
+    final token = _token() ?? '';
+    return _gatewayBase
+        .replace(scheme: scheme, path: '/relay/client')
+        .replace(queryParameters: <String, String>{'token': token, 'rsid': rsid});
+  }
+
+  void start() {
+    if (_disposed) return;
+    _open();
+  }
+
+  Future<void> dispose() async {
+    _disposed = true;
+    _emit(const LinkState(LinkPhase.disposed));
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    await _teardownChannel();
+    await _states.close();
+    await _channels.close();
+  }
+
+  Future<void> _teardownChannel() async {
+    await _textsSub?.cancel();
+    _textsSub = null;
+    await _closedSub?.cancel();
+    _closedSub = null;
+    final channel = _channel;
+    _channel = null;
+    await channel?.close();
+  }
+
+  void _emit(LinkState s) {
+    _phase = s.phase;
+    if (!_states.isClosed) _states.add(s);
+  }
+
+  static final Random _keyRng = Random.secure();
+  static final Random _rsidRng = Random.secure();
+
+  static String _newRsid() {
+    final b = List<int>.generate(16, (_) => _rsidRng.nextInt(256));
+    return base64Url.encode(b).replaceAll(RegExp(r'[^A-Za-z0-9-]'), '');
+  }
+
+  Future<WebSocket> _connect(Uri uri) {
+    final override = _connectOverride;
+    if (override != null) return override(uri);
+    return _connectWithStatus(uri);
+  }
+
+  /// 手动 WS 握手(与 signal_client._connectWithStatus 同款):非 101 先拿
+  /// 状态码 —— 401/403 = 鉴权终态;503(host-offline)/5xx/52x/302 = 瞬时
+  /// 故障退避重试。不协商 permessage-deflate。
+  Future<WebSocket> _connectWithStatus(Uri uri) async {
+    final key = base64Encode(List<int>.generate(16, (_) => _keyRng.nextInt(256)));
+    final client = HttpClient();
+    try {
+      final req = await client.openUrl(
+        'GET',
+        uri.replace(scheme: uri.scheme == 'wss' ? 'https' : 'http'),
+      );
+      req.followRedirects = false;
+      req.headers.set(HttpHeaders.connectionHeader, 'Upgrade');
+      req.headers.set(HttpHeaders.upgradeHeader, 'websocket');
+      req.headers.set('Sec-WebSocket-Key', key);
+      req.headers.set('Sec-WebSocket-Version', '13');
+      final res = await req.close();
+      if (res.statusCode != HttpStatus.switchingProtocols) {
+        throw RelayUpgradeRefused(res.statusCode);
+      }
+      final socket = await res.detachSocket();
+      return WebSocket.fromUpgradedSocket(socket, serverSide: false);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> _open() async {
+    if (_disposed) return;
+    _emit(const LinkState(LinkPhase.connecting));
+    final WebSocket ws;
+    try {
+      ws = await _connect(_endpoint(_newRsid()));
+    } on RelayUpgradeRefused catch (e) {
+      if (e.statusCode == HttpStatus.unauthorized ||
+          e.statusCode == HttpStatus.forbidden) {
+        _emit(LinkState(LinkPhase.rejected, detail: e.toString()));
+      } else {
+        // 503 host-offline(常态:宿主未开)/ 网关打嗝 → 退避重试。
+        _retryLater('upgrade refused: HTTP ${e.statusCode}');
+      }
+      return;
+    } on Object catch (e) {
+      _retryLater('connect failed: $e');
+      return;
+    }
+    if (_disposed) {
+      await ws.close();
+      return;
+    }
+    // 通道是 WS 的唯一订阅者;客户端从 texts/closed 观察协议控制面。
+    final channel = RelayChannel.adopt(ws);
+    _channel = channel;
+    var delivered = false;
+    _textsSub = channel.texts.listen((text) {
+      final dynamic decoded = _tryJson(text);
+      if (decoded is! Map<String, dynamic>) return;
+      switch (decoded['t']) {
+        case 'ping':
+          channel.sendText('{"t":"pong"}');
+        case 'ack':
+          break; // 配对受理,等宿主数据腿
+        case 'ready':
+          if (delivered || _disposed) return;
+          delivered = true;
+          _attempt = 0;
+          _emit(const LinkState(LinkPhase.tunnelUp));
+          if (!_channels.isClosed) _channels.add(channel);
+        case 'error':
+          break; // host-offline 等:网关随即将关腿,closed 事件收口重试
+      }
+    });
+    _closedSub = channel.closed.listen((_) {
+      _retryLater('channel closed(${ws.closeCode})');
+    });
+  }
+
+  static dynamic _tryJson(String text) {
+    try {
+      return jsonDecode(text);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  void _retryLater(String reason) {
+    if (_disposed || _phase == LinkPhase.rejected) return;
+    unawaited(_teardownChannel());
+    _emit(LinkState(LinkPhase.down, detail: reason));
+    if (_attempt > 20) _attempt = 20;
+    final ms = (_initialBackoff.inMilliseconds * pow(2, _attempt)).toInt();
+    _attempt += 1;
+    _retryTimer?.cancel();
+    _retryTimer = Timer(
+      Duration(milliseconds: min(ms, _maxBackoff.inMilliseconds)),
+      _open,
+    );
+  }
+}
+
+/// 中转链路编排:VstreamProxy + 中转客户端。
+class RelayLink implements RemoteLink {
+  RelayLink._({required this.proxy, required _RelayClient client})
+      : _client = client;
+
+  final VstreamProxy proxy;
+  final _RelayClient _client;
+
+  final _states = StreamController<LinkState>.broadcast();
+  StreamSubscription<RelayChannel>? _channelSub;
+  StreamSubscription<LinkState>? _clientStatesSub;
+  bool _disposed = false;
+
+  @override
+  Uri get proxyBase => proxy.base;
+
+  @override
+  Stream<LinkState> get states => _states.stream;
+
+  /// 绑定代理并启动中转客户端。返回链路(业务 baseUri = proxyBase)。
+  static Future<RelayLink> start({
+    required Uri gatewayBase,
+    required String? Function() token,
+    VstreamProxy? proxy,
+  }) async {
+    final p = proxy ?? await VstreamProxy.bind();
+    final client = _RelayClient(gatewayBase: gatewayBase, token: token);
+    final link = RelayLink._(proxy: p, client: client);
+    link._start();
+    return link;
+  }
+
+  void _start() {
+    _clientStatesSub = _client.states.listen(_emit);
+    _channelSub = _client.channels.listen((channel) {
+      if (_disposed) return;
+      proxy.attach(channel);
+    });
+    _client.start();
+  }
+
+  void _emit(LinkState s) {
+    if (!_states.isClosed) _states.add(s);
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    _emit(const LinkState(LinkPhase.disposed));
+    await _clientStatesSub?.cancel();
+    await _channelSub?.cancel();
+    await _client.dispose();
+    await proxy.dispose();
+    await _states.close();
+  }
+}

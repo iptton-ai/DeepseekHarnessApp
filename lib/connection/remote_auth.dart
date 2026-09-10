@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/credentials.dart';
-import 'package:singleman/connection/p2p/p2p_link.dart';
+import 'package:singleman/connection/remote_link.dart';
 import 'package:singleman/connection/pairing.dart';
 import 'package:singleman/l10n/tr.dart';
 
@@ -146,8 +146,9 @@ class ConnectionPlan {
   /// 待装配),此时 [baseUri] 就是真实地址;配对/吊销/展示一律用它。
   final Uri? gatewayUri;
 
-  /// 远程隧道宿主(P2pLink;由 main 的装配步注入,整代重装时释放)。
-  final P2pLink? link;
+  /// 远程隧道宿主(RemoteLink:中转默认/P2P 备选;由 main 的装配步注入,
+  /// 整代重装时释放)。
+  final RemoteLink? link;
 
   /// 隧道已装配(baseUri 已指向本地代理)。
   bool get needsTunnel => link != null;
@@ -163,7 +164,7 @@ class ConnectionPlan {
   final String seedMachine;
 
   /// 隧道装配后的拷贝(baseUri 换代理地址;其余不变)。
-  ConnectionPlan withTunnel(Uri proxyBase, P2pLink link) => ConnectionPlan(
+  ConnectionPlan withTunnel(Uri proxyBase, RemoteLink link) => ConnectionPlan(
         baseUri: proxyBase,
         gatewayUri: baseUri,
         tokenProvider: tokenProvider,
