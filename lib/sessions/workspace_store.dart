@@ -61,6 +61,9 @@ class WorkspaceStore implements WorkspaceStoreView {
   bool _started = false;
   bool _disposed = false;
 
+  /// 网络 baseline 是否已落地(快照缓存水合守卫:baseline 先到,缓存作废)。
+  bool _baselineArrived = false;
+
   /// 测试钩子:workspace.list 调用次数(验证"落地不重取 / 帧触发重取")。
   int listCalls = 0;
 
@@ -134,6 +137,7 @@ class WorkspaceStore implements WorkspaceStoreView {
       case AlphaWorkspaceBaseline(:final items, :final archivedSessionIds):
         _workspaces = items;
         _archivedIds = archivedSessionIds;
+        _baselineArrived = true;
         listCalls += 1;
         _emitWorkspaces();
         _emitArchived();
@@ -166,6 +170,48 @@ class WorkspaceStore implements WorkspaceStoreView {
     if (_disposed) return;
     _openFollow();
   }
+
+  // ── 本地快照缓存(冷启动显示垫层;baseline 到达即权威,缓存作废) ────
+
+  /// 水合本地快照。守卫 `_baselineArrived`(SessionStore.hydrateFromCache
+  /// 同款语义:网络先到则整体 no-op)。返回是否注入。
+  bool hydrateFromCache(Map<String, dynamic> json) {
+    if (_disposed || _baselineArrived) return false;
+    try {
+      final items = <WorkspaceView>[];
+      final raw = json['workspaces'];
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is! Map<String, dynamic>) continue;
+          try {
+            items.add(WorkspaceView.fromJson(item));
+          } on Object {
+            // 单条损坏跳过。
+          }
+        }
+      }
+      final archived = <String>[];
+      final rawArchived = json['archivedIds'];
+      if (rawArchived is List) {
+        for (final id in rawArchived) {
+          if (id is String) archived.add(id);
+        }
+      }
+      _workspaces = items;
+      _archivedIds = archived;
+      _emitWorkspaces();
+      _emitArchived();
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// 序列化当前状态供快照缓存落盘(拉取式;flush 时调用)。
+  Map<String, dynamic> snapshotForCache() => <String, dynamic>{
+        'workspaces': [for (final w in _workspaces) w.toJson()],
+        'archivedIds': List<String>.of(_archivedIds),
+      };
 
   @override
   Future<WorkspaceCreateValue> create(String path) async {

@@ -15,6 +15,7 @@
 // 上层(UI)只消费广播流,不碰 wire。
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:singleman/connection/alpha_wire.dart';
 import 'package:singleman/connection/api_client.dart';
@@ -53,6 +54,10 @@ class SessionLog {
   final Set<int> _seenSeqs = <int>{};
   final Map<String, dynamic> projections = <String, dynamic>{};
   int projectionWatermark = -1;
+
+  /// 最近触碰时间(epoch ms;快照缓存 LRU 排序键:事件追加/投影更新都算)。
+  int lastTouchMs = DateTime.now().millisecondsSinceEpoch;
+
   final StreamController<List<SessionEvent>> _eventsController =
       StreamController<List<SessionEvent>>.broadcast();
 
@@ -73,6 +78,7 @@ class SessionLog {
       insertAt -= 1;
     }
     _events.insert(insertAt, event);
+    lastTouchMs = DateTime.now().millisecondsSinceEpoch;
     if (!_eventsController.isClosed) {
       _eventsController.add(List<SessionEvent>.unmodifiable(_events));
     }
@@ -94,8 +100,11 @@ class SessionLog {
       _events.insert(insertAt, event);
       added += 1;
     }
-    if (added > 0 && !_eventsController.isClosed) {
-      _eventsController.add(List<SessionEvent>.unmodifiable(_events));
+    if (added > 0) {
+      lastTouchMs = DateTime.now().millisecondsSinceEpoch;
+      if (!_eventsController.isClosed) {
+        _eventsController.add(List<SessionEvent>.unmodifiable(_events));
+      }
     }
     return added;
   }
@@ -116,6 +125,7 @@ class SessionLog {
     if (seq < projectionWatermark) return;
     projectionWatermark = seq;
     projections[key] = value;
+    lastTouchMs = DateTime.now().millisecondsSinceEpoch;
   }
 
   Future<void> dispose() => _eventsController.close();
@@ -145,6 +155,7 @@ class SessionStore implements SessionStoreView {
     this.snapshotTimeout = const Duration(seconds: 20),
   }) {
     _summariesController = StreamController<List<SessionSummary>>.broadcast();
+    _logActivityController = StreamController<void>.broadcast();
   }
 
   /// follow 快照等待上限(默认 20s;测试可注入缩短)。流活着但宿主
@@ -156,8 +167,13 @@ class SessionStore implements SessionStoreView {
   final ConnectionController connection;
 
   late final StreamController<List<SessionSummary>> _summariesController;
+  late final StreamController<void> _logActivityController;
   final Map<String, SessionLog> _logs = <String, SessionLog>{};
   List<SessionSummary> _summaries = <SessionSummary>[];
+
+  /// 网络侧是否已落地过权威数据(session.list 成功)。
+  /// 快照缓存的水合守卫:真数据先到,缓存整体作废(见 hydrateFromCache)。
+  bool _networkSeeded = false;
 
   // 会话投影 overlay(复刻 rc.6 web ProjectionValueStore):
   // host 是唯一计算点(title 的 fallback=首条用户消息前 N 词、LLM 摘要
@@ -185,6 +201,15 @@ class SessionStore implements SessionStoreView {
 
   /// 会话列表快照流。
   Stream<List<SessionSummary>> get summaries => _summariesController.stream;
+
+  /// 日志活动流(本地快照缓存的脏信号:事件落地/投影覆盖)。
+  /// 载荷无意义,事件计数即「有东西可持久化」;摘要列表变化走
+  /// [summaries] 流,不在这里重复。
+  Stream<void> get logActivity => _logActivityController.stream;
+
+  void _touchLogActivity() {
+    if (!_logActivityController.isClosed) _logActivityController.add(null);
+  }
 
   /// 当前快照。
   /// 当前快照(已合并投影 overlay;title 等键为最新值)。
@@ -244,6 +269,7 @@ class SessionStore implements SessionStoreView {
       await log.dispose();
     }
     await _summariesController.close();
+    await _logActivityController.close();
   }
 
   bool _disposed = false;
@@ -306,6 +332,138 @@ class SessionStore implements SessionStoreView {
     );
   }
 
+  // ── 本地快照缓存(冷启动显示垫层;网络永远是唯一权威) ────────────────
+  //
+  // 水合只灌「网络尚未落地的 store」(_networkSeeded 守卫);任何代际 ready
+  // 的全量对账逻辑不变 —— 缓存垫显示,网络收敛一致性。事件走 appendAll
+  // seq 去重,网络快照后到也幂等。
+
+  /// 缓存日志条目上限(LRU 取最近触碰的 N 个会话)。
+  static const int kCacheMaxLogs = 8;
+
+  /// 每会话缓存的事件条数上限(只保尾巴;更早历史打开时照常翻页)。
+  static const int kCacheMaxEventsPerLog = 200;
+
+  /// 水合本地快照(形状见 [snapshotForCache])。返回是否注入。
+  ///
+  /// 单条损坏(事件/摘要)跳过不炸整份;日志 metadata(cursor/hasOlder/
+  /// watermark/projections)只在该日志仍纯净(网络从未装载过)时采纳 ——
+  /// 事件本身随时可并(去重幂等)。
+  bool hydrateFromCache(Map<String, dynamic> json) {
+    if (_disposed || _networkSeeded) return false;
+    try {
+      final summaries = <SessionSummary>[];
+      final rawSummaries = json['summaries'];
+      if (rawSummaries is List) {
+        for (final item in rawSummaries) {
+          if (item is! Map<String, dynamic>) continue;
+          try {
+            summaries.add(SessionSummary.fromJson(item));
+          } on Object {
+            // 单条损坏跳过(缓存是尽力而为的垫层)。
+          }
+        }
+      }
+      final overlayValues = <String, Map<String, dynamic>>{};
+      final rawValues = json['projectionValues'];
+      if (rawValues is Map<String, dynamic>) {
+        rawValues.forEach((sessionId, keys) {
+          if (keys is Map<String, dynamic>) overlayValues[sessionId] = keys;
+        });
+      }
+      final overlaySeqs = <String, Map<String, int>>{};
+      final rawSeqs = json['projectionSeqs'];
+      if (rawSeqs is Map<String, dynamic>) {
+        rawSeqs.forEach((sessionId, keys) {
+          if (keys is! Map<String, dynamic>) return;
+          final seqs = <String, int>{};
+          keys.forEach((key, value) {
+            if (value is num) seqs[key] = value.toInt();
+          });
+          overlaySeqs[sessionId] = seqs;
+        });
+      }
+      final rawLogs = json['logs'];
+      if (rawLogs is List) {
+        for (final entry in rawLogs) {
+          if (entry is! Map<String, dynamic>) continue;
+          final sessionId = entry['sessionId'];
+          if (sessionId is! String || sessionId.isEmpty) continue;
+          final log = logFor(sessionId);
+          final pristine =
+              log.events.isEmpty && log.cursor < 0 && !log.hasOlder;
+          final events = <SessionEvent>[];
+          final rawEvents = entry['events'];
+          if (rawEvents is List) {
+            for (final raw in rawEvents) {
+              if (raw is! Map<String, dynamic>) continue;
+              try {
+                events.add(SessionEvent.fromJson(raw));
+              } on Object {
+                // 单条损坏跳过。
+              }
+            }
+          }
+          log.appendAll(events);
+          if (pristine) {
+            final cursor = entry['cursor'];
+            if (cursor is num && cursor.toInt() >= 0) log.cursor = cursor.toInt();
+            final hasOlder = entry['hasOlder'];
+            if (hasOlder is bool) log.hasOlder = hasOlder;
+            final watermark = entry['projectionWatermark'];
+            if (watermark is num &&
+                watermark.toInt() > log.projectionWatermark) {
+              log.projectionWatermark = watermark.toInt();
+            }
+            final projections = entry['projections'];
+            if (projections is Map<String, dynamic>) {
+              log.projections.addAll(projections);
+            }
+          }
+        }
+      }
+      _summaries = summaries;
+      _projectionValues.clear();
+      _projectionValues.addAll(overlayValues);
+      _projectionSeqs.clear();
+      _projectionSeqs.addAll(overlaySeqs);
+      _emitSummaries();
+      return true;
+    } on Object {
+      // 形状意外 → 当无缓存(网络对账会补齐)。
+      return false;
+    }
+  }
+
+  /// 序列化当前状态供快照缓存落盘(拉取式:flush 时调用,单一事实源在
+  /// 本 store)。摘要取合并投影后的视图,overlay 两张表原样带出 ——
+  /// 恢复后侧栏标题等键立即可见,不必等会话被打开重新 seed。
+  Map<String, dynamic> snapshotForCache() {
+    final logs = _logs.values.toList()
+      ..sort((a, b) => b.lastTouchMs.compareTo(a.lastTouchMs));
+    return <String, dynamic>{
+      'summaries': [for (final s in currentSummaries) s.toJson()],
+      'projectionValues': _projectionValues,
+      'projectionSeqs': _projectionSeqs,
+      'logs': [
+        for (final log in logs.take(kCacheMaxLogs))
+          <String, dynamic>{
+            'sessionId': log.sessionId,
+            'events': [
+              // 只保尾巴:earliestLoadedSeq 锚点随截断前移,loadOlder 照常。
+              for (final e
+                  in log.events.skip(max(0, log.events.length - kCacheMaxEventsPerLog)))
+                e.toJson(),
+            ],
+            'cursor': log.cursor,
+            'hasOlder': log.hasOlder,
+            'projectionWatermark': log.projectionWatermark,
+            'projections': log.projections,
+          },
+      ],
+    };
+  }
+
   /// 全量重取会话列表。
   ///
   /// 并发合并(web manager listInflight 同构):同一时刻只允许一个
@@ -337,6 +495,7 @@ class SessionStore implements SessionStoreView {
       );
       if (_disposed) return;
       _summaries = value.items;
+      _networkSeeded = true;
       // 行内投影基线 seed 进 overlay(冷会话的持久化缓存行,可能滞后但不错;
       // asOfSeq 标明多旧),再由 overlay 统一投影回摘要。
       final alive = <String>{};
@@ -462,7 +621,9 @@ class SessionStore implements SessionStoreView {
           parse: SessionHistoryValue.fromJson,
           timeout: _kHistoryTimeout,
         );
-        log.appendAll([for (final entry in value.events) entry.event]);
+        if (log.appendAll([for (final entry in value.events) entry.event]) > 0) {
+          _touchLogActivity();
+        }
         final block = value.projections;
         var overlayChanged = false;
         if (block != null) {
@@ -534,7 +695,9 @@ class SessionStore implements SessionStoreView {
         final snapshot =
             await _awaitFollowSnapshot(sessionId, log, maxMessages: maxMessages);
         log.cursor = snapshot.cursor;
-        log.appendAll(snapshot.records);
+        if (log.appendAll(snapshot.records) > 0) {
+          _touchLogActivity();
+        }
         final block = snapshot.projections;
         if (block != null) {
           final asOf = block['asOfSeq'];
@@ -872,7 +1035,9 @@ class SessionStore implements SessionStoreView {
     // 无差别 logFor 会让每个活跃会话(含全部 subagent)都在本地长出一份日志,
     // 长连接下内存无界增长;未打开会话的历史在打开时按页拉取即可。
     if (frame is MuxFrameSessionEvent) {
-      _logs[frame.sessionId]?.append(frame.event);
+      if (_logs[frame.sessionId]?.append(frame.event) ?? false) {
+        _touchLogActivity();
+      }
       // 活动折叠(复刻 web recordMutation 'activity'):任何客户端(含 web 端)
       // 直发的用户消息都推进摘要 updatedAt —— 侧栏「最后会话时间」的数据源。
       // 不做这步,终止会话被 web 端重启后,手机侧该行永远停在旧时间。
@@ -893,6 +1058,7 @@ class SessionStore implements SessionStoreView {
         frame.value,
         frame.seq,
       )) {
+        _touchLogActivity();
         _emitSummaries();
       }
     }
