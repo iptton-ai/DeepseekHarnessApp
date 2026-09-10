@@ -151,6 +151,14 @@ Future<void> main() async {
     // (项也变为 {type:'image'|'file'} 判别联合)。未知命令在参数描述符校验
     // **之后**由处理器返回 undefined(ok:true 无 value),不写任何日志 ——
     // 因此这条探针既能真实校验参数面,又零副作用。
+    //
+    // 候选遍历(0.1.5-rc.1 活体实锤):描述符校验先于会话处理器 ——
+    // gateway/arguments-invalid(App 侧未知码折叠为 bad-request,原文保留在
+    // message)= 真契约漂移,必须 fail loud;会话级业务错(首行常被 web 端
+    // 持有的写句柄占用 → resume failed/SessionAlreadyOwned;另有 preset 缺
+    // 席/not-found 等)只说明**该候选**当前不可执行,换下一个。目录顺序随宿
+    // 主状态变化,不能假定首行可执行;全部候选都不可执行 → skip(环境不具
+    // 备,非契约漂移)。
     final auth = HostAuth(baseUri: Uri.parse(base));
     addTearDown(auth.dispose);
     final api = ApiClient(baseUri: Uri.parse(base), hostAuth: auth);
@@ -160,12 +168,8 @@ Future<void> main() async {
       parse: SessionListValue.fromJson,
       timeout: const Duration(seconds: 10),
     );
-    if (sessions.items.isEmpty) {
-      markTestSkipped('no session on the live host to address commands/execute');
-      return;
-    }
     // subagent 会话必须用 durable parent address 投递(否则 agent-busy),
-    // 这里挑普通会话寻址。
+    // 这里只挑普通会话寻址。
     final ordinary = sessions.items
         .where((s) => s.origin != 'subagent')
         .map((s) => s.sessionId)
@@ -174,18 +178,39 @@ Future<void> main() async {
       markTestSkipped('no ordinary session on the live host');
       return;
     }
-    await api.callValue<void>(
-      'commands/execute',
-      <String, dynamic>{
-        'args': <String, dynamic>{
-          'agentId': ordinary.first,
-          'line': '/__conformance_noop__',
-          'submittedAttachments': <dynamic>[],
-        },
-      },
-      parse: (dynamic _) {},
-      timeout: const Duration(seconds: 10),
-    );
+    var accepted = false;
+    String? descriptorDrift;
+    for (final agentId in ordinary.take(10)) {
+      try {
+        await api.callValue<void>(
+          'commands/execute',
+          <String, dynamic>{
+            'args': <String, dynamic>{
+              'agentId': agentId,
+              'line': '/__conformance_noop__',
+              'submittedAttachments': <dynamic>[],
+            },
+          },
+          parse: (dynamic _) {},
+          timeout: const Duration(seconds: 10),
+        );
+        accepted = true;
+        break;
+      } on RpcBusinessError catch (e) {
+        final message = '${e.error.toJson()['message'] ?? ''}';
+        if (message.contains('arguments-invalid') || message.contains('descriptor')) {
+          descriptorDrift = message;
+          break;
+        }
+      }
+    }
+    if (descriptorDrift != null) {
+      fail('commands/execute args descriptor drifted: $descriptorDrift');
+    }
+    if (!accepted) {
+      markTestSkipped(
+          'no executable ordinary session (all candidates failed at session level, not descriptor)');
+    }
   }, skip: skip);
 
   test('unknown endpoint fails loud at the HTTP carrier (404, no envelope)', () async {

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-09-10T00:00:29.878Z",
-  "dshVersion": "0.1.5-alpha.2",
+  "generatedAt": "2026-09-10T14:25:48.423Z",
+  "dshVersion": "0.1.5-rc.1",
   "zodVersion": "4.6.1",
   "source": "typert-runtime",
   "methodCount": 84,
