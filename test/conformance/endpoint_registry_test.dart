@@ -1,5 +1,5 @@
 // Conformance: App 的 alpha 端点翻译层 ↔ tool/codegen/schemas 导出的 typert
-// 端点注册表(dsh 0.1.5-alpha.1,stage 1 export-schemas.mjs 从安装版 dsh 的
+// 端点注册表(dsh 0.1.5-alpha.2,stage 1 export-schemas.mjs 从安装版 dsh 的
 // lib/typert.host.js 运行时贡献导出)。
 //
 // lib/wire/generated 仍钉 0.1.1-rc.2 契约(generate_dart.dart STAGE-2 HOLD:
@@ -32,7 +32,7 @@ void main() {
   final byName = {for (final e in endpoints) e.endpoint: e};
 
   test('registry pin: exported from the installed dsh (bump on upgrade)', () {
-    expect(manifest['dshVersion'] as String, '0.1.5-alpha.1');
+    expect(manifest['dshVersion'] as String, '0.1.5-alpha.2');
     expect(manifest['source'] as String, 'typert-runtime');
   });
 
@@ -192,15 +192,20 @@ void main() {
 
   test('0.1.5-alpha.1 additions registered but uncalled: goals/get + workspaceFiles/*',
       () {
-    // 新增 6 端点(均无人调用,只钉在册;workspaceFiles 是 web 文件树面板的
+    // 新增端点(均无人调用,只钉在册;workspaceFiles 是 web 文件树面板的
     // 后端,App 端无对应 UI)。goals/get 补齐了目标单查。
+    // 0.1.5-alpha.2:workspaceFiles 全系寻址参数 agentId → workspaceFileScopeId
+    // (lookup 源,语义仍是 SessionId;App 不调用该域,纯钉形状)。
     final additions = <String, (String, List<String>)>{
       'goals/get': ('unary', <String>['agentId']),
-      'workspaceFiles/changes': ('stream', <String>['agentId']),
-      'workspaceFiles/list': ('unary', <String>['agentId', 'path']),
-      'workspaceFiles/read': ('unary', <String>['agentId', 'path', 'range']),
-      'workspaceFiles/readBytes': ('unary', <String>['agentId', 'path', 'range']),
-      'workspaceFiles/stat': ('unary', <String>['agentId', 'path']),
+      'workspaceFiles/changes': ('stream', <String>['workspaceFileScopeId']),
+      'workspaceFiles/list': ('unary', <String>['workspaceFileScopeId', 'path']),
+      'workspaceFiles/read':
+          ('unary', <String>['workspaceFileScopeId', 'path', 'range']),
+      'workspaceFiles/readBytes':
+          ('unary', <String>['workspaceFileScopeId', 'path', 'range']),
+      'workspaceFiles/stat':
+          ('unary', <String>['workspaceFileScopeId', 'path']),
     };
     for (final e in additions.entries) {
       final entry = byName[e.key];
@@ -208,6 +213,90 @@ void main() {
       expect(entry!.mode, e.value.$1, reason: e.key);
       expect(entry.params, e.value.$2, reason: '${e.key} wire params drifted');
     }
+  });
+
+  test('0.1.5-alpha.2 additions registered but uncalled', () {
+    // 新增 3 端点:sessionFeedback/record(新包 dsh-command-feedback,会话级
+    // 文本反馈;与 messageFeedback 逐条点评不同面)+ workspaceFiles
+    // readAll/readRelated(web 文件面板整读/关联读)。App 均无调用方。
+    final additions = <String, (String, List<String>)>{
+      'sessionFeedback/record': ('unary', <String>['request']),
+      'workspaceFiles/readAll':
+          ('unary', <String>['workspaceFileScopeId', 'path']),
+      'workspaceFiles/readRelated':
+          ('unary', <String>['workspaceFileScopeId', 'path', 'relativePath']),
+    };
+    for (final e in additions.entries) {
+      final entry = byName[e.key];
+      expect(entry, isNotNull, reason: '${e.key} expected in registry');
+      expect(entry!.mode, e.value.$1, reason: e.key);
+      expect(entry.params, e.value.$2, reason: '${e.key} wire params drifted');
+    }
+    // workspaceFiles 域已无 agentId 残留(改名彻底)。
+    for (final e in endpoints) {
+      if (e.endpoint.startsWith('workspaceFiles/')) {
+        expect(e.params.contains('agentId'), isFalse,
+            reason: '${e.endpoint} should address via workspaceFileScopeId');
+      }
+    }
+  });
+
+  test('0.1.5-alpha.2 optional additions stay tolerable (no breaking drift)', () {
+    // 本轮 App 调用面上的变化全部是「可选新增」,钉住不改必填:
+    // ① session/openWorkspacePath 增可选 action:'reveal'(文件管理器中显示);
+    //   required 仍只有 path → App 现行 {path} 信封继续合法。
+    // ② projections.values 增可选 subagentCatalog(子代理目录投影)——
+    //   values 值对象无 required 键,App 透传 Map、UI 只读已知键。
+    // ③ llm/discoverModels 模型项增可选 error;messageFeedback 条目增可选
+    //   category(七值枚举)—— 均为响应侧可选字段,解析层宽松忽略。
+    final domain = jsonDecode(
+            File('tool/codegen/schemas/api-session-controller.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final schemas = domain['schemas'] as Map<String, dynamic>;
+    final open = schemas['SessionOpenWorkspacePathRequest'] as Map<String, dynamic>;
+    expect((open['required'] as List).cast<String>(), ['path']);
+    expect(
+      ((open['properties'] as Map<String, dynamic>)['action']
+          as Map<String, dynamic>)['const'],
+      'reveal',
+    );
+
+    final follow = (schemas['SessionFollowRequest'] as Map<String, dynamic>);
+    expect((follow['required'] as List).cast<String>(), ['address']);
+    final values = ((((schemas['SessionFollowFrame']
+                    as Map<String, dynamic>)['anyOf'] as List)
+            .cast<Map<String, dynamic>>()[1]['properties'] as Map<String,
+                dynamic>)['projections'] as Map<String, dynamic>)['properties']
+        as Map<String, dynamic>;
+    final valuesObj = ((values['values'] as Map<String, dynamic>)['allOf'] as List)
+        .cast<Map<String, dynamic>>()[0];
+    expect(valuesObj['required'], isNull,
+        reason: 'projections.values 键全可选(inbox/subagentCatalog 均增量)');
+    expect(
+      (valuesObj['properties'] as Map<String, dynamic>).containsKey('subagentCatalog'),
+      isTrue,
+    );
+
+    final llm = jsonDecode(
+            File('tool/codegen/schemas/llm.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final discoverArgs = (llm['schemas'] as Map<String, dynamic>)['LlmDiscoverModelsArgs']
+        as Map<String, dynamic>;
+    expect((discoverArgs['required'] as List).cast<String>(),
+        containsAll(<String>['settingsNs', 'request']));
+
+    final mf = jsonDecode(
+            File('tool/codegen/schemas/message-feedback.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final putReq = (mf['schemas'] as Map<String, dynamic>)['MessageFeedbackPutRequest']
+        as Map<String, dynamic>;
+    // put 信封必填不含 category(App 不发,宿主不强制;category 仅可选枚举)。
+    expect((putReq['required'] as List).cast<String>(),
+        isNot(contains('category')));
+    expect(
+      (putReq['properties'] as Map<String, dynamic>).containsKey('category'),
+      isTrue,
+    );
   });
 
   test('0.1.5-alpha.1 session-controller schema loosening stays tolerable', () {

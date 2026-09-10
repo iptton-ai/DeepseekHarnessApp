@@ -1,6 +1,6 @@
 {
   "module": "api-session-controller",
-  "dshVersion": "0.1.5-alpha.1",
+  "dshVersion": "0.1.5-alpha.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -862,6 +862,62 @@
                                   "next"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "subagentCatalog": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "createdAt": {
+                                          "type": "number"
+                                        },
+                                        "mode": {
+                                          "type": "string",
+                                          "const": "one-shot"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "createdAt",
+                                        "mode"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "createdAt": {
+                                          "type": "number"
+                                        },
+                                        "mode": {
+                                          "type": "string",
+                                          "const": "continuable"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "createdAt",
+                                        "mode",
+                                        "label"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
                               },
                               "subagentTiming": {
                                 "type": "object",
@@ -2840,6 +2896,62 @@
                           ],
                           "additionalProperties": false
                         },
+                        "subagentCatalog": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "createdAt": {
+                                    "type": "number"
+                                  },
+                                  "mode": {
+                                    "type": "string",
+                                    "const": "one-shot"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "createdAt",
+                                  "mode"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "createdAt": {
+                                    "type": "number"
+                                  },
+                                  "mode": {
+                                    "type": "string",
+                                    "const": "continuable"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "createdAt",
+                                  "mode",
+                                  "label"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
                         "subagentTiming": {
                           "type": "object",
                           "properties": {
@@ -4051,6 +4163,62 @@
                             ],
                             "additionalProperties": false
                           },
+                          "subagentCatalog": {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "createdAt": {
+                                      "type": "number"
+                                    },
+                                    "mode": {
+                                      "type": "string",
+                                      "const": "one-shot"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "createdAt",
+                                    "mode"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "createdAt": {
+                                      "type": "number"
+                                    },
+                                    "mode": {
+                                      "type": "string",
+                                      "const": "continuable"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "createdAt",
+                                    "mode",
+                                    "label"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          },
                           "subagentTiming": {
                             "type": "object",
                             "properties": {
@@ -4483,6 +4651,10 @@
     "SessionOpenWorkspacePathRequest": {
       "type": "object",
       "properties": {
+        "action": {
+          "type": "string",
+          "const": "reveal"
+        },
         "path": {
           "type": "string"
         }
@@ -4498,6 +4670,10 @@
         "request": {
           "type": "object",
           "properties": {
+            "action": {
+              "type": "string",
+              "const": "reveal"
+            },
             "path": {
               "type": "string"
             }

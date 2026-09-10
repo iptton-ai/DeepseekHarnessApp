@@ -1,0 +1,171 @@
+{
+  "module": "command-feedback",
+  "dshVersion": "0.1.5-alpha.2",
+  "schemas": {
+    "SessionFeedbackRecordRequest": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "other"
+            },
+            {
+              "type": "string",
+              "const": "task-result"
+            },
+            {
+              "type": "string",
+              "const": "instruction-following"
+            },
+            {
+              "type": "string",
+              "const": "product-interaction"
+            },
+            {
+              "type": "string",
+              "const": "service-stability"
+            },
+            {
+              "type": "string",
+              "const": "resource-cost"
+            },
+            {
+              "type": "string",
+              "const": "security-privacy-permission"
+            }
+          ]
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "SessionFeedbackRecordArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "other"
+                },
+                {
+                  "type": "string",
+                  "const": "task-result"
+                },
+                {
+                  "type": "string",
+                  "const": "instruction-following"
+                },
+                {
+                  "type": "string",
+                  "const": "product-interaction"
+                },
+                {
+                  "type": "string",
+                  "const": "service-stability"
+                },
+                {
+                  "type": "string",
+                  "const": "resource-cost"
+                },
+                {
+                  "type": "string",
+                  "const": "security-privacy-permission"
+                }
+              ]
+            }
+          },
+          "required": [
+            "sessionId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "SessionFeedbackRecordResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "value": {
+              "type": "object",
+              "properties": {
+                "recorded": {
+                  "type": "boolean",
+                  "const": true
+                }
+              },
+              "required": [
+                "recorded"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "ok",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "const": "session-not-found"
+                },
+                "sessionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "sessionId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

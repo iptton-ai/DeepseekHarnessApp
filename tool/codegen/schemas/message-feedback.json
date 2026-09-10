@@ -1,6 +1,6 @@
 {
   "module": "message-feedback",
-  "dshVersion": "0.1.5-alpha.1",
+  "dshVersion": "0.1.5-alpha.2",
   "schemas": {
     "MessageFeedbackDeleteRequest": {
       "type": "object",
@@ -139,6 +139,38 @@
                             "note": {
                               "type": "string"
                             },
+                            "category": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "other"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "task-result"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "instruction-following"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "product-interaction"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "service-stability"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "resource-cost"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "security-privacy-permission"
+                                }
+                              ]
+                            },
                             "version": {
                               "type": "string"
                             },
@@ -246,6 +278,38 @@
                       "note": {
                         "type": "string"
                       },
+                      "category": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "other"
+                          },
+                          {
+                            "type": "string",
+                            "const": "task-result"
+                          },
+                          {
+                            "type": "string",
+                            "const": "instruction-following"
+                          },
+                          {
+                            "type": "string",
+                            "const": "product-interaction"
+                          },
+                          {
+                            "type": "string",
+                            "const": "service-stability"
+                          },
+                          {
+                            "type": "string",
+                            "const": "resource-cost"
+                          },
+                          {
+                            "type": "string",
+                            "const": "security-privacy-permission"
+                          }
+                        ]
+                      },
                       "version": {
                         "type": "string"
                       },
@@ -336,6 +400,38 @@
         "note": {
           "type": "string"
         },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "other"
+            },
+            {
+              "type": "string",
+              "const": "task-result"
+            },
+            {
+              "type": "string",
+              "const": "instruction-following"
+            },
+            {
+              "type": "string",
+              "const": "product-interaction"
+            },
+            {
+              "type": "string",
+              "const": "service-stability"
+            },
+            {
+              "type": "string",
+              "const": "resource-cost"
+            },
+            {
+              "type": "string",
+              "const": "security-privacy-permission"
+            }
+          ]
+        },
         "ifVersion": {
           "anyOf": [
             {
@@ -381,6 +477,38 @@
             },
             "note": {
               "type": "string"
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "other"
+                },
+                {
+                  "type": "string",
+                  "const": "task-result"
+                },
+                {
+                  "type": "string",
+                  "const": "instruction-following"
+                },
+                {
+                  "type": "string",
+                  "const": "product-interaction"
+                },
+                {
+                  "type": "string",
+                  "const": "service-stability"
+                },
+                {
+                  "type": "string",
+                  "const": "resource-cost"
+                },
+                {
+                  "type": "string",
+                  "const": "security-privacy-permission"
+                }
+              ]
             },
             "ifVersion": {
               "anyOf": [
@@ -436,6 +564,38 @@
                 },
                 "note": {
                   "type": "string"
+                },
+                "category": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "other"
+                    },
+                    {
+                      "type": "string",
+                      "const": "task-result"
+                    },
+                    {
+                      "type": "string",
+                      "const": "instruction-following"
+                    },
+                    {
+                      "type": "string",
+                      "const": "product-interaction"
+                    },
+                    {
+                      "type": "string",
+                      "const": "service-stability"
+                    },
+                    {
+                      "type": "string",
+                      "const": "resource-cost"
+                    },
+                    {
+                      "type": "string",
+                      "const": "security-privacy-permission"
+                    }
+                  ]
                 },
                 "version": {
                   "type": "string"
@@ -542,6 +702,38 @@
                             },
                             "note": {
                               "type": "string"
+                            },
+                            "category": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "other"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "task-result"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "instruction-following"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "product-interaction"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "service-stability"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "resource-cost"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "security-privacy-permission"
+                                }
+                              ]
                             },
                             "version": {
                               "type": "string"

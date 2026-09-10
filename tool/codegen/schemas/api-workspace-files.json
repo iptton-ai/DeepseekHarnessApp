@@ -1,6 +1,6 @@
 {
   "module": "api-workspace-files",
-  "dshVersion": "0.1.5-alpha.1",
+  "dshVersion": "0.1.5-alpha.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -8,12 +8,12 @@
     "WorkspaceFilesChangesArgs": {
       "type": "object",
       "properties": {
-        "agentId": {
+        "workspaceFileScopeId": {
           "type": "string"
         }
       },
       "required": [
-        "agentId"
+        "workspaceFileScopeId"
       ],
       "additionalProperties": false
     },
@@ -91,7 +91,7 @@
     "WorkspaceFilesListArgs": {
       "type": "object",
       "properties": {
-        "agentId": {
+        "workspaceFileScopeId": {
           "type": "string"
         },
         "path": {
@@ -99,8 +99,8 @@
         }
       },
       "required": [
-        "agentId",
-        "path"
+        "path",
+        "workspaceFileScopeId"
       ],
       "additionalProperties": false
     },
@@ -174,7 +174,7 @@
     "WorkspaceFilesReadArgs": {
       "type": "object",
       "properties": {
-        "agentId": {
+        "workspaceFileScopeId": {
           "type": "string"
         },
         "path": {
@@ -194,9 +194,9 @@
         }
       },
       "required": [
-        "agentId",
         "path",
-        "range"
+        "range",
+        "workspaceFileScopeId"
       ],
       "additionalProperties": false
     },
@@ -235,47 +235,22 @@
       ],
       "additionalProperties": false
     },
-    "workspaceFiles/readBytes:path": {
+    "workspaceFiles/readAll:path": {
       "type": "string"
     },
-    "WorkspaceByteRange": {
+    "WorkspaceFilesReadAllArgs": {
       "type": "object",
       "properties": {
-        "offset": {
-          "type": "number"
-        },
-        "length": {
-          "type": "number"
-        }
-      },
-      "additionalProperties": false
-    },
-    "WorkspaceFilesReadBytesArgs": {
-      "type": "object",
-      "properties": {
-        "agentId": {
+        "workspaceFileScopeId": {
           "type": "string"
         },
         "path": {
           "type": "string"
-        },
-        "range": {
-          "type": "object",
-          "properties": {
-            "offset": {
-              "type": "number"
-            },
-            "length": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
         }
       },
       "required": [
-        "agentId",
         "path",
-        "range"
+        "workspaceFileScopeId"
       ],
       "additionalProperties": false
     },
@@ -310,13 +285,83 @@
       ],
       "additionalProperties": false
     },
+    "workspaceFiles/readBytes:path": {
+      "type": "string"
+    },
+    "WorkspaceByteRange": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "type": "number"
+        },
+        "length": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorkspaceFilesReadBytesArgs": {
+      "type": "object",
+      "properties": {
+        "workspaceFileScopeId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "range": {
+          "type": "object",
+          "properties": {
+            "offset": {
+              "type": "number"
+            },
+            "length": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "path",
+        "range",
+        "workspaceFileScopeId"
+      ],
+      "additionalProperties": false
+    },
+    "workspaceFiles/readRelated:path": {
+      "type": "string"
+    },
+    "workspaceFiles/readRelated:relativePath": {
+      "type": "string"
+    },
+    "WorkspaceFilesReadRelatedArgs": {
+      "type": "object",
+      "properties": {
+        "workspaceFileScopeId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "relativePath": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "relativePath",
+        "workspaceFileScopeId"
+      ],
+      "additionalProperties": false
+    },
     "workspaceFiles/stat:path": {
       "type": "string"
     },
     "WorkspaceFilesStatArgs": {
       "type": "object",
       "properties": {
-        "agentId": {
+        "workspaceFileScopeId": {
           "type": "string"
         },
         "path": {
@@ -324,8 +369,8 @@
         }
       },
       "required": [
-        "agentId",
-        "path"
+        "path",
+        "workspaceFileScopeId"
       ],
       "additionalProperties": false
     },
