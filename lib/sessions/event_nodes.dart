@@ -1292,6 +1292,12 @@ dynamic _summarySeed(String name, dynamic input) {
 }
 
 /// 防御式图片引用提取:data.content[](或 data.images[])中 type=='image' 的块。
+///
+/// 活体形状(2026-09-10 实锤,dsh session-format v0 校验器起一贯):块 =
+/// {type:'image', attachment:{attachmentId,mediaType,bytes,width,height,
+/// name?,originalDimensions?}} —— 引用字段在**嵌套 attachment 对象**里。
+/// 平铺 {type:'image', attachmentId,…} 是历史 fixture 误形(wire 上从未
+/// 存在),平铺路径仅作旧假主机兼容兜底保留,勿再当真形状引用。
 List<ImageAttachmentRef> _imageRefs(dynamic data) {
   if (data is! Map) return const [];
   final candidates = <dynamic>[
@@ -1303,12 +1309,16 @@ List<ImageAttachmentRef> _imageRefs(dynamic data) {
     if (c is! Map) continue;
     final isImage = c['type'] == 'image' || c['attachmentId'] is String;
     if (!isImage) continue;
-    final attachmentId = c['attachmentId'];
+    // 嵌套 attachment 对象优先;file 块(type:'file')的嵌套引用无图片
+    // 字段,下方校验自然跳过,不会误当图片。
+    final nested = c['attachment'];
+    final a = nested is Map ? nested : c;
+    final attachmentId = a['attachmentId'];
     if (attachmentId is! String) continue;
-    final mediaType = c['mediaType'];
-    final bytes = c['bytes'];
-    final width = c['width'];
-    final height = c['height'];
+    final mediaType = a['mediaType'];
+    final bytes = a['bytes'];
+    final width = a['width'];
+    final height = a['height'];
     if (mediaType is! String ||
         bytes is! num ||
         width is! num ||
@@ -1322,7 +1332,7 @@ List<ImageAttachmentRef> _imageRefs(dynamic data) {
         bytes: bytes.toInt(),
         width: width.toInt(),
         height: height.toInt(),
-        name: c['name'] is String ? c['name'] as String? : null,
+        name: a['name'] is String ? a['name'] as String? : null,
       ),
     );
   }
