@@ -566,23 +566,29 @@ class _UserBubble extends StatelessWidget {
                 fetcher: fetcher!,
                 alignment: WrapAlignment.end,
               ),
-            if (time != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(
-                  formatNodeTime(time!),
-                  key: const ValueKey('user-time'),
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: colors.onPrimaryContainer.withValues(alpha: .6),
+            // 尾行 = 时间 + 一键复制同一行,整体右对齐(时间在左、按钮
+            // 在右)。一键复制是 web MessageIconActions copy 的移动常显
+            // 版;长按选择在长消息上体验差。视觉轻量,不抢正文。
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (time != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Text(
+                      formatNodeTime(time!),
+                      key: const ValueKey('user-time'),
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: colors.onPrimaryContainer.withValues(alpha: .6),
+                      ),
+                    ),
                   ),
+                _UserCopyButton(
+                  text: text,
+                  color: colors.onPrimaryContainer.withValues(alpha: .6),
                 ),
-              ),
-            // 一键复制(web MessageIconActions copy 的移动常显版;
-            // 长按选择在长消息上体验差)。视觉轻量,不抢正文。
-            _UserCopyButton(
-              text: text,
-              color: colors.onPrimaryContainer.withValues(alpha: .6),
+              ],
             ),
           ],
         ),
