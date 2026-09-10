@@ -1,94 +1,134 @@
 // WelcomeOnboarding — W3-C 首用三步引导(底部 sheet 流)。
 //
-// 复刻(docs/audit/conversation.md §2 设置外壳 onboarding + sidebar-layout.md
-// §7 primitives OnboardingSurface):首次使用引导逐步骤挂载,应用根节点 inert;
-// 完成/关闭后不再出现。
-//
-// 状态持久化(docs/audit/conversation.md §2/§3 + 活体 describe 实证):
-// - settings 命名空间 "ui-onboarding" 的 welcomeNoticeVersion 字段
-//   (活体当前值 "2026-08-13.1" → kWelcomeNoticeVersion)
-// - 用户值 == 当前版本 → 已看过,不再显示;只有显式完成三步后才写版本。
-//   背板/下拉/系统返回属于「稍后再看」,不得永久吞掉引导
-// - 读写经注入薄通道 OnboardingChannel(集成方用 SettingsStore.scope('ui-onboarding')
-//   适配:snapshot 读 value.welcomeNoticeVersion、setField 写、load 重读)
-// - 读失败(未加载/LAN 403)→ 降级本地:默认显示;写失败本地标记兜底,
-//   本会话不再出现
+// 弹出策略(2026-09-10 按需求简化):设备本地标记,首次弹出一次、
+// 此后永不再弹。此前挂在宿主 settings 命名空间 "ui-onboarding" 的
+// welcomeNoticeVersion 上,每代连接(连上/重连/切主机)都重查宿主——
+// 连接未就绪或读失败时降级为「默认弹出」、完成写失败只落会话内兜底、
+// 切主机后宿主侧偏好回落,多条路径都会反复弹,故弃用宿主侧状态。
 //
 // 形态与移动硬性:
 // - 底部 sheet(showModalBottomSheet);窄屏(<600dp)步骤内容全屏化
 //   (高度 ≈92% 屏),宽屏限高 420 居中内容
-// - 步骤间进度点;上一步/下一步(末步「完成」即关闭)——按钮路径零 await
+// - 步骤间进度点;上一步/下一步(末步「完成」即关闭)——按钮路径零 await,
+//   任意关闭路径(完成/背板/系统返回)都算「已弹过」,标记在 sheet
+//   关闭后统一收口落盘
 import 'dart:async' show unawaited;
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:singleman/l10n/tr.dart';
 
-/// 当前欢迎公告版本(与活体 ui-onboarding.welcomeNoticeVersion 值对齐)。
-/// 用户值等于该版本 → 公告已看过,不再显示。
-const String kWelcomeNoticeVersion = '2026-08-13.1';
+/// 引导已弹出标记的设备本地存取薄接口(测试可注入)。
+abstract class OnboardingShownStore {
+  /// 是否已弹出过(读不到视为未弹过)。
+  Future<bool> hasShown();
 
-/// WelcomeOnboarding 依赖的薄 onboarding 通道(集成方用
-/// SettingsStore.scope('ui-onboarding') 适配;LAN 读失败 → welcomeVersion null)。
-abstract class OnboardingChannel {
-  /// ui-onboarding.welcomeNoticeVersion 当前用户值(未加载/读失败 → null)。
-  String? get welcomeVersion;
-
-  /// 显式重读(读失败向上抛,调用方按「降级本地」处理)。
-  Future<void> load();
-
-  /// 写 welcomeNoticeVersion(disable 不再提示);成功 true,失败 false。
-  Future<bool> setWelcomeVersion(String version);
+  /// 落「已弹出」标记(尽力而为;失败由控制器会话内兜底)。
+  Future<void> markShown();
 }
 
-/// 首用引导控制器:持有会话内本地「不再提示」标记 + 薄通道读写。
+/// 文件实现:`~/.singleman/onboarding-shown.txt` 存在即已弹过
+/// (HOME 优先、path_provider 兜底,同 DeviceNameStore 布局;测试用 overridePath)。
+class LocalOnboardingShownStore implements OnboardingShownStore {
+  LocalOnboardingShownStore({String? overridePath})
+    : _overridePath = overridePath;
+
+  final String? _overridePath;
+  File? _resolved;
+
+  Future<File> _file() async {
+    final resolved = _resolved;
+    if (resolved != null) return resolved;
+
+    final overridePath = _overridePath;
+    if (overridePath != null) {
+      final file = File(overridePath);
+      _resolved = file;
+      return file;
+    }
+
+    final home = Platform.environment['HOME'];
+    if (home != null && home.isNotEmpty) {
+      final directory = Directory('$home/.singleman');
+      await directory.create(recursive: true);
+      final file = File('${directory.path}/onboarding-shown.txt');
+      _resolved = file;
+      return file;
+    }
+
+    File file;
+    try {
+      final support = await getApplicationSupportDirectory();
+      await support.create(recursive: true);
+      file = File('${support.path}/onboarding-shown.txt');
+    } on Object {
+      file = File('onboarding-shown.txt');
+    }
+    _resolved = file;
+    return file;
+  }
+
+  @override
+  Future<bool> hasShown() async {
+    try {
+      return await (await _file()).exists();
+    } on Object {
+      return false; // 读失败 → 视为未弹过(降级:多弹一次无害)。
+    }
+  }
+
+  @override
+  Future<void> markShown() async {
+    try {
+      await (await _file()).writeAsString('shown');
+    } on Object {
+      // 持久化失败不阻断;控制器会话内兜底。
+    }
+  }
+}
+
+/// 首用引导控制器:持有会话内「已弹过」标记 + 设备本地存取。
 /// 集成方在 app 启动处构造一个,调 [maybeShowWelcomeOnboarding] 弹出。
 class WelcomeOnboardingController {
-  WelcomeOnboardingController(this.channel);
+  WelcomeOnboardingController(this.store);
 
-  final OnboardingChannel channel;
-  bool _localDismissed = false;
+  final OnboardingShownStore store;
+  bool _localShown = false;
 
-  /// 会话内本地已关(写失败兜底,本会话不再出现)。
-  bool get isDismissed => _localDismissed;
+  /// 会话内已弹过(标记落盘失败兜底,本会话不再出现)。
+  bool get isDismissed => _localShown;
 
-  /// 是否应弹出:本地已关 → false;读不到(降级本地)→ true;
-  /// 否则已看过(版本匹配)→ false。
+  /// 是否应弹出:会话内已弹过 → false;本地标记已存在 → false。
   Future<bool> shouldShow() async {
-    if (_localDismissed) return false;
-    String? stored;
+    if (_localShown) return false;
     try {
-      if (channel.welcomeVersion == null) await channel.load();
-      stored = channel.welcomeVersion;
-    } catch (_) {
-      stored = null; // 读失败 → 降级本地。
+      return !await store.hasShown();
+    } on Object {
+      return true; // 读失败 → 降级:视为未弹过。
     }
-    if (stored == null) return true;
-    return stored != kWelcomeNoticeVersion;
   }
 
-  /// 「不再提示」/「完成」:写 settings;失败 → 本地标记兜底(本会话不重现)。
-  Future<bool> dismiss() async {
-    _localDismissed = true;
+  /// 落「已弹出」标记;写失败 → 本地标记兜底(本会话不重现)。
+  Future<void> dismiss() async {
+    _localShown = true;
     try {
-      return await channel.setWelcomeVersion(kWelcomeNoticeVersion);
-    } catch (_) {
-      return false;
+      await store.markShown();
+    } on Object {
+      // 已会话内兜底。
     }
   }
 }
 
-/// 检查并弹出首用引导(底部 sheet);已看过/本地已关 → 不弹。
-///
-/// [onFinished] 在引导关闭后回调(集成方清除首个启动标记/统计)。
+/// 检查并弹出首用引导(底部 sheet);已弹过 → 不弹。
 Future<void> maybeShowWelcomeOnboarding(
   BuildContext context, {
   required WelcomeOnboardingController controller,
-  VoidCallback? onFinished,
 }) async {
   final show = await controller.shouldShow();
   if (!show || !context.mounted) return;
-  final completed = await showModalBottomSheet<bool>(
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -98,14 +138,9 @@ Future<void> maybeShowWelcomeOnboarding(
     clipBehavior: Clip.antiAlias,
     builder: (context) => WelcomeOnboarding(controller: controller),
   );
-  // 只有明确走完最后一步才写「已看」版本。误触背板或系统返回会保留
-  // 下次展示机会，避免首用者尚未读完就永久失去引导。
-  // 不在按钮点击路径里 await 网络写:此前先写后关,首连未就绪时写挂起,
-  // 「完成/不再提示」看起来点了没反应。写失败由控制器本地兜底。
-  if (completed == true) {
-    unawaited(controller.dismiss());
-    onFinished?.call();
-  }
+  // 弹出过一次即落本地标记(完成/背板/系统返回都算),此后永不再弹。
+  // 不在按钮点击路径里 await 文件写:关闭即时,落盘由这里统一收口。
+  unawaited(controller.dismiss());
 }
 
 /// 三步引导 sheet 体:欢迎(双形态)→ 连接形态提示 → 完结。
@@ -158,9 +193,9 @@ class _WelcomeOnboardingState extends State<WelcomeOnboarding> {
 
   void _next() {
     if (_isLast) {
-      // 关闭即完成;版本持久化由 maybeShow 在 sheet 关闭后统一收口
-      // (点击路径零 await,网络写慢/挂起也不影响关闭)。
-      Navigator.of(context).pop(true);
+      // 关闭即完成;本地标记由 maybeShow 在 sheet 关闭后统一收口
+      // (点击路径零 await,落盘慢/挂起也不影响关闭)。
+      Navigator.of(context).pop();
     } else {
       setState(() => _index += 1);
     }
@@ -336,7 +371,7 @@ class _WelcomeOnboardingState extends State<WelcomeOnboarding> {
         ),
         const SizedBox(height: 14),
         // 按钮行:上一步 / 下一步(末步「完成」)。单一 CTA ——
-        // sheet 本就每版本只弹一次,「不再提示」与「完成」语义重复,已删。
+        // sheet 本就只弹一次(设备本地标记),「不再提示」与「完成」语义重复,已删。
         Row(
           children: [
             if (_index > 0)

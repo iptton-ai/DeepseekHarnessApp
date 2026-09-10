@@ -546,11 +546,13 @@ void boot({
     );
   }
 
-  // W3-C:首用引导(三步;「不再提示」写 ui-onboarding 命名空间,失败本地兜底)。
+  // W3-C:首用引导(三步)。设备本地标记:首次弹出一次、此后永不再弹
+  // (2026-09-10 前挂在宿主 ui-onboarding 命名空间,每代连接都重查宿主,
+  // 连接未就绪/读失败/切主机回落都会反复弹)。
   // 远程首登形态跳过(登录页已承担引导职责)。
   if (!plan.needsLogin) {
     final onboarding = WelcomeOnboardingController(
-      _ScopeOnboardingChannel(settings),
+      LocalOnboardingShownStore(),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final ctx = navKey.currentContext;
@@ -991,33 +993,6 @@ class SinglemanApp extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// ui-onboarding 命名空间适配(welcomeNoticeVersion 读写;同 _ScopeThemeChannel 模式)。
-class _ScopeOnboardingChannel implements OnboardingChannel {
-  _ScopeOnboardingChannel(this._settings);
-  final SettingsStoreView _settings;
-
-  SettingsScope get _scope => _settings.scope('ui-onboarding');
-
-  @override
-  String? get welcomeVersion {
-    final v = _scope.snapshot?.value;
-    return v is Map ? v['welcomeNoticeVersion'] as String? : null;
-  }
-
-  @override
-  Future<void> load() => _scope.load();
-
-  @override
-  Future<bool> setWelcomeVersion(String version) async {
-    try {
-      await _scope.setField(['welcomeNoticeVersion'], version);
-      return true;
-    } on Object {
-      return false;
-    }
   }
 }
 

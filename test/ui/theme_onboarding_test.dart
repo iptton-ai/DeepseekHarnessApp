@@ -1,7 +1,9 @@
 // W3-C 移动可用性验收(360dp):ThemeModeRow 三选一切换回调 + ≥48dp 触控区 +
-// 流驱动选中态 + CAS 冲突 SnackBar;WelcomeOnboarding 三步推进/任意关闭持久化/
-// 移动全屏化/shouldShow 逻辑(假通道,不 import 共享 helper)。
+// 流驱动选中态 + CAS 冲突 SnackBar;WelcomeOnboarding 三步推进/任意关闭即落
+// 本地标记(弹出一次、此后永不再弹)/移动全屏化/shouldShow 逻辑 +
+// LocalOnboardingShownStore 文件机制(假 store,不 import 共享 helper)。
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,49 +47,35 @@ class _FakeThemeStore implements ThemeStoreView {
 }
 
 // ---------------------------------------------------------------------------
-// 假 OnboardingChannel。
+// 假 OnboardingShownStore。
 // ---------------------------------------------------------------------------
-class _FakeOnboardingChannel implements OnboardingChannel {
-  String? version;
-  bool loadFails = false;
-  bool writeFails = false;
-  int writeCalls = 0;
-  int loadCalls = 0;
-  String? lastWritten;
+class _FakeOnboardingStore implements OnboardingShownStore {
+  bool shown = false;
+  bool markFails = false;
+  int markCalls = 0;
 
   @override
-  String? get welcomeVersion => version;
+  Future<bool> hasShown() async => shown;
 
   @override
-  Future<void> load() async {
-    loadCalls += 1;
-    if (loadFails) throw Exception('read failed');
-  }
-
-  @override
-  Future<bool> setWelcomeVersion(String v) async {
-    writeCalls += 1;
-    lastWritten = v;
-    if (writeFails) return false;
-    version = v;
-    return true;
+  Future<void> markShown() async {
+    markCalls += 1;
+    if (markFails) throw Exception('write failed');
+    shown = true;
   }
 }
 
-/// 写永不完成的通道(回归:「完成」不得等待网络写)。
-class _HangingWriteChannel implements OnboardingChannel {
-  int writeCalls = 0;
+/// markShown 永不完成的 store(回归:关闭不得等待文件写)。
+class _HangingMarkStore implements OnboardingShownStore {
+  int markCalls = 0;
 
   @override
-  String? get welcomeVersion => null;
+  Future<bool> hasShown() async => false;
 
   @override
-  Future<void> load() async {}
-
-  @override
-  Future<bool> setWelcomeVersion(String v) {
-    writeCalls += 1;
-    return Completer<bool>().future; // 永不完成。
+  Future<void> markShown() {
+    markCalls += 1;
+    return Completer<void>().future; // 永不完成。
   }
 }
 
@@ -192,11 +180,11 @@ void main() {
   });
 
   group('WelcomeOnboarding(360dp)', () {
-    testWidgets('三步推进:欢迎 → 连接形态 → 完结;完成写 welcomeNoticeVersion', (tester) async {
+    testWidgets('三步推进:欢迎 → 连接形态 → 完结;完成即落本地标记', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final ch = _FakeOnboardingChannel()..version = '2026-08-01.0'; // 旧公告。
-      final controller = WelcomeOnboardingController(ch);
+      final store = _FakeOnboardingStore(); // 未弹过 → 显示。
+      final controller = WelcomeOnboardingController(store);
       await tester.pumpWidget(
         _host((ctx) => maybeShowWelcomeOnboarding(ctx, controller: controller)),
       );
@@ -230,15 +218,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('onboarding-next'))); // 完成。
       await tester.pumpAndSettle();
       expect(find.text('欢迎使用 DshAPP'), findsNothing); // sheet 已关。
-      expect(ch.writeCalls, 1);
-      expect(ch.lastWritten, kWelcomeNoticeVersion);
+      expect(store.markCalls, 1);
+      expect(store.shown, isTrue);
+      // 同一控制器再查:不再弹(模拟本会话内重复触发)。
+      expect(await controller.shouldShow(), isFalse);
     });
 
-    testWidgets('点背板关闭属于稍后再看,不写已完成版本', (tester) async {
+    testWidgets('点背板关闭也算已弹过,此后永不再弹', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final ch = _FakeOnboardingChannel(); // 读不到 → 降级本地:显示。
-      final controller = WelcomeOnboardingController(ch);
+      final store = _FakeOnboardingStore();
+      final controller = WelcomeOnboardingController(store);
       await tester.pumpWidget(
         _host((ctx) => maybeShowWelcomeOnboarding(ctx, controller: controller)),
       );
@@ -250,17 +240,18 @@ void main() {
       await tester.tapAt(const Offset(180, 20));
       await tester.pumpAndSettle();
       expect(find.text('欢迎使用 DshAPP'), findsNothing);
-      expect(ch.writeCalls, 0);
-      expect(ch.lastWritten, isNull);
-      expect(controller.isDismissed, isFalse);
-      expect(await controller.shouldShow(), isTrue);
+      // 任意关闭路径都落标记(弹出一次、以后永不弹)。
+      expect(store.markCalls, 1);
+      expect(store.shown, isTrue);
+      expect(controller.isDismissed, isTrue);
+      expect(await controller.shouldShow(), isFalse);
     });
 
-    testWidgets('「完成」不等网络写:写挂起时 sheet 也即刻关闭(回归)', (tester) async {
+    testWidgets('「完成」不等文件写:写挂起时 sheet 也即刻关闭(回归)', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final ch = _HangingWriteChannel();
-      final controller = WelcomeOnboardingController(ch);
+      final store = _HangingMarkStore();
+      final controller = WelcomeOnboardingController(store);
       await tester.pumpWidget(
         _host((ctx) => maybeShowWelcomeOnboarding(ctx, controller: controller)),
       );
@@ -271,16 +262,16 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('onboarding-next')));
         await tester.pumpAndSettle();
       }
-      // 第三次点的是「完成」:版本写仍在飞,sheet 已关。
+      // 第三次点的是「完成」:标记写仍在飞,sheet 已关。
       expect(find.text('欢迎使用 DshAPP'), findsNothing);
-      expect(ch.writeCalls, 1);
+      expect(store.markCalls, 1);
     });
 
     testWidgets('360dp 引导内容全屏化:sheet 高度 ≥ 屏高 80%', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final ch = _FakeOnboardingChannel();
-      final controller = WelcomeOnboardingController(ch);
+      final store = _FakeOnboardingStore();
+      final controller = WelcomeOnboardingController(store);
       await tester.pumpWidget(
         _host((ctx) => maybeShowWelcomeOnboarding(ctx, controller: controller)),
       );
@@ -293,11 +284,11 @@ void main() {
       expect(size.height, greaterThanOrEqualTo(800 * 0.8));
     });
 
-    testWidgets('已看过(版本匹配)→ maybeShow 不弹', (tester) async {
+    testWidgets('已弹过(本地标记存在)→ maybeShow 不弹', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final ch = _FakeOnboardingChannel()..version = kWelcomeNoticeVersion;
-      final controller = WelcomeOnboardingController(ch);
+      final store = _FakeOnboardingStore()..shown = true;
+      final controller = WelcomeOnboardingController(store);
       await tester.pumpWidget(
         _host((ctx) => maybeShowWelcomeOnboarding(ctx, controller: controller)),
       );
@@ -305,42 +296,80 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text('欢迎使用 DshAPP'), findsNothing);
-      expect(ch.loadCalls, 0); // 已读过,不发读请求。
+      expect(store.markCalls, 0); // 没弹出,不写标记。
     });
   });
 
   group('WelcomeOnboardingController.shouldShow 逻辑', () {
-    test('已看过(版本匹配)→ false', () async {
-      final ch = _FakeOnboardingChannel()..version = kWelcomeNoticeVersion;
-      final c = WelcomeOnboardingController(ch);
+    test('未弹过 → true', () async {
+      final c = WelcomeOnboardingController(_FakeOnboardingStore());
+      expect(await c.shouldShow(), isTrue);
+    });
+
+    test('本地标记已存在 → false', () async {
+      final store = _FakeOnboardingStore()..shown = true;
+      final c = WelcomeOnboardingController(store);
       expect(await c.shouldShow(), isFalse);
     });
 
-    test('旧公告版本 → true', () async {
-      final ch = _FakeOnboardingChannel()..version = '2026-08-01.0';
-      final c = WelcomeOnboardingController(ch);
-      expect(await c.shouldShow(), isTrue);
-    });
-
-    test('读不到(降级本地)→ true', () async {
-      final ch = _FakeOnboardingChannel(); // version null。
-      final c = WelcomeOnboardingController(ch);
-      expect(await c.shouldShow(), isTrue);
-      expect(ch.loadCalls, 1); // null → 先显式 load 再判定。
-    });
-
-    test('读失败(LAN 403 类)→ 降级本地 true,不抛', () async {
-      final ch = _FakeOnboardingChannel()..loadFails = true;
-      final c = WelcomeOnboardingController(ch);
-      expect(await c.shouldShow(), isTrue);
-    });
-
-    test('写失败 → 本地标记兜底,本会话不再出现', () async {
-      final ch = _FakeOnboardingChannel()..writeFails = true;
-      final c = WelcomeOnboardingController(ch);
-      expect(await c.dismiss(), isFalse); // 写失败。
-      expect(c.isDismissed, isTrue); // 本地标记兜底。
+    test('dismiss 落标记 → false', () async {
+      final store = _FakeOnboardingStore();
+      final c = WelcomeOnboardingController(store);
+      await c.dismiss();
+      expect(store.shown, isTrue);
       expect(await c.shouldShow(), isFalse);
+    });
+
+    test('标记写失败 → 会话内兜底,本会话不再出现', () async {
+      final store = _FakeOnboardingStore()..markFails = true;
+      final c = WelcomeOnboardingController(store);
+      await c.dismiss();
+      expect(store.shown, isFalse); // 落盘失败。
+      expect(c.isDismissed, isTrue); // 会话内兜底。
+      expect(await c.shouldShow(), isFalse);
+    });
+
+    test('读失败(降级)→ 视为未弹过 true,不抛', () async {
+      final store = _ThrowingHasShownStore();
+      final c = WelcomeOnboardingController(store);
+      expect(await c.shouldShow(), isTrue);
     });
   });
+
+  group('LocalOnboardingShownStore 文件机制', () {
+    late Directory tmp;
+
+    setUp(() async {
+      tmp = await Directory.systemTemp.createTemp('onboarding-test');
+    });
+
+    tearDown(() async {
+      await tmp.delete(recursive: true);
+    });
+
+    test('标记文件不存在 → 未弹过;markShown 后存在;跨实例持久', () async {
+      final path = '${tmp.path}/onboarding-shown.txt';
+      final store = LocalOnboardingShownStore(overridePath: path);
+      expect(await store.hasShown(), isFalse);
+
+      await store.markShown();
+      expect(await store.hasShown(), isTrue);
+      expect(await File(path).exists(), isTrue);
+
+      // 新实例(模拟下次启动/换代重构造)读同一文件 → 已弹过。
+      expect(
+        await LocalOnboardingShownStore(overridePath: path).hasShown(),
+        isTrue,
+      );
+    });
+  });
+}
+
+/// hasShown 永远抛错的 store(降级路径)。
+class _ThrowingHasShownStore implements OnboardingShownStore {
+  @override
+  Future<bool> hasShown() async => throw Exception('read failed');
+
+  @override
+  Future<void> markShown() async {}
 }
