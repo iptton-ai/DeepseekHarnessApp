@@ -56,6 +56,7 @@ class _Harness {
     this.errors = const [],
     this.withCancel = true,
     this.intake,
+    this.initialImages = const <PendingImage>[],
   });
 
   final bool running;
@@ -66,6 +67,15 @@ class _Harness {
 
   /// 注入的假拾取器(null = 功能关闭,不渲染按钮)。
   final _FakeIntake? intake;
+
+  /// 草稿图恢复桩(initialImagesLoader 返回值)与变更记账。
+  final List<PendingImage> initialImages;
+  final imageChanges = <List<PendingImage>>[];
+
+  Future<List<PendingImage>> loadInitialImages() async => initialImages;
+
+  void onImagesChanged(List<PendingImage> images) =>
+      imageChanges.add(List.of(images));
 
   final sends = <({String text, int imageCount, bool steer})>[];
   final intents = <String>[];
@@ -124,6 +134,8 @@ Future<void> _pump(
             imageIntake: h.intake,
             imageLimits:
                 imageLimits == null ? null : () => imageLimits,
+            initialImagesLoader: h.loadInitialImages,
+            onImagesChanged: h.onImagesChanged,
             commandMenu: commandMenu,
             controller: controller,
             focusNode: focusNode,
@@ -136,6 +148,36 @@ Future<void> _pump(
 
 FilledButton _sendBtn(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byKey(_sendKey));
+
+/// 同 [_pump],但 loader 可编程(恢复时序测试:挂起 → 用户动手 → 放行)。
+Future<void> _pumpWithLoader(
+  WidgetTester tester,
+  _Harness h,
+  Future<List<PendingImage>> Function() loader,
+) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(platform: TargetPlatform.android),
+      home: Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(8),
+          child: UpgradeComposer(
+            running: h.running,
+            canSend: h.canSend,
+            canCompose: h.canCompose,
+            onSend: h.onSend,
+            onCancel: h.withCancel ? h.onCancel : null,
+            onCommandIntent: h.onCommandIntent,
+            imageIntake: h.intake,
+            initialImagesLoader: loader,
+            onImagesChanged: h.onImagesChanged,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
 
 /// 停止按钮本体(外层是 48dp FilledButton;Tooltip/SizedBox 包裹)。
 FilledButton _stopBtn(WidgetTester tester) =>
@@ -805,6 +847,65 @@ void main() {
       expect(tester.getSize(find.byKey(_sendKey)).height, 48);
       // 单行 placeholder 下空输入框高度收敛(两行 hint 曾把默认高度撑到 60+)。
       expect(tester.getSize(find.byKey(_inputKey)).height, lessThan(56));
+    });
+
+    group('草稿图恢复与变更上报(带图草稿恢复失败修复)', () {
+      testWidgets('挂载恢复:loader 返回草稿图 → rail 渲染,不触发变更上报', (tester) async {
+        final h = _Harness(intake: _FakeIntake(), initialImages: [
+          _fakeImage('restored.png'),
+        ]);
+        await _pump(tester, h);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('attachment-rail')), findsOneWidget);
+        expect(find.byKey(const ValueKey('rail-thumb-0')), findsOneWidget);
+        expect(h.imageChanges, isEmpty); // 恢复不上抛(存储已有该内容)
+      });
+
+      testWidgets('用户已拾取时,迟到的恢复不覆盖(completer 控制时序)', (tester) async {
+        final gate = Completer<List<PendingImage>>();
+        final intake = _FakeIntake(programmed: [_fakeImage('user.png')]);
+        final h = _Harness(intake: intake);
+        // 覆写 loader:挂载后挂起,拾取完成后再放行。
+        await _pumpWithLoader(tester, h, () => gate.future);
+
+        await tester.tap(find.byKey(_attachKey));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('rail-thumb-0')), findsOneWidget);
+        expect(h.imageChanges.single.single.name, 'user.png'); // 拾取已上报
+
+        gate.complete([_fakeImage('stale.png')]);
+        await tester.pumpAndSettle();
+        // 仍只有用户那张:迟到恢复被 touched 守卫丢弃。
+        expect(find.byKey(const ValueKey('rail-thumb-1')), findsNothing);
+        expect(h.imageChanges, hasLength(1));
+      });
+
+      testWidgets('移除与发送成功清空均上报全量变更', (tester) async {
+        final intake = _FakeIntake(
+          programmed: [_fakeImage('a.png'), _fakeImage('b.png')],
+        );
+        final h = _Harness(intake: intake);
+        await _pump(tester, h);
+
+        // 拾取 2 张 → 上报 2 张。
+        await tester.tap(find.byKey(_attachKey));
+        await tester.pump();
+        expect(h.imageChanges.last, hasLength(2));
+
+        // 移除第 0 张 → 上报剩 1 张。
+        await tester.tap(find.byKey(const ValueKey('rail-remove-0')));
+        await tester.pump();
+        expect(h.imageChanges.last, hasLength(1));
+
+        // 发送成功 → 清空上报([])。
+        await tester.enterText(find.byKey(_inputKey), '带图发送');
+        await tester.pump();
+        await tester.tap(find.byKey(_sendKey));
+        await tester.pump();
+        expect(h.imageChanges.last, isEmpty);
+        expect(find.byKey(const ValueKey('attachment-rail')), findsNothing);
+      });
     });
   });
 }
