@@ -15,11 +15,15 @@
 // - 斜杠命令检测:文本以 '/' 开头 → 输入框上方出现集成方注入的
 //   commandMenu;未注入时不显示开发占位内容;query 经 onCommandIntent 上抛
 // - 图片附件(M4 收尾,2026-08-22):imageIntake 注入 → 工具行「添加图片」
-//   按钮内部拾取,草稿图自持(AttachmentRail 缩略图栏 + 移除 + 预览),
+//   button内部拾取,草稿图自持(AttachmentRail 缩略图栏 + 移除 + 预览),
 //   imageLimits 提供者做 intake 预检(web InputBar.intakeImages 对齐);
 //   发送时随 onSend(text, images, steer) 上抛 —— 集成方分流:
 //   斜杠命令命中目录 → commands/execute images 参数;/goal /plan 是宿主
 //   声明接受图的仅有命令;否则 session.prompt 图片块。
+// - 草稿图持久化(2026-09-11 修复「带图草稿恢复失败」):组件挂载时经
+//   initialImagesLoader 异步恢复该会话的持久化草稿图(用户已动手则弃迟
+//   到结果);每次变更(拾取/移除/发送清空)经 onImagesChanged 上抛给
+//   集成方落盘 —— 恢复本身不上抛(存储已有该内容)。
 // - 发送失败:内联错误(role=alert,文案经 promptErrorMessage 映射),保留输入可
 //   重试;成功清空输入与图片草稿
 import 'package:flutter/material.dart';
@@ -55,6 +59,8 @@ class UpgradeComposer extends StatefulWidget {
     this.commandMenu,
     this.imageIntake,
     this.imageLimits,
+    this.initialImagesLoader,
+    this.onImagesChanged,
     this.controller,
     this.focusNode,
     this.hintText,
@@ -108,6 +114,14 @@ class UpgradeComposer extends StatefulWidget {
   /// 宿主图片限额提供者(选中会话的 imageLimits 投影;null/返回 null =
   /// 未装载历史,预检退化为服务端权威)。
   final AttachmentLimits? Function()? imageLimits;
+
+  /// 草稿图恢复器(挂载时调用一次,返回该会话的持久化草稿图;null =
+  /// 功能关闭)。恢复应用有守卫:用户已拾取/移除过则弃迟到结果。
+  final Future<List<PendingImage>> Function()? initialImagesLoader;
+
+  /// 草稿图变更上抛(拾取追加/移除/发送清空后调用,载荷为当前全量;
+  /// 挂载恢复不上抛)。集成方落盘到会话草稿。
+  final void Function(List<PendingImage> images)? onImagesChanged;
 
   /// 命令菜单本体(集成方注入;null 时不渲染菜单区)。
   final Widget? commandMenu;
@@ -176,6 +190,39 @@ class _UpgradeComposerState extends State<UpgradeComposer> {
   final List<PendingImage> _images = <PendingImage>[];
   bool _picking = false;
 
+  /// 用户是否动过草稿图(拾取/移除/发送清空):置位后迟到的挂载恢复
+  /// 一律弃用 —— 用户的新意图优先于磁盘旧稿。
+  bool _imagesTouched = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreDraftImages();
+  }
+
+  /// 挂载恢复该会话的持久化草稿图(带图草稿恢复失败修复)。失败/迟到/
+  /// 用户已动手/无内容 → 静默放弃。
+  Future<void> _restoreDraftImages() async {
+    final loader = widget.initialImagesLoader;
+    if (loader == null) return;
+    List<PendingImage> restored;
+    try {
+      restored = await loader();
+    } on Object {
+      return; // 尽力而为:读不出当没有。
+    }
+    if (!mounted || _imagesTouched || _images.isNotEmpty || restored.isEmpty) {
+      return;
+    }
+    setState(() => _images.addAll(restored));
+  }
+
+  /// 草稿图变更统一出口:置 touched 标记 + 全量上抛集成方落盘。
+  void _notifyImagesChanged() {
+    _imagesTouched = true;
+    widget.onImagesChanged?.call(List.of(_images));
+  }
+
   @override
   void dispose() {
     if (widget.focusNode == null) _focus.dispose();
@@ -235,7 +282,10 @@ class _UpgradeComposerState extends State<UpgradeComposer> {
         _error = null;
         _sending = false;
         // 图片只在成功后清空(失败保留草稿可重试)。
-        if (images.isNotEmpty) _images.removeWhere(images.contains);
+        if (images.isNotEmpty) {
+          _images.removeWhere(images.contains);
+          _notifyImagesChanged(); // 草稿图清空落盘(文本经 controller 清)。
+        }
       });
       _emitCommandIntent(); // 清空后斜杠态退出,通知菜单关闭
     } catch (e) {
@@ -289,6 +339,7 @@ class _UpgradeComposerState extends State<UpgradeComposer> {
       _images.addAll(picked);
       _picking = false;
     });
+    _notifyImagesChanged(); // 草稿图落盘(切会话/重启可恢复)。
   }
 
   String _describeError(Object e) {
@@ -412,7 +463,10 @@ class _UpgradeComposerState extends State<UpgradeComposer> {
               padding: const EdgeInsets.only(bottom: 8),
               child: AttachmentRail(
                 images: _images,
-                onRemove: (i) => setState(() => _images.removeAt(i)),
+                onRemove: (i) {
+                  setState(() => _images.removeAt(i));
+                  _notifyImagesChanged(); // 草稿图落盘。
+                },
               ),
             ),
           // 输入区独立成行(web InputBar textarea + mirror)。

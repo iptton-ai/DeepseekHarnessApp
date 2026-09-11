@@ -3240,6 +3240,16 @@ class _MessagePaneState extends State<_MessagePane> {
               imageLimits: widget.imageLimits != null
                   ? () => widget.imageLimits!(vm.selectedId)
                   : null,
+              // 草稿图持久化回路(带图草稿恢复失败修复):挂载恢复 +
+              // 变更落盘都绑定当前会话 id;composer 按会话 keyed 重挂载,
+              // 迟到的旧会话恢复由 mounted 守卫丢弃。
+              initialImagesLoader:
+                  (sid == null || widget.draftStore == null)
+                      ? null
+                      : () => widget.draftStore!.readImages(sid),
+              onImagesChanged: (widget.draftStore == null || sid == null)
+                  ? null
+                  : (images) => widget.draftStore!.writeImages(sid, images),
               onSend: (text, images, {required steer}) async {
                 final sid = vm.selectedId;
                 if (sid == null) return;
