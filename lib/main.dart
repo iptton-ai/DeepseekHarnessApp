@@ -26,6 +26,7 @@ import 'package:singleman/sessions/cordis_store.dart';
 import 'package:singleman/sessions/directory_store.dart';
 import 'package:singleman/sessions/draft_store.dart';
 import 'package:singleman/sessions/goal_store.dart';
+import 'package:singleman/sessions/team_store.dart';
 import 'package:singleman/sessions/interactor_store.dart';
 import 'package:singleman/sessions/job_store.dart';
 import 'package:singleman/sessions/session_attention_store.dart';
@@ -198,7 +199,7 @@ Uri? _linkRejectedFor;
 /// 办公网/蜂窝不可用,2026-09-10 还原):baseUri 换成本地代理地址(恒定
 /// 端口),真实网关记入 gatewayUri。loopback 桌面/待配对 plan 原样返回;
 /// 令牌已被拒的网关直接退配对页。
-Future<ConnectionPlan> _withTunnel(ConnectionPlan plan) async {
+Future<ConnectionPlan> _withTunnel(ConnectionPlan plan, HostCoordinator hosts) async {
   if (plan.needsLogin || isLoopbackBase(plan.baseUri)) return plan;
   if (_linkRejectedFor == plan.baseUri) {
     debugPrint('relay: gateway $_linkRejectedFor rejected before, back to pairing');
@@ -209,6 +210,8 @@ Future<ConnectionPlan> _withTunnel(ConnectionPlan plan) async {
   final link = await RelayLink.start(
     gatewayBase: gateway,
     token: () => tokenProvider.token,
+    // PSK 每腿现取:重配对(换 PSK)后下一条腿即用新钥;无 = 明文。
+    psk: () => hosts.book.value.active?.psk,
   );
   debugPrint('relay: tunnel proxy at ${link.proxyBase} (gateway $gateway)');
   return plan.withTunnel(link.proxyBase, link);
@@ -254,7 +257,7 @@ Future<void> _rebootGeneration(
   final oldLink = _activePlan?.link;
   _activePlan = null;
   unawaited(oldLink?.dispose());
-  final prepared = await _withTunnel(plan);
+  final prepared = await _withTunnel(plan, hosts);
   _activePlan = prepared;
   // 支持锚点(flutter run 控制台):整代重装是否真的发生、装到哪台。
   debugPrint(
@@ -392,6 +395,9 @@ void boot({
   // W4 动态 Cordis 插件域(web ui-cordis 面板对齐:侧栏底部入口 +
   // 弹层面板 + 会话内联审批卡;清单空/老主机(rc.6 无端点)零渲染)。
   final cordis = CordisStore(api: api, connection: connection);
+  // Agent Teams 域(dsh 0.1.5 experimental;宿主未装 profile → 探测
+  // missing → 入口零渲染)。事件触发重拉走 SessionStore 日志流。
+  final team = TeamStore(api: api, connection: connection, sessions: store);
   // A8 goal 域(GoalPanel 动作;数据走会话 goal 投影)。
   final goals = GoalStore(api: api);
   // W3 集成:主题(ui-theme 命名空间 CAS)。消息反馈(FeedbackStore)
@@ -609,6 +615,7 @@ void boot({
         navigatorKey: navKey,
         vm: vm,
         cordis: cordis,
+        team: team,
         onNewSession: _makeOnNewSession(
           store: store,
           vm: vm,
@@ -856,6 +863,7 @@ class SinglemanApp extends StatelessWidget {
     this.draftStore,
     this.theme,
     this.cordis,
+    this.team,
     this.onCancelSession,
     this.goals,
     this.onOpenPairing,
@@ -914,6 +922,9 @@ class SinglemanApp extends StatelessWidget {
 
   /// W4 动态 Cordis 插件域(透传 ChatScreen → 侧栏入口/审批卡)。
   final CordisStore? cordis;
+
+  /// Agent Teams 域(透传 ChatScreen → 标题栏「团队」入口;缺省零渲染)。
+  final TeamStore? team;
   final void Function(String sessionId)? onCancelSession;
 
   /// A8 goal 域(透传 ChatScreen → GoalPanel)。
@@ -977,6 +988,7 @@ class SinglemanApp extends StatelessWidget {
               draftStore: draftStore,
               theme: theme,
               cordis: cordis,
+              team: team,
               onCancelSession: onCancelSession,
               goals: goals,
               onOpenPairing: onOpenPairing,

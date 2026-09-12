@@ -18,6 +18,7 @@ class StoredCredentials {
     this.token,
     this.hostLabel = '',
     this.hostRef = '',
+    this.psk,
   });
 
   /// 条目 id:网关地址归一化([hostIdForBase])+ 宿主标识复合([hostIdFor])。
@@ -36,6 +37,10 @@ class StoredCredentials {
   /// 非空时参与条目 id 复合;持久化以便簿重载后保持键稳定。
   final String hostRef;
 
+  /// 端到端加密 PSK(b64url;扫码配对入簿;手输/密码登录/旧簿目为空 =
+  /// 明文中转)。中转链路每腿按它派生方向子密钥。
+  final String? psk;
+
   @override
   bool operator ==(Object other) =>
       other is StoredCredentials &&
@@ -43,10 +48,11 @@ class StoredCredentials {
       other.baseUri == baseUri &&
       other.token == token &&
       other.hostLabel == hostLabel &&
-      other.hostRef == hostRef;
+      other.hostRef == hostRef &&
+      other.psk == psk;
 
   @override
-  int get hashCode => Object.hash(id, baseUri, token, hostLabel, hostRef);
+  int get hashCode => Object.hash(id, baseUri, token, hostLabel, hostRef, psk);
 }
 
 /// 网关地址归一化(条目去重键):scheme/host 小写,默认端口显式化,
@@ -165,6 +171,7 @@ Map<String, dynamic> _hostToJson(StoredCredentials c) => <String, dynamic>{
   if (c.token != null) 'token': c.token,
   if (c.hostLabel.isNotEmpty) 'hostLabel': c.hostLabel,
   if (c.hostRef.isNotEmpty) 'hostRef': c.hostRef,
+  if (c.psk != null) 'psk': c.psk,
 };
 
 /// 主机簿 JSON 编码(v2 形状;文件实现复用)。
@@ -182,6 +189,7 @@ StoredCredentials? _hostFromJson(Map<dynamic, dynamic> raw) {
   final token = raw['token'];
   final hostLabel = raw['hostLabel'];
   final hostRef = raw['hostRef'];
+  final psk = raw['psk'];
   final id = raw['id'];
   return StoredCredentials(
     // id 缺失/非法时由地址重新归一(旧 v2 文件兜底)。
@@ -190,6 +198,7 @@ StoredCredentials? _hostFromJson(Map<dynamic, dynamic> raw) {
     token: token is String && token.isNotEmpty ? token : null,
     hostLabel: hostLabel is String ? hostLabel : '',
     hostRef: hostRef is String ? hostRef : '',
+    psk: psk is String && psk.isNotEmpty ? psk : null,
   );
 }
 

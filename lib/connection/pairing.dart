@@ -89,6 +89,7 @@ class PairInvite {
     required this.code,
     this.hostCode,
     this.label = '',
+    this.psk,
   });
 
   /// 网关地址(落地页 URL 去掉 /pair 路径与 fragment)。
@@ -102,6 +103,10 @@ class PairInvite {
 
   /// 来源机器名(仅展示)。
   final String label;
+
+  /// 端到端加密 PSK(b64url;二维码 k= 参数带外携带,永不落网关)。
+  /// null = 旧版宿主/裸码配对,中转保持明文。
+  final String? psk;
 
   String get displayCode => '${code.substring(0, 5)}-${code.substring(5)}';
 }
@@ -148,11 +153,17 @@ PairInvite? parsePairInvite(String input, {Uri? fallbackBase}) {
     final safeLabel = rawLabel
         .replaceAll(RegExp(r'[^\p{L}\p{N} _.\-]', unicode: true), '')
         .trim();
+    // PSK 只认 URL 里的 b64url(32B);裸码/旧 QR 无此参数 = 明文中转。
+    final rawPsk = query['k'] ?? '';
+    final psk = RegExp(r'^[A-Za-z0-9_-]{43,86}$').firstMatch(rawPsk) == null
+        ? null
+        : rawPsk;
     return PairInvite(
       baseUri: base,
       code: code,
       hostCode: host.length >= 6 ? host.substring(0, 6) : null,
       label: safeLabel.substring(0, safeLabel.length.clamp(0, 32)),
+      psk: psk,
     );
   }
   // 裸码:必须带兜底地址。

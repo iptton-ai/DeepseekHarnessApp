@@ -92,6 +92,9 @@ class _PairingPageState extends State<PairingPage> {
   String? _anchoredHostCode;
   String _inviteLabel = '';
 
+  /// 当前配对邀请携带的端到端加密 PSK(扫码才有;裸码/手输为空)。
+  String? _invitePsk;
+
   @override
   void initState() {
     super.initState();
@@ -158,6 +161,7 @@ class _PairingPageState extends State<PairingPage> {
       code: invite.code,
       anchor: invite.hostCode,
       label: invite.label,
+      psk: invite.psk,
     );
   }
 
@@ -172,7 +176,7 @@ class _PairingPageState extends State<PairingPage> {
     'dshapp-${Theme.of(context).platform.name}',
   );
 
-  Future<void> _start({String? code, String? anchor, String? label}) async {
+  Future<void> _start({String? code, String? anchor, String? label, String? psk}) async {
     if (_busy) return;
     final parsed = Uri.tryParse(_url.text.trim());
     if (!_isSupportedGatewayUri(parsed)) {
@@ -206,6 +210,7 @@ class _PairingPageState extends State<PairingPage> {
         _consecutivePollFailures = 0;
         _pollErrorVisible = false;
         _inviteLabel = label != null && label.isNotEmpty ? label : '';
+        _invitePsk = psk;
       });
       _startPolling();
     } on PairingFailure catch (e) {
@@ -404,7 +409,8 @@ class _PairingPageState extends State<PairingPage> {
       }
       _pollTimer?.cancel();
       _pollTimer = null;
-      await widget.onDone(success);
+      // 扫码邀请携带的 PSK 随成功入簿(端到端加密能力凭证,带外所得)。
+      await widget.onDone(_invitePsk == null ? success : success.withPsk(_invitePsk));
       if (!mounted) return;
       if (_isCurrentSession(session, epoch) && _stage == _Stage.confirming) {
         setState(() => _stage = _Stage.done);

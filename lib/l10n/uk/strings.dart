@@ -8,6 +8,7 @@ import 'package:singleman/l10n/sections/pairing.dart';
 import 'package:singleman/l10n/sections/settings.dart';
 import 'package:singleman/l10n/sections/trajectory.dart';
 import 'package:singleman/l10n/sections/workspace.dart';
+import 'package:singleman/l10n/sections/team.dart';
 import 'package:singleman/l10n/uk/common.dart';
 import 'package:singleman/l10n/uk/chat.dart';
 import 'package:singleman/l10n/uk/connection.dart';
@@ -16,8 +17,9 @@ import 'package:singleman/l10n/uk/pairing.dart';
 import 'package:singleman/l10n/uk/settings.dart';
 import 'package:singleman/l10n/uk/trajectory.dart';
 import 'package:singleman/l10n/uk/workspace.dart';
+import 'package:singleman/l10n/uk/team.dart';
 
-/// 乌克兰语门面:8 节齐全即语言完整(缺节编译失败)。
+/// 乌克兰语门面:9 节齐全即语言完整(缺节编译失败)。
 class StringsUk implements AppStrings {
   const StringsUk();
 
@@ -44,4 +46,7 @@ class StringsUk implements AppStrings {
 
   @override
   final WorkspaceL10n workspace = const WorkspaceUk();
+
+  @override
+  final TeamL10n team = const TeamUk();
 }

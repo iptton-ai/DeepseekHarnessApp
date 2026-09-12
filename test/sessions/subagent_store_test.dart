@@ -248,7 +248,11 @@ void main() {
       probeTimeout: const Duration(milliseconds: 400),
     );
     api = ApiClient(baseUri: host.baseUri);
-    store = SubagentStore(api: api, connection: controller);
+    // 静默窗注入缩短(生产默认 1.5s;测试防抖语义 60ms 即可)。
+    store = SubagentStore(
+        api: api,
+        connection: controller,
+        catalogReconcileWindow: const Duration(milliseconds: 60));
   });
 
   tearDown(() async {
@@ -477,7 +481,7 @@ void main() {
     expect(identical(results[0], results[1]), isTrue);
   });
 
-  test('host/session-added(origin=subagent)→ hasChildren 正提示 + 防抖重拉子目录', () async {
+  test('host/session-added(origin=subagent)→ hasChildren 正提示 + 占位行 + 静默窗对账', () async {
     host.listEntries = [childEntry('child-1', 'continuable', 'inactive', label: '子代理一')];
     await ready();
     await store.listChildren('parent-1');
@@ -493,15 +497,81 @@ void main() {
       'parentSessionId': 'child-1',
       'origin': 'subagent',
     });
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    // 10ms:host 帧送达需要事件循环回合;静默窗 60ms 内先断言占位语义。
+    await Future<void>.delayed(const Duration(milliseconds: 10));
 
     // ① parent-1 目录里 child-1 行获得展开提示。
     final row =
         store.catalogFor('parent-1')!.entries.single as SubagentListEntryChild;
     expect(row.hasChildren, isTrue);
-    // ② 防抖重拉 child-1 的目录(新孙行可见)。
-    expect(host.subagentListCalls, greaterThan(before));
+    // ② child-1 目录里 grand-2 占位行**即时可见**(零 RPC)。
+    final storm = store.catalogFor('child-1')!.entries;
+    expect(
+        storm.any((e) => e is SubagentListEntryChild && e.id == 'grand-2'),
+        isTrue);
+    expect(host.subagentListCalls, before,
+        reason: '占位行零 RPC');
+    // ③ 静默窗期满对账重拉 child-1 的目录(补齐 label/mode;占位行被服务端
+    //    权威行替换 —— 假主机 listEntries 仍只有 grand-1)。
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(host.subagentListCalls, before + 1);
     expect(host.listRequests.last['parentSessionId'], 'child-1');
+    expect(
+        store.catalogFor('child-1')!.entries
+            .any((e) => e is SubagentListEntryChild && e.id == 'grand-2'),
+        isFalse,
+        reason: '对账后以服务端权威行为准');
+  });
+
+  test('spawn 风暴:窗口内多次 session-added 只在静默期满对账一次', () async {
+    host.listEntries = [childEntry('child-1', 'continuable', 'inactive')];
+    await ready();
+    await store.listChildren('parent-1');
+    final before = host.subagentListCalls;
+
+    // 三个孙出生落在同一静默窗内(间隔 < 60ms 窗口)。
+    for (var i = 1; i <= 3; i++) {
+      host.sendHostFrame({
+        'type': 'host/session-added',
+        'sessionId': 'spawn-$i',
+        'blank': false,
+        'parentSessionId': 'parent-1',
+        'origin': 'subagent',
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    // 占位行全部即时可见。
+    final stormEntries = store.catalogFor('parent-1')!.entries
+        .whereType<SubagentListEntryChild>()
+        .map((e) => e.id)
+        .toSet();
+    expect(stormEntries, containsAll(['child-1', 'spawn-1', 'spawn-2', 'spawn-3']));
+    expect(host.subagentListCalls, before, reason: '风暴中零 RPC');
+
+    // 静默期满:只补一次对账(存量问题 = 每次出生一拉)。
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(host.subagentListCalls, before + 1);
+  });
+
+  test('对账零变化:state 对象与行引用稳定,目录流不重发', () async {
+    host.listEntries = [childEntry('child-1', 'continuable', 'inactive', label: '子代理一')];
+    await ready();
+    final first = await store.listChildren('parent-1');
+    final firstRow = first.entries.single;
+
+    var emissions = 0;
+    final sub = store.catalogs.listen((_) => emissions += 1);
+    addTearDown(() => sub.cancel());
+
+    await store.listChildren('parent-1', force: true);
+    await Future<void>.delayed(Duration.zero);
+
+    // 引用稳定:零变化时 state 对象与行对象都不换(UI identical 判断成立,
+    // 不再表现为「任何重拉都整页刷新」)。
+    final second = store.catalogFor('parent-1')!;
+    expect(identical(first, second), isTrue);
+    expect(identical(firstRow, second.entries.single), isTrue);
+    expect(emissions, 0, reason: '零变化不广播');
   });
 
   test('host/session-removed → 行内折 activity + owner 目录 parentAvailable=false', () async {

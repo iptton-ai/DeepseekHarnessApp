@@ -37,6 +37,9 @@ dependencies:
   flutter_markdown: ^0.7.7+1
   path_provider: ^2.1.5
   mobile_scanner: ^7.4.0
+
+  # 中转数据腿端到端加密(AES-GCM/HKDF;纯 Dart,无平台通道,OHOS 可用)
+  cryptography: ^2.7.0
   device_info_plus: ^12.4.0
 
   # 消息 markdown 链接外开(对齐 web render.tsx 协议白名单语义)。

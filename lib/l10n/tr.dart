@@ -42,10 +42,11 @@ import 'package:singleman/l10n/sections/connection.dart';
 import 'package:singleman/l10n/sections/cordis.dart';
 import 'package:singleman/l10n/sections/pairing.dart';
 import 'package:singleman/l10n/sections/settings.dart';
+import 'package:singleman/l10n/sections/team.dart';
 import 'package:singleman/l10n/sections/trajectory.dart';
 import 'package:singleman/l10n/sections/workspace.dart';
 
-/// 全部界面文案的门面:8 个命名空间各一节。
+/// 全部界面文案的门面:9 个命名空间各一节。
 abstract class AppStrings {
   const AppStrings();
 
@@ -66,6 +67,9 @@ abstract class AppStrings {
 
   /// Cordis 插件域:插件面板、子代理目录、命令/技能菜单、交互卡。
   CordisL10n get cordis;
+
+  /// Agent Teams 域:团队面板(roster/任务板/teammate 导航)。
+  TeamL10n get team;
 
   /// 过程轨迹页与会话事件的人类可读文本。
   TrajectoryL10n get trajectory;

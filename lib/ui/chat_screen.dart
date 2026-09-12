@@ -26,6 +26,7 @@ import 'package:singleman/sessions/cordis_store.dart';
 import 'package:singleman/sessions/directory_store.dart';
 import 'package:singleman/sessions/draft_store.dart';
 import 'package:singleman/sessions/goal_store.dart';
+import 'package:singleman/sessions/team_store.dart';
 import 'package:singleman/ui/chat_view_model.dart';
 import 'package:singleman/ui/goal_skill_widgets.dart';
 import 'package:singleman/ui/image_intake.dart';
@@ -39,6 +40,7 @@ import 'package:singleman/ui/node_widgets.dart';
 import 'package:singleman/sessions/theme_store.dart';
 import 'package:singleman/ui/session_attention_dialog.dart';
 import 'package:singleman/ui/session_state_dot.dart';
+import 'package:singleman/ui/team_panel.dart';
 import 'package:singleman/ui/trajectory_page.dart';
 import 'package:singleman/ui/connect_config.dart';
 import 'package:singleman/ui/cordis_panel.dart';
@@ -111,6 +113,7 @@ class ChatScreen extends StatelessWidget {
     this.onSetDeviceName,
     this.attentionVibrator,
     this.cordis,
+    this.team,
     this.onSessionSearch,
     this.imageIntake,
     this.imageLimits,
@@ -122,6 +125,9 @@ class ChatScreen extends StatelessWidget {
 
   /// 动态 Cordis 插件域(侧栏底部「插件」入口 + 审批卡;缺省零渲染)。
   final CordisStoreView? cordis;
+
+  /// Agent Teams 域(标题栏「团队」入口 + 面板;缺省零渲染)。
+  final TeamStoreView? team;
 
   /// 远端会话内容搜索(session.search;侧栏搜索合并远端命中行,
   /// web 侧栏 SearchResults 同构)。null = 关闭,仅本地标题匹配。
@@ -231,6 +237,7 @@ class ChatScreen extends StatelessWidget {
           agentPresets: agentPresets,
           goals: goals,
           cordis: cordis,
+          team: team,
           onNewSession: onNewSession,
           onReconnect: onReconnect,
           onApproval: (a, allow) async {
@@ -454,6 +461,7 @@ class ChatScreen extends StatelessWidget {
                       sid: vm.selectedId,
                       jobs: jobs,
                       subagents: subagents,
+                      team: team,
                     ),
                     if (onNewSession != null)
                       IconButton(
@@ -2111,9 +2119,13 @@ List<Widget> _sessionTitleActions(
   required String? sid,
   JobStoreView? jobs,
   SubagentStore? subagents,
+  TeamStoreView? team,
 }) {
   if (sid == null) return const <Widget>[];
   return <Widget>[
+    // Agent Teams 入口(证据驱动:store 探测 ready 才渲染)。
+    if (team != null)
+      TeamEntryButton(store: team, sessionId: sid, subagents: subagents),
     if (subagents != null)
       SubagentEntryButton(store: subagents, parentSessionId: sid),
     if (jobs != null) JobsTrigger(store: jobs, sessionId: sid),
@@ -2678,6 +2690,7 @@ class _MessagePane extends StatefulWidget {
     this.agentPresets,
     this.goals,
     this.cordis,
+    this.team,
     this.onNewSession,
     this.onReconnect,
     this.showTitleRow = true,
@@ -2705,6 +2718,9 @@ class _MessagePane extends StatefulWidget {
 
   /// 动态 Cordis 插件域(交互卡区内联审批卡 + 新审批 toast;缺省零渲染)。
   final CordisStoreView? cordis;
+
+  /// Agent Teams 域(宽屏标题行「团队」入口;缺省零渲染)。
+  final TeamStoreView? team;
 
   /// 新建会话(工作区切换选中即在目标工作区新建)。
   final void Function(String? workspaceId)? onNewSession;
@@ -2992,6 +3008,7 @@ class _MessagePaneState extends State<_MessagePane> {
                   sid: sid,
                   jobs: widget.jobs,
                   subagents: widget.subagents,
+                  team: widget.team,
                 ),
               ],
             ),

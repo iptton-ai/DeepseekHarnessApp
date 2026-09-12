@@ -14,8 +14,9 @@
 // - per-parent 三态 loading/ready/error;错误保留旧 entries(UI 旧数据可用 + 可重试);
 // - 单飞复用(同一 parent 并发刷新共享一次往返);
 // - host/session-status → child 行 activity **行内翻转**(零 RPC,不整目录失效);
-// - host/session-added(origin=subagent)→ 子行 hasChildren 正提示 + 防抖重拉其父
-//   目录(新孙行可见;对齐 web markCatalogParentExpandable + scheduleCatalogRefresh);
+// - host/session-added(origin=subagent)→ 子行 hasChildren 正提示 + **本地占位行
+//   upsert**(新行即时可见,零 RPC;label/mode 未知先以 id 呈现)+ 静默窗对账重拉
+//   其父目录补齐字段(见 _scheduleCatalogRefresh;spawn 风暴收敛为窗口末一次 RPC);
 // - host/session-removed → 行内折 activity;该会话作为目录 owner 时 parentAvailable
 //   即时置 false(web:removed 会话不再是任何 catalog 的投递属主)。
 //
@@ -240,7 +241,8 @@ abstract class SubagentStoreView {
 class SubagentStore implements SubagentStoreView {
   SubagentStore({required this.api, required this.connection,
       Stream<List<SessionSummary>>? summaries,
-      this.snapshotTimeout = const Duration(seconds: 20)}) {
+      this.snapshotTimeout = const Duration(seconds: 20),
+      this.catalogReconcileWindow = const Duration(milliseconds: 1500)}) {
     _catalogsController =
         StreamController<Map<String, SubagentCatalogState>>.broadcast();
     _descendantsController =
@@ -258,6 +260,11 @@ class SubagentStore implements SubagentStoreView {
   /// 不回快照时防永久悬挂 —— 与 SessionStore 同规。
   final Duration snapshotTimeout;
 
+  /// 目录对账静默窗(默认 1.5s;测试可注入缩短):session-added 风暴期间
+  /// 窗口持续滑动,静默期满才拉一次全量 —— spawn 密集时从「每次出生一拉」
+  /// 收敛为「风暴末尾一拉」(新行先由占位行即时可见,见 _upsertPlaceholderRow)。
+  final Duration catalogReconcileWindow;
+
   late final StreamController<Map<String, SubagentCatalogState>> _catalogsController;
   late final StreamController<Map<String, SubagentDescendants>>
       _descendantsController;
@@ -271,6 +278,9 @@ class SubagentStore implements SubagentStoreView {
   final Map<String, Future<void>> _catalogInflight = <String, Future<void>>{};
   final Set<String> _catalogStale = <String>{};
   final Map<String, Timer> _catalogDebounce = <String, Timer>{};
+  /// loading 垫场前的 ready 态基准(force 重拉不破坏引用稳定:零变化时
+  /// 恢复同一 state 对象,UI identical 判断成立)。
+  final Map<String, SubagentCatalogState> _catalogBasis = <String, SubagentCatalogState>{};
   StreamSubscription<ConnectionSnapshot>? _snapshotsSub;
   StreamSubscription<MuxFrame>? _muxSub;
   StreamSubscription<HostFrame>? _hostSub;
@@ -328,12 +338,20 @@ class SubagentStore implements SubagentStoreView {
       return _catalogs[parentSessionId]!;
     }
     final previous = _catalogs[parentSessionId];
+    if (previous != null && previous.phase == SubagentCatalogPhase.ready) {
+      _catalogBasis[parentSessionId] = previous;
+    }
     _catalogs[parentSessionId] = SubagentCatalogState(
       entries: previous?.entries ?? const <SubagentListEntry>[],
       parentAvailable: previous?.parentAvailable ?? false,
       phase: SubagentCatalogPhase.loading,
     );
-    _emitCatalogs();
+    // loading 态仅在首载(无既有行)广播:背景对账(静默窗/发送后兜底刷新)
+    // 不制造一次「转场」广播 —— 旧 entries 原样保留,视觉零差别;零变化时
+    // 引用稳定契约让 fetch 收尾也不广播,整轮对账对 UI 完全静默。
+    if (previous == null || previous.entries.isEmpty) {
+      _emitCatalogs();
+    }
     final operation = _fetchCatalog(parentSessionId);
     _catalogInflight[parentSessionId] = operation;
     try {
@@ -355,8 +373,28 @@ class SubagentStore implements SubagentStoreView {
         <String, dynamic>{'parentSessionId': parentSessionId},
         parse: SubagentListValue.fromJson,
       );
+      // 增量合并:按 id diff,未变行保留原对象引用(UI identical 判断成立 →
+      // 未变目录零 rebuild);整个目录零变化时保留旧 state 对象且不 emit
+      //(重拉不再表现为「任何数据变化都整页刷新」)。
+      final previous = _catalogs[parentSessionId];
+      // loading/error 态保留的旧 entries 同样参与 diff(强制刷新零变化 → 不广播);
+      // 引用稳定的比对基准是 loading 垫场前的 ready 态(_catalogBasis),
+      // 这样 force 重拉零变化时恢复**同一个** state 对象。
+      final basis = _catalogBasis.remove(parentSessionId) ??
+          (previous != null && previous.phase == SubagentCatalogPhase.ready
+              ? previous
+              : null);
+      final (changed, merged) = _mergeCatalogEntries(
+          basis?.entries ?? previous?.entries ?? const <SubagentListEntry>[],
+          value.entries);
+      if (!changed &&
+          basis != null &&
+          basis.parentAvailable == value.parentAvailable) {
+        _catalogs[parentSessionId] = basis; // 引用稳定:零变化不广播
+        return;
+      }
       _catalogs[parentSessionId] = SubagentCatalogState(
-        entries: value.entries,
+        entries: merged,
         parentAvailable: value.parentAvailable,
         phase: SubagentCatalogPhase.ready,
       );
@@ -544,6 +582,7 @@ class SubagentStore implements SubagentStoreView {
     // 重连=全量重取:目录缓存清空;transcript 保留(seq 去重,幂等补齐)。
     if (_catalogs.isNotEmpty) {
       _catalogs.clear();
+      _catalogBasis.clear();
       _emitCatalogs();
     }
     // 已打开的 transcript 重开 follow(子会话实时增量;快照去重幂等)。
@@ -674,8 +713,11 @@ class SubagentStore implements SubagentStoreView {
         if (frame.origin == 'subagent' && frame.parentSessionId != null) {
           // 孙出生:① 子行(所有含该行的目录)hasChildren 正提示 —— 即使
           // 目录快照还没带上它,展开箭头先出现(web markCatalogParent
-          // Expandable);② 防抖重拉「子」的目录,新孙行可见。
+          // Expandable);② **本地占位行 upsert**:新孙行在父目录里即时
+          // 可见(零 RPC,label/mode 未知先以 id 呈现,对账后补齐);
+          // ③ 静默窗对账重拉「子」的目录补齐字段(spawn 风暴收敛为一拉)。
           _markExpandable(frame.parentSessionId!);
+          _upsertPlaceholderRow(frame.parentSessionId!, frame.sessionId);
           _scheduleCatalogRefresh(frame.parentSessionId!);
         }
       case HostFrameHostSessionRemoved():
@@ -771,12 +813,16 @@ class SubagentStore implements SubagentStoreView {
     if (changed) _emitCatalogs();
   }
 
-  /// 防抖重拉某 parent 的目录(50ms;在飞响应早于触发帧时标 stale,
-  /// settle 后由 listChildren 的 finally 补拉 —— 对齐 web scheduleCatalogRefresh)。
+  /// 静默窗对账重拉某 parent 的目录([catalogReconcileWindow],滑动窗:
+  /// 窗口内每帧重置计时,spawn 风暴只在静默期满拉一次)。在飞响应早于
+  /// 触发帧时标 stale,settle 后由 listChildren 的 finally 补拉。
+  ///
+  /// 50ms 定点防抖的存量问题:spawn 间隔 >50ms 时每次子会话出生都是一次
+  /// 全量 list RPC;新行已由占位行即时可见,这里的重拉只负责补齐字段。
   void _scheduleCatalogRefresh(String parentSessionId) {
     if (!_catalogs.containsKey(parentSessionId)) return;
-    if (_catalogDebounce.containsKey(parentSessionId)) return;
-    _catalogDebounce[parentSessionId] = Timer(const Duration(milliseconds: 50), () {
+    _catalogDebounce.remove(parentSessionId)?.cancel();
+    _catalogDebounce[parentSessionId] = Timer(catalogReconcileWindow, () {
       _catalogDebounce.remove(parentSessionId);
       if (_catalogInflight.containsKey(parentSessionId)) {
         _catalogStale.add(parentSessionId);
@@ -784,6 +830,81 @@ class SubagentStore implements SubagentStoreView {
       }
       unawaited(listChildren(parentSessionId, force: true));
     });
+  }
+
+  /// session-added 本地占位行:往已装目录 upsert 一条最小行(id 已知;
+  /// activity 由 host/session-status 帧行内翻转,label/mode 等对账补齐)。
+  /// 已有同 id 行(或目录未装)时 no-op —— 占位行只在「行尚不可见」时垫场。
+  void _upsertPlaceholderRow(String parentSessionId, String childSessionId) {
+    final catalog = _catalogs[parentSessionId];
+    if (catalog == null) return;
+    final exists = catalog.entries.any((e) =>
+        e is SubagentListEntryChild && e.id == childSessionId);
+    if (exists) return;
+    _catalogs[parentSessionId] = SubagentCatalogState(
+      entries: <SubagentListEntry>[
+        ...catalog.entries,
+        SubagentListEntryChild(
+          id: childSessionId,
+          mode: null, // 占位:mode 未知(UI 禁点,对账后补齐)
+          activity: 'inactive',
+          hasChildren: false,
+          label: null,
+        ),
+      ],
+      parentAvailable: catalog.parentAvailable,
+      phase: catalog.phase,
+      error: catalog.error,
+    );
+    _emitCatalogs();
+  }
+
+  /// 重拉结果按 id 增量合并:字段(id/mode/activity/label/hasChildren)全等
+  /// 的 child 行**保留旧对象引用**(UI identical 判断成立);乐观 hasChildren
+  /// (_markExpandable 置位)不回退(真实出生信号,服务端稍后确认)。
+  /// 返回 (是否有变化, 合并后列表);零变化时原样返回旧列表。
+  (bool, List<SubagentListEntry>) _mergeCatalogEntries(
+      List<SubagentListEntry> oldEntries, List<SubagentListEntry> fresh) {
+    final oldById = <String, SubagentListEntryChild>{
+      for (final e in oldEntries)
+        if (e is SubagentListEntryChild) e.id: e,
+    };
+    var changed = oldEntries.length != fresh.length;
+    final out = <SubagentListEntry>[];
+    for (final freshEntry in fresh) {
+      if (freshEntry is! SubagentListEntryChild) {
+        // diagnostic 行不合并(无稳定字段可比),原样收下。
+        changed = true;
+        out.add(freshEntry);
+        continue;
+      }
+      final old = oldById[freshEntry.id];
+      if (old == null) {
+        changed = true;
+        out.add(freshEntry);
+        continue;
+      }
+      final hasChildren = freshEntry.hasChildren || old.hasChildren;
+      final same = old.mode == freshEntry.mode &&
+          old.activity == freshEntry.activity &&
+          old.label == freshEntry.label &&
+          old.hasChildren == hasChildren;
+      if (same) {
+        out.add(old); // 引用稳定:未变行复用旧对象
+        continue;
+      }
+      changed = true;
+      out.add(hasChildren == freshEntry.hasChildren
+          ? freshEntry
+          : SubagentListEntryChild(
+              id: freshEntry.id,
+              mode: freshEntry.mode,
+              activity: freshEntry.activity,
+              hasChildren: hasChildren,
+              label: freshEntry.label,
+            ));
+    }
+    return (changed, changed ? out : oldEntries);
   }
 
   Future<void> dispose() async {

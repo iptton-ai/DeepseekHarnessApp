@@ -35,6 +35,7 @@ class RemoteLoginSuccess {
     required this.token,
     this.hostLabel = '',
     this.hostRef = '',
+    this.psk,
   });
   final Uri baseUri;
   final String token;
@@ -46,6 +47,18 @@ class RemoteLoginSuccess {
   /// 旧网关/密码登录为空)。主机簿复合键:同一网关后面的不同宿主 = 不同条目,
   /// 同宿主重配 = 原地刷新。
   final String hostRef;
+
+  /// 端到端加密 PSK(b64url;扫码配对邀请携带,手输/密码登录为空)。
+  /// 配对成功后随条目入簿,供中转链路派生方向子密钥。
+  final String? psk;
+
+  RemoteLoginSuccess withPsk(String? psk) => RemoteLoginSuccess(
+        baseUri: baseUri,
+        token: token,
+        hostLabel: hostLabel,
+        hostRef: hostRef,
+        psk: psk,
+      );
 }
 
 /// 登录失败(密码错/限速/网关不可达),message 面向用户。

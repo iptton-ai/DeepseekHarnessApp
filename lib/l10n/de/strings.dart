@@ -8,6 +8,7 @@ import 'package:singleman/l10n/sections/pairing.dart';
 import 'package:singleman/l10n/sections/settings.dart';
 import 'package:singleman/l10n/sections/trajectory.dart';
 import 'package:singleman/l10n/sections/workspace.dart';
+import 'package:singleman/l10n/sections/team.dart';
 import 'package:singleman/l10n/de/common.dart';
 import 'package:singleman/l10n/de/chat.dart';
 import 'package:singleman/l10n/de/connection.dart';
@@ -16,8 +17,9 @@ import 'package:singleman/l10n/de/pairing.dart';
 import 'package:singleman/l10n/de/settings.dart';
 import 'package:singleman/l10n/de/trajectory.dart';
 import 'package:singleman/l10n/de/workspace.dart';
+import 'package:singleman/l10n/de/team.dart';
 
-/// 德语门面:8 节齐全即语言完整(缺节编译失败)。
+/// 德语门面:9 节齐全即语言完整(缺节编译失败)。
 class StringsDe implements AppStrings {
   const StringsDe();
 
@@ -44,4 +46,7 @@ class StringsDe implements AppStrings {
 
   @override
   final WorkspaceL10n workspace = const WorkspaceDe();
+
+  @override
+  final TeamL10n team = const TeamDe();
 }

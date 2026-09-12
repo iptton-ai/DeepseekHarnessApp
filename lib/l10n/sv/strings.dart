@@ -8,6 +8,7 @@ import 'package:singleman/l10n/sections/pairing.dart';
 import 'package:singleman/l10n/sections/settings.dart';
 import 'package:singleman/l10n/sections/trajectory.dart';
 import 'package:singleman/l10n/sections/workspace.dart';
+import 'package:singleman/l10n/sections/team.dart';
 import 'package:singleman/l10n/sv/common.dart';
 import 'package:singleman/l10n/sv/chat.dart';
 import 'package:singleman/l10n/sv/connection.dart';
@@ -16,8 +17,9 @@ import 'package:singleman/l10n/sv/pairing.dart';
 import 'package:singleman/l10n/sv/settings.dart';
 import 'package:singleman/l10n/sv/trajectory.dart';
 import 'package:singleman/l10n/sv/workspace.dart';
+import 'package:singleman/l10n/sv/team.dart';
 
-/// 瑞典语门面:8 节齐全即语言完整(缺节编译失败)。
+/// 瑞典语门面:9 节齐全即语言完整(缺节编译失败)。
 class StringsSv implements AppStrings {
   const StringsSv();
 
@@ -44,4 +46,7 @@ class StringsSv implements AppStrings {
 
   @override
   final WorkspaceL10n workspace = const WorkspaceSv();
+
+  @override
+  final TeamL10n team = const TeamSv();
 }

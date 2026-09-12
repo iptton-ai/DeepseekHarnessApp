@@ -66,6 +66,7 @@ class HostCoordinator {
       token: success.token,
       hostLabel: success.hostLabel,
       hostRef: success.hostRef,
+      psk: success.psk,
     ));
     await _persist(next);
     return next.active!;

@@ -55,6 +55,7 @@ app.*.map.json
 
 # 维护者本地文档(结论/过程日志,均不入库)
 /PROGRESS.md
+/progress/
 /AGENTS.md
 
 # 华为发布通道:发布工具链不入库(Fastfile 含本机绝对路径,fastlane eval 下

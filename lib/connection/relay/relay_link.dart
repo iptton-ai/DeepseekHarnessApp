@@ -24,6 +24,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:singleman/connection/p2p/vstream_proxy.dart';
+import 'package:singleman/connection/relay/relay_crypto.dart';
 import 'package:singleman/connection/remote_link.dart';
 
 /// 手动握手看到的非 101 状态(仅 401/403 是鉴权终态)。
@@ -40,9 +41,21 @@ class RelayUpgradeRefused implements Exception {
 class RelayChannel implements VstreamChannel {
   RelayChannel._(this._ws) {
     _wsSub = _ws.listen(
-      (data) {
+      (data) async {
         if (data is String) {
           if (!_texts.isClosed) _texts.add(data);
+        } else if (_rxKey != null) {
+          // 密文态:校验+解包失败 = 协议违例,断腿(closed 收口重连)。
+          final bytes =
+              data is Uint8List ? data : Uint8List.fromList(data as List<int>);
+          if (_open && !_messages.isClosed) {
+            try {
+              final clear = await relayOpen(_rxKey!, _rxNext++, bytes);
+              _messages.add(clear);
+            } on Object {
+              await _ws.close(1011, 'crypto frame rejected');
+            }
+          }
         } else {
           if (!_messages.isClosed) {
             _messages.add(
@@ -62,6 +75,23 @@ class RelayChannel implements VstreamChannel {
   final _closed = Completer<void>();
   StreamSubscription<dynamic>? _wsSub;
   bool _open = true;
+
+  // 端到端加密态(crypto-ok 后置位):null = 明文(旧宿主/crypto-na 降级)。
+  // tx/rx 计数器按方向独立单调;rx 乱序/校验失败 = 串音/篡改,断腿重连
+  // (新腿 = 新 rsid = 新子密钥,与宿主侧语义一致)。
+  Uint8List? _txKey;
+  Uint8List? _rxKey;
+  int _txCounter = 0;
+  int _rxNext = 0;
+  bool get isEncrypted => _txKey != null;
+
+  /// crypto-ok 后调用:此后二进制帧按方向信封加解密。
+  void enableCrypto(RelayKeys keys) {
+    _txKey = keys.c2h;
+    _rxKey = keys.h2c;
+    _txCounter = 0;
+    _rxNext = 0;
+  }
 
   /// 通道文本帧(协议控制面:ack/ready/ping;只给 _RelayClient 消费)。
   Stream<String> get texts => _texts.stream;
@@ -91,11 +121,22 @@ class RelayChannel implements VstreamChannel {
   @override
   void send(Uint8List bytes) {
     if (!_open) return;
-    try {
-      _ws.add(bytes);
-    } on Object {
-      // 同 sendText:断开后的发送交给 closed 事件清场。
+    Future<Uint8List> out;
+    final txKey = _txKey;
+    if (txKey != null) {
+      final counter = _txCounter++;
+      out = relaySeal(txKey, counter, bytes);
+    } else {
+      out = Future<Uint8List>.value(bytes);
     }
+    unawaited(out.then((payload) {
+      if (!_open) return;
+      try {
+        _ws.add(payload);
+      } on Object {
+        // 同 sendText:断开后的发送交给 closed 事件清场。
+      }
+    }));
   }
 
   @override
@@ -125,17 +166,23 @@ class _RelayClient {
   _RelayClient({
     required Uri gatewayBase,
     required String? Function() token,
+    String? Function()? psk,
     Future<WebSocket> Function(Uri uri)? connectOverride,
     Duration initialBackoff = const Duration(milliseconds: 500),
     Duration maxBackoff = const Duration(seconds: 10),
   })  : _gatewayBase = gatewayBase,
         _token = token,
+        _psk = psk,
         _connectOverride = connectOverride,
         _initialBackoff = initialBackoff,
         _maxBackoff = maxBackoff;
 
   final Uri _gatewayBase;
   final String? Function() _token;
+
+  /// 本宿主配对 PSK(b64url;扫码配对才有)。每腿拨号时现取 —— 重配对
+  /// 换 PSK 后,下一条腿即用新钥。
+  final String? Function()? _psk;
   final Future<WebSocket> Function(Uri uri)? _connectOverride;
   final Duration _initialBackoff;
   final Duration _maxBackoff;
@@ -249,9 +296,10 @@ class _RelayClient {
   Future<void> _open() async {
     if (_disposed) return;
     _emit(const LinkState(LinkPhase.connecting));
+    final rsid = _newRsid();
     final WebSocket ws;
     try {
-      ws = await _connect(_endpoint(_newRsid()));
+      ws = await _connect(_endpoint(rsid));
     } on RelayUpgradeRefused catch (e) {
       if (e.statusCode == HttpStatus.unauthorized ||
           e.statusCode == HttpStatus.forbidden) {
@@ -273,6 +321,30 @@ class _RelayClient {
     final channel = RelayChannel.adopt(ws);
     _channel = channel;
     var delivered = false;
+    // 有 PSK 时通道交付延迟到加密定论(crypto-ok/crypto-na/超时)。
+    final pskB64 = _psk?.call();
+    var negotiated = pskB64 == null;
+    void deliver() {
+      if (delivered || _disposed) return;
+      delivered = true;
+      _attempt = 0;
+      _emit(const LinkState(LinkPhase.tunnelUp));
+      if (!_channels.isClosed) _channels.add(channel);
+    }
+
+    Future<void> startCryptoHandshake() async {
+      if (negotiated || _disposed) return;
+      final kid = await relayKidFor(pskB64!);
+      channel.sendText('{"t":"crypto","v":1,"kid":"$kid"}');
+      // 5s 无定论(旧宿主不认识 crypto 帧)= 明文降级,照常交付。
+      Future<void>.delayed(const Duration(seconds: 5), () {
+        if (!negotiated && !_disposed) {
+          negotiated = true;
+          deliver();
+        }
+      });
+    }
+
     _textsSub = channel.texts.listen((text) {
       final dynamic decoded = _tryJson(text);
       if (decoded is! Map<String, dynamic>) return;
@@ -282,11 +354,29 @@ class _RelayClient {
         case 'ack':
           break; // 配对受理,等宿主数据腿
         case 'ready':
-          if (delivered || _disposed) return;
-          delivered = true;
-          _attempt = 0;
-          _emit(const LinkState(LinkPhase.tunnelUp));
-          if (!_channels.isClosed) _channels.add(channel);
+          if (negotiated) {
+            if (!delivered) deliver();
+          } else {
+            unawaited(startCryptoHandshake());
+          }
+        case 'crypto-ok':
+          if (!negotiated && pskB64 != null) {
+            negotiated = true;
+            // 子密钥绑定本腿 rsid;派生在 async 落定后交付通道。
+            unawaited(() async {
+              final keys = await deriveRelayKeys(pskB64, rsid);
+              channel.enableCrypto(keys);
+              _emit(const LinkState(LinkPhase.tunnelUp, detail: 'e2e'));
+              deliver();
+            }());
+          }
+        case 'crypto-na':
+          if (!negotiated) {
+            negotiated = true;
+            // 宿主无匹配 PSK(旧版插件/未扫码配对):明文中转,交付 + 标注。
+            _emit(const LinkState(LinkPhase.tunnelUp, detail: 'plaintext'));
+            deliver();
+          }
         case 'error':
           break; // host-offline 等:网关随即将关腿,closed 事件收口重试
       }
@@ -342,13 +432,15 @@ class RelayLink implements RemoteLink {
   void wake() => _client.wake();
 
   /// 绑定代理并启动中转客户端。返回链路(业务 baseUri = proxyBase)。
+  /// [psk] 每腿拨号时现取(重配对换钥后下一条腿即用新钥);null = 明文。
   static Future<RelayLink> start({
     required Uri gatewayBase,
     required String? Function() token,
+    String? Function()? psk,
     VstreamProxy? proxy,
   }) async {
     final p = proxy ?? await VstreamProxy.bind();
-    final client = _RelayClient(gatewayBase: gatewayBase, token: token);
+    final client = _RelayClient(gatewayBase: gatewayBase, token: token, psk: psk);
     final link = RelayLink._(proxy: p, client: client);
     link._start();
     return link;

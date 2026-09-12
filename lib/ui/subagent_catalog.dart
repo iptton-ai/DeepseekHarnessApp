@@ -157,7 +157,19 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
     final c = widget.store.catalogFor(widget.parentSessionId);
     _catalogs = c == null ? const {} : {widget.parentSessionId: c};
     _sub = widget.store.catalogs.listen((map) {
-      if (mounted) setState(() => _catalogs = map);
+      if (!mounted) return;
+      // 目录流广播全量 map(所有 parent):只对当前树涉及的 parent
+      // (根 + 已展开分支)做 identical 比对,别的 parent 的行内翻转
+      // (如任一子代理 activity 变化)不再触发本页整树 rebuild。
+      // 依赖 store 的引用稳定契约:未变化目录的 state 对象不变。
+      var changed = false;
+      for (final key in <String>{widget.parentSessionId, ..._expanded}) {
+        if (!identical(map[key], _catalogs[key])) {
+          changed = true;
+          break;
+        }
+      }
+      if (changed) setState(() => _catalogs = map);
     });
     _load();
   }
@@ -323,20 +335,25 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
       );
     }
     final child = entry as SubagentListEntryChild;
+    // 占位行(session-added 本地垫场,mode/label 未知,等静默窗对账补齐):
+    // 禁点禁展开,副行标注同步中。
+    final pending = child.mode == null;
     final running = child.activity == 'running';
     final summary = widget.store.summaryFor(child.id);
     final parentSessionId = _parentOf(child.id);
-    final subtitle = [
-      if (summary != null) _summaryTitle(summary),
-      child.mode == 'continuable'
-          ? tr.cordis.modeContinuable
-          : tr.cordis.modeOneShot,
-      if (running) tr.cordis.statusRunning,
-    ].where((s) => s.isNotEmpty).join(' · ');
+    final subtitle = pending
+        ? tr.cordis.loadingSubagentsRow
+        : [
+            if (summary != null) _summaryTitle(summary),
+            child.mode == 'continuable'
+                ? tr.cordis.modeContinuable
+                : tr.cordis.modeOneShot,
+            if (running) tr.cordis.statusRunning,
+          ].where((s) => s.isNotEmpty).join(' · ');
     return Padding(
       padding: EdgeInsets.only(left: row.level * 16.0),
       child: ListTile(
-        onTap: parentSessionId == null
+        onTap: pending || parentSessionId == null
             ? null
             : () => _open(child, parentSessionId),
         leading: _StatusDot(running: running),
@@ -356,7 +373,7 @@ class _SubagentCatalogPageState extends State<SubagentCatalogPage> {
                     style:
                         const TextStyle(fontSize: 11, color: Colors.grey)),
               ),
-            if (child.hasChildren)
+            if (!pending && child.hasChildren)
               IconButton(
                 tooltip: row.expanded
                     ? tr.cordis.collapseBranchTooltip

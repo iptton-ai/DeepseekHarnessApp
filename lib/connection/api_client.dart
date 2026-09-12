@@ -285,6 +285,9 @@ const Set<String> _idempotentReads = <String>{
   RpcMethods.hostListDirectory,
   'commands/list',
   'messageFeedback/list',
+  // Agent Teams 快照读(dsh 0.1.5 experimental opt-in;无副作用,
+  // 瞬态自愈同款)。
+  'agentTeams/view',
 };
 
 /// 载波错误是否瞬态(可安全重试):socket 层失败(拔线/连接被重置)、

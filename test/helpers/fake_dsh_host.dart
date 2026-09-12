@@ -61,6 +61,39 @@ class FakeDshHost {
   /// (默认只带 imageLimits;测试全量基线清除语义时登记完整键集)。
   final historyProjectionOverrides = <String, Map<String, dynamic>>{};
   final sessions = <String, List<Map<String, dynamic>>>{};
+
+  // ── agentTeams 状态(experimental agent-team 假面)────────────────────
+  /// 默认关(false = 三端点 404,对齐未装 profile 的宿主);团队测试打开。
+  bool enableAgentTeams = false;
+
+  /// view 响应的 roster 行(TeamMemberView 原形状)。
+  List<Map<String, dynamic>> teamMembers = <Map<String, dynamic>>[];
+
+  /// view 响应的任务行(TeamTaskView 原形状;mutation 原地推进)。
+  List<Map<String, dynamic>> teamTasks = <Map<String, dynamic>>[];
+  int nextTeamTaskNo = 0;
+
+  /// 非空时:下一次 createTask/updateTask 返回该业务失败信封
+  /// {code,message}(team-task-conflict / team-rejected),然后清空。
+  Map<String, dynamic>? failNextTeamMutation;
+
+  /// 往某会话追加一条 team/* 事件并推 follow 帧(TeamStore 触发器的
+  /// 回归靶;形状 = projection.ts 的 v2 事件)。
+  void pushTeamEvent(
+    String sessionId, {
+    required String type,
+    required Map<String, dynamic> data,
+  }) {
+    final events = sessions.putIfAbsent(sessionId, () => <Map<String, dynamic>>[]);
+    final seq = events.isEmpty ? 0 : (events.last['seq'] as int) + 1;
+    pushSessionEvent(sessionId, <String, dynamic>{
+      'seq': seq,
+      'time': DateTime.now().millisecondsSinceEpoch,
+      'type': type,
+      'data': data,
+    });
+  }
+
   final summaries = <Map<String, dynamic>>[];
   final promptRequests = <Map<String, dynamic>>[];
   final createRequests = <Map<String, dynamic>>[];
@@ -471,6 +504,119 @@ class FakeDshHost {
         muxSockets.remove(ws);
         hostSockets.remove(ws);
       });
+      return;
+    }
+    // ── agentTeams(dsh 0.1.5 experimental;enableAgentTeams 门控)──────
+    // 形状对照:packages/experimental/agent-team/src/index.ts;wire 参数
+    // 名 = TS 参数名逐字(agent/request)。缺省 404 = 宿主未装
+    // experimental profile 的降级回归靶。
+    if (path == '/api/agentTeams/view') {
+      final envelope = await _envelope(req);
+      if (!enableAgentTeams) {
+        req.response.statusCode = 404;
+        req.response.write('not found');
+        await req.response.close();
+        return;
+      }
+      await _ok(req, envelope['rpcId'] as String, {
+        'members': teamMembers,
+        'tasks': teamTasks,
+      });
+      return;
+    }
+    if (path == '/api/agentTeams/createTask') {
+      final envelope = await _envelope(req);
+      if (!enableAgentTeams) {
+        req.response.statusCode = 404;
+        req.response.write('not found');
+        await req.response.close();
+        return;
+      }
+      if (failNextTeamMutation != null) {
+        final failure = failNextTeamMutation!;
+        failNextTeamMutation = null;
+        await _ok(req, envelope['rpcId'] as String, {
+          'ok': false,
+          'error': failure,
+        });
+        return;
+      }
+      final args = _argsOf(envelope);
+      final request = args['request'] as Map<String, dynamic>? ?? const {};
+      nextTeamTaskNo += 1;
+      final task = <String, dynamic>{
+        'id': 'task-$nextTeamTaskNo',
+        'revision': 1,
+        'subject': request['subject'] ?? '',
+        'description': request['description'] ?? '',
+        'status': 'pending',
+        'blockedBy': request['blockedBy'] ?? <String>[],
+        'writeScopes': request['writeScopes'] ?? <String>[],
+        'ready': true,
+        'writeScopeWarnings': <String>[],
+      };
+      teamTasks = [...teamTasks, task];
+      await _ok(req, envelope['rpcId'] as String, {'ok': true, 'value': task});
+      return;
+    }
+    if (path == '/api/agentTeams/updateTask') {
+      final envelope = await _envelope(req);
+      if (!enableAgentTeams) {
+        req.response.statusCode = 404;
+        req.response.write('not found');
+        await req.response.close();
+        return;
+      }
+      if (failNextTeamMutation != null) {
+        final failure = failNextTeamMutation!;
+        failNextTeamMutation = null;
+        await _ok(req, envelope['rpcId'] as String, {
+          'ok': false,
+          'error': failure,
+        });
+        return;
+      }
+      final args = _argsOf(envelope);
+      final request = args['request'] as Map<String, dynamic>? ?? const {};
+      final taskId = request['taskId'] as String?;
+      final expected = request['expectedRevision'] as int?;
+      final current = teamTasks.where((t) => t['id'] == taskId).firstOrNull;
+      if (current == null) {
+        await _ok(req, envelope['rpcId'] as String, {
+          'ok': false,
+          'error': {'code': 'team-rejected', 'message': 'task not found'},
+        });
+        return;
+      }
+      if (expected != null && expected != current['revision']) {
+        // CAS 陈旧副本:业务结果(非载波错误)—— 面板冲突提示的回归靶。
+        await _ok(req, envelope['rpcId'] as String, {
+          'ok': false,
+          'error': {
+            'code': 'team-task-conflict',
+            'message': 'stale team task "$taskId" revision $expected',
+          },
+        });
+        return;
+      }
+      final next = Map<String, dynamic>.of(current);
+      next['revision'] = (current['revision'] as int) + 1;
+      final action = request['action'];
+      if (action == 'complete') next['status'] = 'completed';
+      if (action == 'claim') {
+        next['status'] = 'in_progress';
+        next['ownerName'] = 'lead';
+      }
+      if (action == 'release' || action == 'reopen') {
+        next['status'] = 'pending';
+        next.remove('ownerName');
+      }
+      if (action == 'delete') next['status'] = 'deleted';
+      teamTasks = [
+        for (final t in teamTasks)
+          if (identical(t, current)) next else t,
+      ];
+      await _ok(req, envelope['rpcId'] as String, {'ok': true, 'value': next});
       return;
     }
     req.response.statusCode = 404;
