@@ -1,5 +1,5 @@
 // Conformance: App 的 alpha 端点翻译层 ↔ tool/codegen/schemas 导出的 typert
-// 端点注册表(dsh 0.1.5-rc.1,stage 1 export-schemas.mjs 从安装版 dsh 的
+// 端点注册表(dsh 0.1.5-rc.2,stage 1 export-schemas.mjs 从安装版 dsh 的
 // lib/typert.host.js 运行时贡献导出)。
 //
 // lib/wire/generated 仍钉 0.1.1-rc.2 契约(generate_dart.dart STAGE-2 HOLD:
@@ -32,7 +32,7 @@ void main() {
   final byName = {for (final e in endpoints) e.endpoint: e};
 
   test('registry pin: exported from the installed dsh (bump on upgrade)', () {
-    expect(manifest['dshVersion'] as String, '0.1.5-rc.1');
+    expect(manifest['dshVersion'] as String, '0.1.5-rc.2');
     expect(manifest['source'] as String, 'typert-runtime');
   });
 
