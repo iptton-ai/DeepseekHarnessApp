@@ -1,6 +1,6 @@
 {
   "module": "api-session-controller",
-  "dshVersion": "0.1.5-rc.2",
+  "dshVersion": "0.1.6-alpha.1",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -860,6 +860,18 @@
                                 "required": [
                                   "lastUsed",
                                   "next"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "permissions": {
+                                "type": "object",
+                                "properties": {
+                                  "currentValue": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "currentValue"
                                 ],
                                 "additionalProperties": false
                               },
@@ -2896,6 +2908,18 @@
                           ],
                           "additionalProperties": false
                         },
+                        "permissions": {
+                          "type": "object",
+                          "properties": {
+                            "currentValue": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "currentValue"
+                          ],
+                          "additionalProperties": false
+                        },
                         "subagentCatalog": {
                           "type": "array",
                           "items": {
@@ -4160,6 +4184,18 @@
                             "required": [
                               "lastUsed",
                               "next"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "permissions": {
+                            "type": "object",
+                            "properties": {
+                              "currentValue": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "currentValue"
                             ],
                             "additionalProperties": false
                           },
@@ -5796,6 +5832,10 @@
                               "height"
                             ],
                             "additionalProperties": false
+                          },
+                          "offloaded": {
+                            "type": "boolean",
+                            "const": true
                           }
                         },
                         "required": [
@@ -5981,6 +6021,10 @@
                                         "height"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "offloaded": {
+                                      "type": "boolean",
+                                      "const": true
                                     }
                                   },
                                   "required": [
@@ -6262,6 +6306,10 @@
                                   "height"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "offloaded": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -6447,6 +6495,10 @@
                                             "height"
                                           ],
                                           "additionalProperties": false
+                                        },
+                                        "offloaded": {
+                                          "type": "boolean",
+                                          "const": true
                                         }
                                       },
                                       "required": [
@@ -6642,6 +6694,9 @@
           "items": {
             "type": "object",
             "properties": {
+              "path": {
+                "type": "string"
+              },
               "name": {
                 "type": "string"
               },

@@ -1,6 +1,6 @@
 {
   "module": "api-workspace-controller",
-  "dshVersion": "0.1.5-rc.2",
+  "dshVersion": "0.1.6-alpha.1",
   "schemas": {
     "directoryPicker/createDirectory:path": {
       "type": "string"
@@ -660,6 +660,39 @@
           "required": [
             "workspaceId",
             "title"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceUnarchiveSessionRequest": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceUnarchiveSessionArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "sessionId"
           ],
           "additionalProperties": false
         }

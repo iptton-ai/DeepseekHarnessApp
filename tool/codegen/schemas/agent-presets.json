@@ -1,6 +1,6 @@
 {
   "module": "agent-presets",
-  "dshVersion": "0.1.5-rc.2",
+  "dshVersion": "0.1.6-alpha.1",
   "schemas": {
     "agentPresets/copy:from": {
       "type": "string"
@@ -104,11 +104,15 @@
         },
         "authorable": {
           "type": "boolean"
+        },
+        "modeSelectionEnabled": {
+          "type": "boolean"
         }
       },
       "required": [
         "presets",
-        "authorable"
+        "authorable",
+        "modeSelectionEnabled"
       ],
       "additionalProperties": false
     },

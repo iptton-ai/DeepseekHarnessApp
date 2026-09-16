@@ -1,6 +1,6 @@
 {
   "module": "llm",
-  "dshVersion": "0.1.5-rc.2",
+  "dshVersion": "0.1.6-alpha.1",
   "schemas": {
     "llm/discoverModels:settingsNs": {
       "type": "string"

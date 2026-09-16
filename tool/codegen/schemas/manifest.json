@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-09-12T15:13:23.535Z",
-  "dshVersion": "0.1.5-rc.2",
-  "zodVersion": "4.6.2",
+  "generatedAt": "2026-09-16T03:08:04.223Z",
+  "dshVersion": "0.1.6-alpha.1",
+  "zodVersion": "4.6.5",
   "source": "typert-runtime",
-  "methodCount": 84,
+  "methodCount": 95,
   "methods": [
     "agentPresets/copy",
     "agentPresets/deletePreset",
@@ -45,6 +45,7 @@
     "messageFeedback/delete",
     "messageFeedback/list",
     "messageFeedback/put",
+    "permissionPresets/catalog",
     "pluginInventory/list",
     "session/attachment",
     "session/cancel",
@@ -75,6 +76,15 @@
     "subagents/interruptByParent",
     "subagents/list",
     "subagents/prompt",
+    "terminal/close",
+    "terminal/create",
+    "terminal/environment",
+    "terminal/follow",
+    "terminal/list",
+    "terminal/rename",
+    "terminal/resize",
+    "terminal/shells",
+    "terminal/write",
     "workspace/archiveSession",
     "workspace/create",
     "workspace/delete",
@@ -82,6 +92,7 @@
     "workspace/insertBefore",
     "workspace/insertSessionBefore",
     "workspace/rename",
+    "workspace/unarchiveSession",
     "workspaceFiles/changes",
     "workspaceFiles/list",
     "workspaceFiles/read",
@@ -857,6 +868,13 @@
       "resultSchema": "MessageFeedbackPutResult"
     },
     {
+      "endpoint": "permissionPresets/catalog",
+      "package": "dsh-permission-presets",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "PermissionCatalog"
+    },
+    {
       "endpoint": "pluginInventory/list",
       "package": "dsh-host-plugin-inventory",
       "mode": "unary",
@@ -1282,6 +1300,210 @@
       "resultSchema": "SubagentPromptReceipt"
     },
     {
+      "endpoint": "terminal/close",
+      "package": "dsh-api-terminal-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "WebTerminalId"
+        }
+      ],
+      "resultSchema": "terminal/close:result"
+    },
+    {
+      "endpoint": "terminal/create",
+      "package": "dsh-api-terminal-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "TerminalCreateRequest"
+        }
+      ],
+      "resultSchema": "WebTerminalInfo"
+    },
+    {
+      "endpoint": "terminal/environment",
+      "package": "dsh-api-terminal-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "TerminalEnvironment"
+    },
+    {
+      "endpoint": "terminal/follow",
+      "package": "dsh-api-terminal-controller",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "WebTerminalId"
+        },
+        {
+          "name": "attachmentId",
+          "wire": "attachmentId",
+          "source": "json",
+          "schema": "TerminalAttachmentId"
+        }
+      ],
+      "resultSchema": "TerminalFrame"
+    },
+    {
+      "endpoint": "terminal/list",
+      "package": "dsh-api-terminal-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "terminal/list:result"
+    },
+    {
+      "endpoint": "terminal/rename",
+      "package": "dsh-api-terminal-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "WebTerminalId"
+        },
+        {
+          "name": "title",
+          "wire": "title",
+          "source": "json",
+          "schema": "terminal/rename:title"
+        }
+      ],
+      "resultSchema": "terminal/rename:result"
+    },
+    {
+      "endpoint": "terminal/resize",
+      "package": "dsh-api-terminal-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "WebTerminalId"
+        },
+        {
+          "name": "attachmentId",
+          "wire": "attachmentId",
+          "source": "json",
+          "schema": "TerminalAttachmentId"
+        },
+        {
+          "name": "cols",
+          "wire": "cols",
+          "source": "json",
+          "schema": "terminal/resize:cols"
+        },
+        {
+          "name": "rows",
+          "wire": "rows",
+          "source": "json",
+          "schema": "terminal/resize:rows"
+        }
+      ],
+      "resultSchema": "terminal/resize:result"
+    },
+    {
+      "endpoint": "terminal/shells",
+      "package": "dsh-api-terminal-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "terminal/shells:result"
+    },
+    {
+      "endpoint": "terminal/write",
+      "package": "dsh-api-terminal-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "WebTerminalId"
+        },
+        {
+          "name": "attachmentId",
+          "wire": "attachmentId",
+          "source": "json",
+          "schema": "TerminalAttachmentId"
+        },
+        {
+          "name": "data",
+          "wire": "data",
+          "source": "json",
+          "schema": "terminal/write:data"
+        }
+      ],
+      "resultSchema": "terminal/write:result"
+    },
+    {
       "endpoint": "workspace/archiveSession",
       "package": "dsh-api-workspace-controller",
       "mode": "unary",
@@ -1371,6 +1593,20 @@
         }
       ],
       "resultSchema": "WorkspaceValue"
+    },
+    {
+      "endpoint": "workspace/unarchiveSession",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspaceUnarchiveSessionRequest"
+        }
+      ],
+      "resultSchema": "WorkspaceArchiveValue"
     },
     {
       "endpoint": "workspaceFiles/changes",
@@ -1626,6 +1862,34 @@
       "settings/update:ns",
       "settings/update:patch"
     ],
+    "api-terminal-controller": [
+      "SessionId",
+      "TerminalAttachmentId",
+      "TerminalCloseArgs",
+      "TerminalCreateArgs",
+      "TerminalCreateRequest",
+      "TerminalEnvironment",
+      "TerminalEnvironmentArgs",
+      "TerminalFollowArgs",
+      "TerminalFrame",
+      "TerminalListArgs",
+      "TerminalRenameArgs",
+      "TerminalResizeArgs",
+      "TerminalShellsArgs",
+      "TerminalWriteArgs",
+      "WebTerminalId",
+      "WebTerminalInfo",
+      "terminal/close:result",
+      "terminal/list:result",
+      "terminal/rename:result",
+      "terminal/rename:title",
+      "terminal/resize:cols",
+      "terminal/resize:result",
+      "terminal/resize:rows",
+      "terminal/shells:result",
+      "terminal/write:data",
+      "terminal/write:result"
+    ],
     "api-workspace-controller": [
       "DirectoryListing",
       "DirectoryPickerCreateDirectoryArgs",
@@ -1647,6 +1911,8 @@
       "WorkspaceOrderValue",
       "WorkspaceRenameArgs",
       "WorkspaceRenameRequest",
+      "WorkspaceUnarchiveSessionArgs",
+      "WorkspaceUnarchiveSessionRequest",
       "WorkspaceValue",
       "directoryPicker/createDirectory:name",
       "directoryPicker/createDirectory:path",
@@ -1776,6 +2042,9 @@
       "MessageFeedbackPutArgs",
       "MessageFeedbackPutRequest",
       "MessageFeedbackPutResult"
+    ],
+    "permission-presets": [
+      "PermissionCatalog"
     ],
     "session-reference": [
       "SessionId",

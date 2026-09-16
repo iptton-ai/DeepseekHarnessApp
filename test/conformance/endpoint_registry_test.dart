@@ -1,5 +1,5 @@
 // Conformance: App 的 alpha 端点翻译层 ↔ tool/codegen/schemas 导出的 typert
-// 端点注册表(dsh 0.1.5-rc.2,stage 1 export-schemas.mjs 从安装版 dsh 的
+// 端点注册表(dsh 0.1.6-alpha.1,stage 1 export-schemas.mjs 从安装版 dsh 的
 // lib/typert.host.js 运行时贡献导出)。
 //
 // lib/wire/generated 仍钉 0.1.1-rc.2 契约(generate_dart.dart STAGE-2 HOLD:
@@ -32,7 +32,7 @@ void main() {
   final byName = {for (final e in endpoints) e.endpoint: e};
 
   test('registry pin: exported from the installed dsh (bump on upgrade)', () {
-    expect(manifest['dshVersion'] as String, '0.1.5-rc.2');
+    expect(manifest['dshVersion'] as String, '0.1.6-alpha.1');
     expect(manifest['source'] as String, 'typert-runtime');
   });
 
@@ -44,10 +44,12 @@ void main() {
     );
     final streams =
         endpoints.where((e) => e.mode == 'stream').map((e) => e.endpoint).toList()..sort();
-    // 0.1.5-alpha.1 新增 workspaceFiles/changes 流。
+    // 0.1.5-alpha.1 新增 workspaceFiles/changes 流;0.1.6-alpha.1 新增
+    // terminal/follow(web 终端面板后端,新包 dsh-api-terminal-controller)。
     expect(streams, [
       'session/control',
       'session/follow',
+      'terminal/follow',
       'workspace/follow',
       'workspaceFiles/changes',
     ]);
@@ -297,6 +299,34 @@ void main() {
       (putReq['properties'] as Map<String, dynamic>).containsKey('category'),
       isTrue,
     );
+  });
+
+  test('0.1.6-alpha.1 additions registered but uncalled', () {
+    // 新增 12 端点:terminal/* 九件(web 终端面板后端,新包
+    // dsh-api-terminal-controller,含 terminal/follow 流)+
+    // permissionPresets/catalog(新包 dsh-permission-presets,权限预设目录;
+    // App 现行 permission 预设走 commands/execute 装饰命令,未动)+
+    // workspace/unarchiveSession(归档逆操作)。App 均无调用方,只钉在册。
+    final additions = <String, (String, List<String>)>{
+      'permissionPresets/catalog': ('unary', <String>[]),
+      'terminal/close': ('unary', <String>['agentId', 'id']),
+      'terminal/create': ('unary', <String>['agentId', 'request']),
+      'terminal/environment': ('unary', <String>['agentId']),
+      'terminal/follow': ('stream', <String>['agentId', 'id', 'attachmentId']),
+      'terminal/list': ('unary', <String>['sessionId']),
+      'terminal/rename': ('unary', <String>['agentId', 'id', 'title']),
+      'terminal/resize':
+          ('unary', <String>['agentId', 'id', 'attachmentId', 'cols', 'rows']),
+      'terminal/shells': ('unary', <String>['agentId']),
+      'terminal/write': ('unary', <String>['agentId', 'id', 'attachmentId', 'data']),
+      'workspace/unarchiveSession': ('unary', <String>['request']),
+    };
+    for (final e in additions.entries) {
+      final entry = byName[e.key];
+      expect(entry, isNotNull, reason: '${e.key} expected in registry');
+      expect(entry!.mode, e.value.$1, reason: e.key);
+      expect(entry.params, e.value.$2, reason: '${e.key} wire params drifted');
+    }
   });
 
   test('0.1.5-alpha.1 session-controller schema loosening stays tolerable', () {
