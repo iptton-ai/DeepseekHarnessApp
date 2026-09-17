@@ -735,12 +735,12 @@ class _LiveGeneration {
               final values = perSession['values'];
               if (asOf is num && values is Map<String, dynamic>) {
                 values.forEach((key, v) {
-                  _emitMux(MuxFrameSessionProjection(
+                  _emitProjection(
                     sessionId: sid,
                     key: key,
                     value: v,
                     seq: asOf.toInt(),
-                  ));
+                  );
                 });
               }
             });
@@ -754,16 +754,52 @@ class _LiveGeneration {
           ));
         case AlphaControlProjection(
             :final sessionId, :final key, :final value, :final seq):
-          _emitMux(MuxFrameSessionProjection(
+          _emitProjection(
             sessionId: sessionId,
             key: key,
             value: value,
             seq: seq,
-          ));
+          );
       }
     } on Object catch (e) {
       _onProtocolError(CarrierError('control synth: ' + e.toString()));
     }
+  }
+
+  /// 投影帧下发 + dsh 0.1.6-alpha.2 的 'inbox' 投影 → 旧 queue 帧合成。
+  /// alpha.2 把 'queue' 控制帧退役(web 收件箱统一走持久 inbox 投影:
+  /// `{'next-turn': [...], 'next-step': [...]}`),这里在合成层映射回旧
+  /// MuxFrameSessionQueue(next-turn=queued、next-step=steering),item 形状
+  /// 保持 {id, placement, message}(QueueDock 预览读 message.content,动作
+  /// 用 id 打 session/updateQueue —— wire 语义未变)。整值收敛语义与旧
+  /// queue 帧一致:每次投影更新整表替换,空 inbox 也发 = 清场。
+  void _emitProjection({
+    required String sessionId,
+    required String key,
+    required Object? value,
+    required int seq,
+  }) {
+    _emitMux(MuxFrameSessionProjection(
+      sessionId: sessionId,
+      key: key,
+      value: value,
+      seq: seq,
+    ));
+    if (key != 'inbox' || value is! Map<String, dynamic>) return;
+    final items = <Map<String, dynamic>>[
+      ..._inboxItems(value['next-turn'], 'queued'),
+      ..._inboxItems(value['next-step'], 'steering'),
+    ];
+    _emitMux(MuxFrameSessionQueue(sessionId: sessionId, items: items));
+  }
+
+  static List<Map<String, dynamic>> _inboxItems(Object? list, String placement) {
+    if (list is! List) return const [];
+    return [
+      for (final m in list)
+        if (m is Map<String, dynamic> && m['id'] is String)
+          <String, dynamic>{'id': m['id'], 'placement': placement, 'message': m},
+    ];
   }
 
   void _emitHost(HostFrame frame) {

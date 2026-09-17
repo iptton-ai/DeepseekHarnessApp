@@ -1,6 +1,6 @@
 {
   "module": "api-terminal-controller",
-  "dshVersion": "0.1.6-alpha.1",
+  "dshVersion": "0.1.6-alpha.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -626,6 +626,35 @@
       "additionalProperties": false
     },
     "terminal/resize:result": {},
+    "TerminalRetainArgs": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "TerminalRetentionFrame": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "retained"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
     "TerminalShellsArgs": {
       "type": "object",
       "properties": {

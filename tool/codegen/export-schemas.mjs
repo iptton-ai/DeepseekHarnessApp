@@ -94,6 +94,14 @@ const convert = (schema) => {
   return clean(resolveRefs(raw, raw.$defs ?? {}));
 };
 
+// dsh >= 0.1.6-alpha.2 ships codecs lazily: `schema` may be absent and the
+// live zod instance is produced by the memoized `create()` factory instead.
+const schemaOf = (codec) => {
+  if (codec?.schema) return codec.schema;
+  if (typeof codec?.create === 'function') return codec.create();
+  return undefined;
+};
+
 const symbolName = (symbol) => (symbol.includes('#') ? symbol.split('#').pop() : symbol);
 const pascal = (s) => s.split(/[^A-Za-z0-9]+/).filter(Boolean).map((p) => p[0].toUpperCase() + p.slice(1)).join('');
 const endpointSuffix = (endpoint) => pascal(endpoint.replaceAll('/', ' '));
@@ -141,11 +149,12 @@ for (const pkg of packages) {
   };
 
   const namedFor = (codec) => {
-    if (!codec?.typeSymbol || !codec.schema) return null;
+    const schema = schemaOf(codec);
+    if (!codec?.typeSymbol || !schema) return null;
     if (named.has(codec.typeSymbol)) return named.get(codec.typeSymbol);
     const name = symbolName(codec.typeSymbol);
     try {
-      put(name, convert(codec.schema));
+      put(name, convert(schema));
     } catch (e) {
       failures.push(`${domain}#${name}: ${e.message}`);
       put(name, {});
@@ -171,7 +180,7 @@ for (const pkg of packages) {
       const schemaName = namedFor(p.codec);
       let node = null;
       try {
-        node = convert(p.codec?.schema);
+        node = convert(schemaOf(p.codec));
       } catch (e) {
         failures.push(`${domain}#${endpoint} param ${wire}: ${e.message}`);
       }
@@ -185,7 +194,7 @@ for (const pkg of packages) {
         type: 'object', properties: argsProps, required: argsRequired, additionalProperties: false,
       });
     }
-    if (inv.result?.schema && inv.result.typeSymbol && !inv.result.typeSymbol.endsWith('#void')) {
+    if (schemaOf(inv.result) && inv.result.typeSymbol && !inv.result.typeSymbol.endsWith('#void')) {
       entry.resultSchema = namedFor(inv.result);
     }
     manifest.endpoints.push(entry);

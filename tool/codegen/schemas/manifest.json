@@ -1,15 +1,18 @@
 {
-  "generatedAt": "2026-09-16T03:08:04.223Z",
-  "dshVersion": "0.1.6-alpha.1",
+  "generatedAt": "2026-09-17T17:17:24.283Z",
+  "dshVersion": "0.1.6-alpha.2",
   "zodVersion": "4.6.5",
   "source": "typert-runtime",
-  "methodCount": 95,
+  "methodCount": 109,
   "methods": [
     "agentPresets/copy",
     "agentPresets/deletePreset",
     "agentPresets/list",
     "agentPresets/read",
     "agentPresets/select",
+    "agentTeams/createTask",
+    "agentTeams/updateTask",
+    "agentTeams/view",
     "commands/execute",
     "commands/list",
     "credentials/describe",
@@ -45,8 +48,18 @@
     "messageFeedback/delete",
     "messageFeedback/list",
     "messageFeedback/put",
+    "officeToPdf/generation",
+    "officeToPdf/render",
     "permissionPresets/catalog",
     "pluginInventory/list",
+    "pluginManager/cancelInstall",
+    "pluginManager/inspect",
+    "pluginManager/installBundle",
+    "pluginManager/listBundles",
+    "pluginManager/listPlugins",
+    "pluginManager/removeBundle",
+    "pluginManager/setBundleEnabled",
+    "pluginManager/setPluginEnabled",
     "session/attachment",
     "session/cancel",
     "session/canOpenWorkspacePath",
@@ -83,6 +96,7 @@
     "terminal/list",
     "terminal/rename",
     "terminal/resize",
+    "terminal/retain",
     "terminal/shells",
     "terminal/write",
     "workspace/archiveSession",
@@ -182,6 +196,60 @@
         }
       ],
       "resultSchema": "agentPresets/select:result"
+    },
+    {
+      "endpoint": "agentTeams/createTask",
+      "package": "dsh-experimental-agent-team",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "CreateTeamTaskRequest"
+        }
+      ],
+      "resultSchema": "TeamTaskMutationResult"
+    },
+    {
+      "endpoint": "agentTeams/updateTask",
+      "package": "dsh-experimental-agent-team",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "UpdateTeamTaskRequest"
+        }
+      ],
+      "resultSchema": "TeamTaskMutationResult"
+    },
+    {
+      "endpoint": "agentTeams/view",
+      "package": "dsh-experimental-agent-team",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "TeamView"
     },
     {
       "endpoint": "commands/execute",
@@ -868,6 +936,39 @@
       "resultSchema": "MessageFeedbackPutResult"
     },
     {
+      "endpoint": "officeToPdf/generation",
+      "package": "dsh-office-to-pdf",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "OfficeToPdfGeneration"
+    },
+    {
+      "endpoint": "officeToPdf/render",
+      "package": "dsh-office-to-pdf",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "workspaceFileScope",
+          "wire": "workspaceFileScopeId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "officeToPdf/render:path"
+        },
+        {
+          "name": "priority",
+          "wire": "priority",
+          "source": "json",
+          "schema": "OfficeToPdfPriority"
+        }
+      ],
+      "resultSchema": "RenderedDocumentBytes"
+    },
+    {
       "endpoint": "permissionPresets/catalog",
       "package": "dsh-permission-presets",
       "mode": "unary",
@@ -880,6 +981,122 @@
       "mode": "unary",
       "parameters": [],
       "resultSchema": "PluginInventorySnapshot"
+    },
+    {
+      "endpoint": "pluginManager/cancelInstall",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "requestId",
+          "wire": "requestId",
+          "source": "json",
+          "schema": "PluginInstallRequestId"
+        }
+      ],
+      "resultSchema": "PluginInstallCancellation"
+    },
+    {
+      "endpoint": "pluginManager/inspect",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "spec",
+          "wire": "spec",
+          "source": "json",
+          "schema": "pluginManager/inspect:spec"
+        }
+      ],
+      "resultSchema": "PluginSpecInspection"
+    },
+    {
+      "endpoint": "pluginManager/installBundle",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "spec",
+          "wire": "spec",
+          "source": "json",
+          "schema": "pluginManager/installBundle:spec"
+        },
+        {
+          "name": "options",
+          "wire": "options",
+          "source": "json",
+          "schema": "InstallBundleOptions"
+        }
+      ],
+      "resultSchema": "ChangeResult"
+    },
+    {
+      "endpoint": "pluginManager/listBundles",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "pluginManager/listBundles:result"
+    },
+    {
+      "endpoint": "pluginManager/listPlugins",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "pluginManager/listPlugins:result"
+    },
+    {
+      "endpoint": "pluginManager/removeBundle",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "pluginManager/removeBundle:name"
+        }
+      ],
+      "resultSchema": "ChangeResult"
+    },
+    {
+      "endpoint": "pluginManager/setBundleEnabled",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "pluginManager/setBundleEnabled:name"
+        },
+        {
+          "name": "enabled",
+          "wire": "enabled",
+          "source": "json",
+          "schema": "pluginManager/setBundleEnabled:enabled"
+        }
+      ],
+      "resultSchema": "ChangeResult"
+    },
+    {
+      "endpoint": "pluginManager/setPluginEnabled",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "PluginEntryId"
+        },
+        {
+          "name": "enabled",
+          "wire": "enabled",
+          "source": "json",
+          "schema": "pluginManager/setPluginEnabled:enabled"
+        }
+      ],
+      "resultSchema": "ChangeResult"
     },
     {
       "endpoint": "session/attachment",
@@ -1458,6 +1675,26 @@
       "resultSchema": "terminal/resize:result"
     },
     {
+      "endpoint": "terminal/retain",
+      "package": "dsh-api-terminal-controller",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "WebTerminalId"
+        }
+      ],
+      "resultSchema": "TerminalRetentionFrame"
+    },
+    {
       "endpoint": "terminal/shells",
       "package": "dsh-api-terminal-controller",
       "mode": "unary",
@@ -1875,6 +2112,8 @@
       "TerminalListArgs",
       "TerminalRenameArgs",
       "TerminalResizeArgs",
+      "TerminalRetainArgs",
+      "TerminalRetentionFrame",
       "TerminalShellsArgs",
       "TerminalWriteArgs",
       "WebTerminalId",
@@ -2005,6 +2244,16 @@
       "dynamicCordisRunner/syncInspectManifest:providers",
       "dynamicCordisRunner/syncInspectManifest:result"
     ],
+    "experimental-agent-team": [
+      "AgentTeamsCreateTaskArgs",
+      "AgentTeamsUpdateTaskArgs",
+      "AgentTeamsViewArgs",
+      "CreateTeamTaskRequest",
+      "SessionId",
+      "TeamTaskMutationResult",
+      "TeamView",
+      "UpdateTeamTaskRequest"
+    ],
     "goal": [
       "CreateGoalRequest",
       "CreateGoalResult",
@@ -2043,8 +2292,38 @@
       "MessageFeedbackPutRequest",
       "MessageFeedbackPutResult"
     ],
+    "office-to-pdf": [
+      "OfficeToPdfGeneration",
+      "OfficeToPdfPriority",
+      "OfficeToPdfRenderArgs",
+      "RenderedDocumentBytes",
+      "SessionId",
+      "officeToPdf/render:path"
+    ],
     "permission-presets": [
       "PermissionCatalog"
+    ],
+    "plugin-manager": [
+      "ChangeResult",
+      "InstallBundleOptions",
+      "PluginEntryId",
+      "PluginInstallCancellation",
+      "PluginInstallRequestId",
+      "PluginManagerCancelInstallArgs",
+      "PluginManagerInspectArgs",
+      "PluginManagerInstallBundleArgs",
+      "PluginManagerRemoveBundleArgs",
+      "PluginManagerSetBundleEnabledArgs",
+      "PluginManagerSetPluginEnabledArgs",
+      "PluginSpecInspection",
+      "pluginManager/inspect:spec",
+      "pluginManager/installBundle:spec",
+      "pluginManager/listBundles:result",
+      "pluginManager/listPlugins:result",
+      "pluginManager/removeBundle:name",
+      "pluginManager/setBundleEnabled:enabled",
+      "pluginManager/setBundleEnabled:name",
+      "pluginManager/setPluginEnabled:enabled"
     ],
     "session-reference": [
       "SessionId",

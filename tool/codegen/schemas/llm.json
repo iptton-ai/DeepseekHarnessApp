@@ -1,6 +1,6 @@
 {
   "module": "llm",
-  "dshVersion": "0.1.6-alpha.1",
+  "dshVersion": "0.1.6-alpha.2",
   "schemas": {
     "llm/discoverModels:settingsNs": {
       "type": "string"
@@ -70,6 +70,21 @@
           },
           "maxTokens": {
             "type": "number"
+          },
+          "inputModalities": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "text"
+                },
+                {
+                  "type": "string",
+                  "const": "image"
+                }
+              ]
+            }
           }
         },
         "required": [

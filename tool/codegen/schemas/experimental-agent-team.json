@@ -1,0 +1,552 @@
+{
+  "module": "experimental-agent-team",
+  "dshVersion": "0.1.6-alpha.2",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "CreateTeamTaskRequest": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "blockedBy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "writeScopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "subject",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "AgentTeamsCreateTaskArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "blockedBy": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "writeScopes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "subject",
+            "description"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "TeamTaskMutationResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "value": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "number"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "pending"
+                    },
+                    {
+                      "type": "string",
+                      "const": "in_progress"
+                    },
+                    {
+                      "type": "string",
+                      "const": "completed"
+                    },
+                    {
+                      "type": "string",
+                      "const": "deleted"
+                    }
+                  ]
+                },
+                "blockedBy": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "writeScopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ownerName": {
+                  "type": "string"
+                },
+                "ready": {
+                  "type": "boolean"
+                },
+                "writeScopeWarnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "revision",
+                "subject",
+                "description",
+                "status",
+                "blockedBy",
+                "writeScopes",
+                "ready",
+                "writeScopeWarnings"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "ok",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "team-task-conflict"
+                    },
+                    {
+                      "type": "string",
+                      "const": "team-rejected"
+                    }
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "UpdateTeamTaskRequest": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string"
+        },
+        "expectedRevision": {
+          "type": "number"
+        },
+        "action": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "complete"
+            },
+            {
+              "type": "string",
+              "const": "edit"
+            },
+            {
+              "type": "string",
+              "const": "claim"
+            },
+            {
+              "type": "string",
+              "const": "release"
+            },
+            {
+              "type": "string",
+              "const": "set_dependencies"
+            },
+            {
+              "type": "string",
+              "const": "reopen"
+            },
+            {
+              "type": "string",
+              "const": "reassign"
+            },
+            {
+              "type": "string",
+              "const": "delete"
+            }
+          ]
+        },
+        "subject": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "blockedBy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "writeScopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "owner": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "taskId",
+        "expectedRevision",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "AgentTeamsUpdateTaskArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "taskId": {
+              "type": "string"
+            },
+            "expectedRevision": {
+              "type": "number"
+            },
+            "action": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "complete"
+                },
+                {
+                  "type": "string",
+                  "const": "edit"
+                },
+                {
+                  "type": "string",
+                  "const": "claim"
+                },
+                {
+                  "type": "string",
+                  "const": "release"
+                },
+                {
+                  "type": "string",
+                  "const": "set_dependencies"
+                },
+                {
+                  "type": "string",
+                  "const": "reopen"
+                },
+                {
+                  "type": "string",
+                  "const": "reassign"
+                },
+                {
+                  "type": "string",
+                  "const": "delete"
+                }
+              ]
+            },
+            "subject": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "blockedBy": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "writeScopes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "owner": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskId",
+            "expectedRevision",
+            "action"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "AgentTeamsViewArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId"
+      ],
+      "additionalProperties": false
+    },
+    "TeamView": {
+      "type": "object",
+      "properties": {
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "role": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "lead"
+                  },
+                  {
+                    "type": "string",
+                    "const": "teammate"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "running"
+                  },
+                  {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "idle"
+                  },
+                  {
+                    "type": "string",
+                    "const": "inactive"
+                  },
+                  {
+                    "type": "string",
+                    "const": "provisioning"
+                  }
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "context": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "fresh"
+                  },
+                  {
+                    "type": "string",
+                    "const": "fork"
+                  }
+                ]
+              },
+              "model": {
+                "type": "string"
+              },
+              "diagnostics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "role",
+              "status",
+              "diagnostics"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "number"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "pending"
+                  },
+                  {
+                    "type": "string",
+                    "const": "in_progress"
+                  },
+                  {
+                    "type": "string",
+                    "const": "completed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "deleted"
+                  }
+                ]
+              },
+              "blockedBy": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "writeScopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "ownerName": {
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "writeScopeWarnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "revision",
+              "subject",
+              "description",
+              "status",
+              "blockedBy",
+              "writeScopes",
+              "ready",
+              "writeScopeWarnings"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "members",
+        "tasks"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

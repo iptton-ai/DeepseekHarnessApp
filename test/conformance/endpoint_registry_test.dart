@@ -1,5 +1,5 @@
 // Conformance: App 的 alpha 端点翻译层 ↔ tool/codegen/schemas 导出的 typert
-// 端点注册表(dsh 0.1.6-alpha.1,stage 1 export-schemas.mjs 从安装版 dsh 的
+// 端点注册表(dsh 0.1.6-alpha.2,stage 1 export-schemas.mjs 从安装版 dsh 的
 // lib/typert.host.js 运行时贡献导出)。
 //
 // lib/wire/generated 仍钉 0.1.1-rc.2 契约(generate_dart.dart STAGE-2 HOLD:
@@ -32,7 +32,7 @@ void main() {
   final byName = {for (final e in endpoints) e.endpoint: e};
 
   test('registry pin: exported from the installed dsh (bump on upgrade)', () {
-    expect(manifest['dshVersion'] as String, '0.1.6-alpha.1');
+    expect(manifest['dshVersion'] as String, '0.1.6-alpha.2');
     expect(manifest['source'] as String, 'typert-runtime');
   });
 
@@ -45,11 +45,13 @@ void main() {
     final streams =
         endpoints.where((e) => e.mode == 'stream').map((e) => e.endpoint).toList()..sort();
     // 0.1.5-alpha.1 新增 workspaceFiles/changes 流;0.1.6-alpha.1 新增
-    // terminal/follow(web 终端面板后端,新包 dsh-api-terminal-controller)。
+    // terminal/follow(web 终端面板后端,新包 dsh-api-terminal-controller);
+    // 0.1.6-alpha.2 新增 terminal/retain(终端保留流,帧 type:'retained')。
     expect(streams, [
       'session/control',
       'session/follow',
       'terminal/follow',
+      'terminal/retain',
       'workspace/follow',
       'workspaceFiles/changes',
     ]);
@@ -299,6 +301,78 @@ void main() {
       (putReq['properties'] as Map<String, dynamic>).containsKey('category'),
       isTrue,
     );
+  });
+
+  test('0.1.6-alpha.2 additions registered but uncalled', () {
+    // 新增 14 端点:agentTeams/*(experimental 包正式进 typert 注册表;
+    // wire 参数名 agentId,App 团队面板已手写翻译)、officeToPdf/*(office
+    // 转 PDF)、pluginManager/*(插件安装管理八件)、terminal/retain(终端保留
+    // pluginManager/setPluginEnabled etc 八件)、terminal/retain(终端保留
+    // 流,帧 type:'retained')。App 均无调用方,只钉在册。
+    final additions = <String, (String, List<String>)>{
+      'agentTeams/createTask': ('unary', <String>['agentId', 'request']),
+      'agentTeams/updateTask': ('unary', <String>['agentId', 'request']),
+      'agentTeams/view': ('unary', <String>['agentId']),
+      'officeToPdf/generation': ('unary', <String>[]),
+      'officeToPdf/render':
+          ('unary', <String>['workspaceFileScopeId', 'path', 'priority']),
+      'pluginManager/cancelInstall': ('unary', <String>['requestId']),
+      'pluginManager/inspect': ('unary', <String>['spec']),
+      'pluginManager/installBundle': ('unary', <String>['spec', 'options']),
+      'pluginManager/listBundles': ('unary', <String>[]),
+      'pluginManager/listPlugins': ('unary', <String>[]),
+      'pluginManager/removeBundle': ('unary', <String>['name']),
+      'pluginManager/setBundleEnabled': ('unary', <String>['name', 'enabled']),
+      'pluginManager/setPluginEnabled': ('unary', <String>['id', 'enabled']),
+      'terminal/retain': ('stream', <String>['sessionId', 'id']),
+    };
+    for (final e in additions.entries) {
+      final entry = byName[e.key];
+      expect(entry, isNotNull, reason: '${e.key} expected in registry');
+      expect(entry!.mode, e.value.$1, reason: e.key);
+      expect(entry.params, e.value.$2, reason: '${e.key} wire params drifted');
+    }
+  });
+
+  test('0.1.6-alpha.2 breaking drift: queue control frames retired, inbox projection', () {
+    // SessionControlFrame baseline 的 value 不再含 queues,anyOf 也删掉了
+    // type:'queue' 变体 —— pending 输入改走持久 inbox 投影
+    // ({'next-turn': [...], 'next-step': [...]})。App 在 connection 合成层
+    // 把 inbox 投影映射回旧 MuxFrameSessionQueue(next-turn=queued、
+    // next-step=steering),下游 store/UI 零改动。本测试钉死新形状。
+    final domain = jsonDecode(
+            File('tool/codegen/schemas/api-session-controller.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final schemas = domain['schemas'] as Map<String, dynamic>;
+    final frame = schemas['SessionControlFrame'] as Map<String, dynamic>;
+    final variants = (frame['anyOf'] as List).cast<Map<String, dynamic>>();
+    final baseline = variants
+        .firstWhere((v) => ((v['properties'] as Map<String, dynamic>)['type']
+                as Map<String, dynamic>)['const'] ==
+            'baseline');
+    final valueProps = (((baseline['properties'] as Map<String, dynamic>)['value']
+            as Map<String, dynamic>)['properties'] as Map<String, dynamic>);
+    expect(valueProps.containsKey('queues'), isFalse,
+        reason: 'queues 已退役,pending 输入走 inbox 投影');
+    expect(valueProps.containsKey('jobs'), isTrue);
+    expect(valueProps.containsKey('projections'), isTrue);
+    final queueVariant = variants.any((v) =>
+        ((v['properties'] as Map<String, dynamic>)['type']
+                as Map<String, dynamic>)['const'] ==
+        'queue');
+    expect(queueVariant, isFalse, reason: "type:'queue' 控制帧已删除");
+    // updateQueue 调用面仍可用:sessionId+itemId+action 信封未变。
+    final updateReq = schemas['SessionUpdateQueueRequest'] as Map<String, dynamic>;
+    expect((updateReq['required'] as List).cast<String>(),
+        <String>['sessionId', 'itemId', 'action']);
+    final actions = ((updateReq['properties']
+            as Map<String, dynamic>)['action'] as Map<String, dynamic>)['anyOf'] as List;
+    final kinds = <String>{
+      for (final a in actions.cast<Map<String, dynamic>>())
+        ((a['properties'] as Map<String, dynamic>)['kind']
+            as Map<String, dynamic>)['const'] as String,
+    };
+    expect(kinds, containsAll(<String>['edit', 'remove', 'steer']));
   });
 
   test('0.1.6-alpha.1 additions registered but uncalled', () {

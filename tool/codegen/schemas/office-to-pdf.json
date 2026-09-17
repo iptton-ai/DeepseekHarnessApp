@@ -1,0 +1,98 @@
+{
+  "module": "office-to-pdf",
+  "dshVersion": "0.1.6-alpha.2",
+  "schemas": {
+    "OfficeToPdfGeneration": {
+      "type": "string"
+    },
+    "SessionId": {
+      "type": "string"
+    },
+    "officeToPdf/render:path": {
+      "type": "string"
+    },
+    "OfficeToPdfPriority": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "foreground"
+        },
+        {
+          "type": "string",
+          "const": "background"
+        }
+      ]
+    },
+    "OfficeToPdfRenderArgs": {
+      "type": "object",
+      "properties": {
+        "workspaceFileScopeId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "foreground"
+            },
+            {
+              "type": "string",
+              "const": "background"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "priority",
+        "workspaceFileScopeId"
+      ],
+      "additionalProperties": false
+    },
+    "RenderedDocumentBytes": {
+      "type": "object",
+      "properties": {
+        "missingFonts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "generation": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "number"
+        },
+        "data": {
+          "type": "string"
+        },
+        "eof": {
+          "type": "boolean"
+        },
+        "absolutePath": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "missingFonts",
+        "generation",
+        "offset",
+        "data",
+        "eof",
+        "absolutePath",
+        "version"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

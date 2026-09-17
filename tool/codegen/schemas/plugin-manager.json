@@ -1,0 +1,770 @@
+{
+  "module": "plugin-manager",
+  "dshVersion": "0.1.6-alpha.2",
+  "schemas": {
+    "PluginInstallRequestId": {
+      "type": "string"
+    },
+    "PluginManagerCancelInstallArgs": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId"
+      ],
+      "additionalProperties": false
+    },
+    "PluginInstallCancellation": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "cancelled"
+            },
+            {
+              "type": "string",
+              "const": "not-running"
+            },
+            {
+              "type": "string",
+              "const": "too-late"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "pluginManager/inspect:spec": {
+      "type": "string"
+    },
+    "PluginManagerInspectArgs": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "spec"
+      ],
+      "additionalProperties": false
+    },
+    "PluginSpecInspection": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "accepted"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "registry"
+                },
+                {
+                  "type": "string",
+                  "const": "path"
+                },
+                {
+                  "type": "string",
+                  "const": "git"
+                },
+                {
+                  "type": "string",
+                  "const": "tarball"
+                }
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "bundle": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "type": "boolean",
+                  "const": true
+                }
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "kind",
+            "bundle"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "refused"
+            },
+            "problem": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "invalid-spec"
+                },
+                {
+                  "type": "string",
+                  "const": "already-installed"
+                },
+                {
+                  "type": "string",
+                  "const": "not-found"
+                },
+                {
+                  "type": "string",
+                  "const": "not-a-package"
+                },
+                {
+                  "type": "string",
+                  "const": "not-a-bundle"
+                },
+                {
+                  "type": "string",
+                  "const": "network"
+                },
+                {
+                  "type": "string",
+                  "const": "unknown"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "problem",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "pluginManager/installBundle:spec": {
+      "type": "string"
+    },
+    "InstallBundleOptions": {
+      "anyOf": [
+        {},
+        {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "approvedBuilds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PluginManagerInstallBundleArgs": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {},
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "requestId": {
+                  "type": "string"
+                },
+                "approvedBuilds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "options",
+        "spec"
+      ],
+      "additionalProperties": false
+    },
+    "ChangeResult": {
+      "type": "object",
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "application": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "failed"
+            },
+            {
+              "type": "string",
+              "const": "cancelled"
+            },
+            {
+              "type": "string",
+              "const": "applied"
+            },
+            {
+              "type": "string",
+              "const": "restart-required"
+            },
+            {
+              "type": "string",
+              "const": "overridden"
+            }
+          ]
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "remove"
+            },
+            {
+              "type": "string",
+              "const": "install"
+            },
+            {
+              "type": "string",
+              "const": "enable"
+            }
+          ]
+        },
+        "target": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "management-required"
+                },
+                {
+                  "type": "string",
+                  "const": "unaddressable"
+                },
+                {
+                  "type": "string",
+                  "const": "unknown-plugin"
+                },
+                {
+                  "type": "string",
+                  "const": "invalid-spec"
+                },
+                {
+                  "type": "string",
+                  "const": "ambiguous-install"
+                },
+                {
+                  "type": "string",
+                  "const": "not-bundle"
+                },
+                {
+                  "type": "string",
+                  "const": "not-removable"
+                },
+                {
+                  "type": "string",
+                  "const": "stop-profile"
+                },
+                {
+                  "type": "string",
+                  "const": "bundle-in-use"
+                },
+                {
+                  "type": "string",
+                  "const": "stale-approval"
+                },
+                {
+                  "type": "string",
+                  "const": "operation-error"
+                }
+              ]
+            },
+            "diagnostic": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "packageResult": {
+          "type": "object",
+          "properties": {
+            "exitCode": {
+              "type": "number"
+            },
+            "output": {
+              "type": "string"
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "logPath": {
+              "type": "string"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "not-found"
+                },
+                {
+                  "type": "string",
+                  "const": "network"
+                },
+                {
+                  "type": "string",
+                  "const": "unknown"
+                },
+                {
+                  "type": "string",
+                  "const": "pnpm-missing"
+                },
+                {
+                  "type": "string",
+                  "const": "timeout"
+                },
+                {
+                  "type": "string",
+                  "const": "no-matching-version"
+                },
+                {
+                  "type": "string",
+                  "const": "disk-full"
+                },
+                {
+                  "type": "string",
+                  "const": "permission"
+                },
+                {
+                  "type": "string",
+                  "const": "build-blocked"
+                },
+                {
+                  "type": "string",
+                  "const": "integrity"
+                }
+              ]
+            }
+          },
+          "required": [
+            "exitCode",
+            "output",
+            "truncated",
+            "logPath"
+          ],
+          "additionalProperties": false
+        },
+        "bundle": {
+          "type": "string"
+        },
+        "pendingBuilds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "approvedBuilds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "changed",
+        "application",
+        "stage",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "pluginManager/listBundles:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "removable": {
+            "type": "boolean"
+          },
+          "readOnlyReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "management-required"
+              },
+              {
+                "type": "string",
+                "const": "unaddressable"
+              }
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "management-required"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unaddressable"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unknown-plugin"
+                  },
+                  {
+                    "type": "string",
+                    "const": "invalid-spec"
+                  },
+                  {
+                    "type": "string",
+                    "const": "ambiguous-install"
+                  },
+                  {
+                    "type": "string",
+                    "const": "not-bundle"
+                  },
+                  {
+                    "type": "string",
+                    "const": "not-removable"
+                  },
+                  {
+                    "type": "string",
+                    "const": "stop-profile"
+                  },
+                  {
+                    "type": "string",
+                    "const": "bundle-in-use"
+                  },
+                  {
+                    "type": "string",
+                    "const": "stale-approval"
+                  },
+                  {
+                    "type": "string",
+                    "const": "operation-error"
+                  }
+                ]
+              },
+              "diagnostic": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rowId": {
+                  "type": "string"
+                },
+                "moduleName": {
+                  "type": "string"
+                },
+                "entryId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "rowId",
+                "moduleName"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "overrides": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "installed",
+          "optional",
+          "removable",
+          "rows",
+          "overrides"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pluginManager/listPlugins:result": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "entryId": {
+                "type": "string"
+              },
+              "moduleName": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "fiberPhase": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "const": "pending"
+                  },
+                  {
+                    "type": "string",
+                    "const": "active"
+                  },
+                  {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "loading"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unloading"
+                  }
+                ]
+              },
+              "patchId": {
+                "type": "string"
+              },
+              "readOnlyReason": {
+                "not": {}
+              }
+            },
+            "required": [
+              "entryId",
+              "moduleName",
+              "enabled",
+              "fiberPhase",
+              "patchId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "entryId": {
+                "type": "string"
+              },
+              "moduleName": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "fiberPhase": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "const": "pending"
+                  },
+                  {
+                    "type": "string",
+                    "const": "active"
+                  },
+                  {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "loading"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unloading"
+                  }
+                ]
+              },
+              "patchId": {
+                "not": {}
+              },
+              "readOnlyReason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "management-required"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unaddressable"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "entryId",
+              "moduleName",
+              "enabled",
+              "fiberPhase",
+              "readOnlyReason"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "pluginManager/removeBundle:name": {
+      "type": "string"
+    },
+    "PluginManagerRemoveBundleArgs": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "pluginManager/setBundleEnabled:name": {
+      "type": "string"
+    },
+    "pluginManager/setBundleEnabled:enabled": {
+      "type": "boolean"
+    },
+    "PluginManagerSetBundleEnabledArgs": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "PluginEntryId": {
+      "type": "string"
+    },
+    "pluginManager/setPluginEnabled:enabled": {
+      "type": "boolean"
+    },
+    "PluginManagerSetPluginEnabledArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

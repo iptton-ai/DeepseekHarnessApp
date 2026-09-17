@@ -1,6 +1,6 @@
 {
   "module": "client-file-upload",
-  "dshVersion": "0.1.6-alpha.1",
+  "dshVersion": "0.1.6-alpha.2",
   "schemas": {
     "SessionId": {
       "type": "string"

@@ -54,6 +54,57 @@ void main() {
     expect((frame as MuxFrameSessionQueue).items, hasLength(1));
   });
 
+  test(r'dsh 0.1.6-alpha.2: inbox 投影合成旧 queue 帧(next-turn=queued / next-step=steering)',
+      () async {
+    controller.start();
+    await controller.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.ready)
+        .timeout(const Duration(seconds: 3));
+    final frameFuture = controller.muxFrames
+        .firstWhere((f) => f is MuxFrameSessionQueue)
+        .timeout(const Duration(seconds: 3));
+    // alpha.2 起宿主不再发 type:'queue' 控制帧,pending 输入走持久
+    // 'inbox' 投影({'next-turn','next-step'});connection 合成层映射回旧
+    // MuxFrameSessionQueue(整值收敛,空 inbox 也发 = 清场)。
+    host.pushProjectionFrame(
+      sessionId: 'session-inbox-test',
+      key: 'inbox',
+      seq: 7,
+      value: <String, dynamic>{
+        'next-turn': <Map<String, dynamic>>[
+          {
+            'id': 'i1',
+            'role': 'user',
+            'content': [
+              {'type': 'text', 'text': '排队的输入'},
+            ],
+          },
+        ],
+        'next-step': <Map<String, dynamic>>[
+          {
+            'id': 'i2',
+            'role': 'user',
+            'content': [
+              {'type': 'text', 'text': '插话'},
+            ],
+          },
+        ],
+      },
+    );
+    final frame = (await frameFuture) as MuxFrameSessionQueue;
+    expect(frame.sessionId, 'session-inbox-test');
+    expect(frame.items, hasLength(2));
+    expect(frame.items[0]['placement'], 'queued');
+    expect(frame.items[0]['id'], 'i1');
+    expect(frame.items[1]['placement'], 'steering');
+    expect(frame.items[1]['id'], 'i2');
+    // item.message 保持原 UserMessage(预览读 message.content)。
+    expect(
+      ((frame.items[0]['message'] as Map)['content'] as List).first['type'],
+      'text',
+    );
+  });
+
   test('unplug one socket: generation invalidates and rebuilds', () async {
     controller.start();
     final ready1 = await controller.snapshots
