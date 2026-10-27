@@ -385,11 +385,20 @@ export class MobileScannerPlugin implements FlutterPlugin, MethodCallHandler, Ab
     } else {
       customScan.closeFlashLight()
     }
-    customScan.setZoom(this.initialZoom)
-    if (this.autoZoom) {
-      customScan.setAutoZoomEnabled(true)
-    } else {
-      customScan.setAutoZoomEnabled(false)
+    // PATCH 2(见 PATCHES.md):变焦是可选增强,失败不得杀死相机启动。
+    // HarmonyOS 7.0(SLG-W50/API 26)实机:相机流尚未就绪或设备不支持变焦时,
+    // customScan.setZoom 稳定抛 1000500001 "Internal error. Camera setZoom failed.",
+    // 原实现让它沿 startCameraWithRetry 逐次重试后上报 CAMERA_START_FAILED,
+    // Dart 侧折 genericError —— 扫码页永远起不来。降级为记日志,zoom 取相机默认值。
+    try {
+      customScan.setZoom(this.initialZoom)
+      if (this.autoZoom) {
+        customScan.setAutoZoomEnabled(true)
+      } else {
+        customScan.setAutoZoomEnabled(false)
+      }
+    } catch (err) {
+      Log.e(TAG, `setZoom failed (non-fatal): ${err.message}`)
     }
     this.publishEvent({
       name: 'torchState',

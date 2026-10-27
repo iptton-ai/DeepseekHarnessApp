@@ -41,3 +41,26 @@ CPF-Flutter fork 无 br_v9.1.1_ohos 分支。若未来上游/fork 发布带等�
   包 try/catch,防异步回调内抛错逃逸成未处理 rejection。
 
 不改动 Dart 层(lib/ 与上游 7.1.4 逐字节一致)。
+
+## Patch 2:setZoom 失败降级为非致命(2026-10-27)
+
+文件:`ohos/src/main/ets/MobileScannerPlugin.ets`
+
+背景(2026-10-27 真机实锤,SLG-W50/HarmonyOS 7.0.0.109 API 26;注意 ≠ Patch 1 验证机
+MatePad/HarmonyOS 6.1):`startCamera()` 里 `customScan.setZoom(this.initialZoom)`
+稳定抛 ScanKit 1000500001 "Internal error. Camera setZoom failed."(官方错误码表
+释义:相机异常/扫码相机流未启动)。`startScan()` 用回调式 `customScan.start(...)`
+不等相机流就绪即返回,setZoom 紧随其后 —— 两个可能成因都指向同一处理:
+①HarmonyOS 7.0 严格化「setZoom 必须在相机流启动后」的时序(6.1 宽容);
+②该设备相机不支持变焦(定焦模组 setZoom 恒炸)。每次尝试、跨重启均复现。
+
+表现:Patch 1 的重试 4 次全败 → `CAMERA_START_FAILED` → Dart 折
+`MobileScannerException(genericError)` → 扫码页 errorBuilder 永远显示
+"相机不可用 genericError"(不再黑屏,但相机永远起不来)。
+
+补丁内容:`startCamera()` 中 `customScan.setZoom` / `customScan.setAutoZoomEnabled`
+包 try/catch,失败仅 `Log.e` 记日志、继续启动 —— 变焦是可选增强,`initialZoom`
+缺省 1 即相机默认值,App 未显式传 initialZoom/autoZoom,降级零感知。
+手电筒/焦点等其余 customScan 控制保持原样(本机未观测到失败)。
+
+不改动 Dart 层。
