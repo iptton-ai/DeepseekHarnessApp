@@ -37,6 +37,12 @@ class PairingDa implements PairingL10n {
   String get orManualPairing => 'Eller parr manuelt';
 
   @override
+  String detectedInviteHint(String target) => 'Invitation fundet · $target';
+
+  @override
+  String get detectedInviteAction => 'Forbind';
+
+  @override
   String get gatewayLabel => 'Gateway-adresse (manuel parring)';
 
   @override

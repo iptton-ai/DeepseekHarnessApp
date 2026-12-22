@@ -39,6 +39,12 @@ class PairingEl implements PairingL10n {
   String get orManualPairing => 'Ή χειροκίνητη σύζευξη';
 
   @override
+  String detectedInviteHint(String target) => 'Εντοπίστηκε πρόσκληση · $target';
+
+  @override
+  String get detectedInviteAction => 'Σύνδεση';
+
+  @override
   String get gatewayLabel => 'Διεύθυνση gateway (χειροκίνητη σύζευξη)';
 
   @override

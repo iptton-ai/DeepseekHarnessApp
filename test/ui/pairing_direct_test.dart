@@ -70,7 +70,7 @@ void _mockClipboard(WidgetTester tester, String text) {
 }
 
 void main() {
-  testWidgets('粘贴直连邀请:直连卡出现,确认回调携带桥地址与钥匙', (tester) async {
+  testWidgets('粘贴直连邀请:自动直连回调携带桥地址与钥匙(免二次点击)', (tester) async {
     final invite =
         'dshapp-direct://connect?u=http%3A%2F%2F100.64.0.5%3A47816&k=$_kKey&l=mac-mini';
     _mockClipboard(tester, invite);
@@ -78,15 +78,12 @@ void main() {
     RemoteLoginSuccess? received;
 
     await _pump(tester, pairing: pairing, onDone: (s) async => received = s);
-    // 桌面形态无扫码包 → 按钮文案为粘贴。
+    await tester.pump();
+    // 桌面形态无扫码包 → 点击主按钮粘贴即自动触发直连。
     await tester.tap(find.text('粘贴邀请配对(推荐)'));
     await tester.pump();
-
-    expect(find.text('直连'), findsOneWidget);
-    expect(find.textContaining('mac-mini'), findsOneWidget);
-
-    await tester.tap(find.text('直连连接'));
     await tester.pump();
+
     expect(received, isNotNull);
     expect(received!.baseUri, Uri.parse('http://100.64.0.5:47816'));
     expect(received!.token, '');

@@ -40,6 +40,12 @@ class PairingPl implements PairingL10n {
   String get orManualPairing => 'Lub parowanie ręczne';
 
   @override
+  String detectedInviteHint(String target) => 'Wykryto zaproszenie · $target';
+
+  @override
+  String get detectedInviteAction => 'Połącz';
+
+  @override
   String get gatewayLabel => 'Adres bramy (parowanie ręczne)';
 
   @override

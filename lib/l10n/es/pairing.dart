@@ -38,6 +38,12 @@ class PairingEs implements PairingL10n {
   String get orManualPairing => 'O emparejar manualmente';
 
   @override
+  String detectedInviteHint(String target) => 'Invitación detectada · $target';
+
+  @override
+  String get detectedInviteAction => 'Conectar';
+
+  @override
   String get gatewayLabel => 'Dirección del gateway (emparejamiento manual)';
 
   @override

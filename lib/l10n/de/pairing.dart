@@ -38,6 +38,12 @@ class PairingDe implements PairingL10n {
   String get orManualPairing => 'Oder manuell koppeln';
 
   @override
+  String detectedInviteHint(String target) => 'Einladung erkannt · $target';
+
+  @override
+  String get detectedInviteAction => 'Verbinden';
+
+  @override
   String get gatewayLabel => 'Gateway-Adresse (manuelle Kopplung)';
 
   @override

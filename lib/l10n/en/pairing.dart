@@ -35,6 +35,12 @@ class PairingEn implements PairingL10n {
   String get orManualPairing => 'Or pair manually';
 
   @override
+  String detectedInviteHint(String target) => 'Invite detected · $target';
+
+  @override
+  String get detectedInviteAction => 'Connect';
+
+  @override
   String get gatewayLabel => 'Gateway address (manual pairing)';
 
   @override

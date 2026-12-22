@@ -38,6 +38,12 @@ class PairingFr implements PairingL10n {
   String get orManualPairing => "Ou appairer manuellement";
 
   @override
+  String detectedInviteHint(String target) => 'Invitation détectée · $target';
+
+  @override
+  String get detectedInviteAction => 'Connecter';
+
+  @override
   String get gatewayLabel => "Adresse de la passerelle (appairage manuel)";
 
   @override

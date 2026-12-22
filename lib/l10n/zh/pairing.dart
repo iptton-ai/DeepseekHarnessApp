@@ -30,6 +30,12 @@ class PairingZh implements PairingL10n {
   String get orManualPairing => '或 手动配对';
 
   @override
+  String detectedInviteHint(String target) => '检测到邀请 · $target';
+
+  @override
+  String get detectedInviteAction => '一键连接';
+
+  @override
   String get gatewayLabel => '网关地址(手动配对用)';
 
   @override

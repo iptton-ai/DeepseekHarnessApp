@@ -38,6 +38,12 @@ class PairingIt implements PairingL10n {
   String get orManualPairing => "Oppure abbina manualmente";
 
   @override
+  String detectedInviteHint(String target) => 'Invito rilevato · $target';
+
+  @override
+  String get detectedInviteAction => 'Connetti';
+
+  @override
   String get gatewayLabel => "Indirizzo del gateway (abbinamento manuale)";
 
   @override

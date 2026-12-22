@@ -119,6 +119,17 @@ const _offerB = {
   'expires_at': 1999999999,
 };
 
+Future<void> expandManual(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const Key('manual-pairing-section')));
+  await tester.tap(find.byKey(const Key('manual-pairing-section')));
+  await tester.pumpAndSettle();
+  final btn = find.text('生成配对码');
+  if (btn.evaluate().isNotEmpty) {
+    await tester.ensureVisible(btn);
+    await tester.pumpAndSettle();
+  }
+}
+
 Future<void> pumpPage(
   WidgetTester tester, {
   required RemotePairing pairing,
@@ -181,7 +192,8 @@ void main() {
     await tester.pump();
     expect(find.text('本机名称 · 我的手机'), findsOneWidget);
 
-    // 发起配对 → 上报改名后的设备名(发起后进入等待屏,名称行不在)。
+    // 发起配对 → 展开手动区后上报改名后的设备名(发起后进入等待屏,名称行不在)。
+    await expandManual(tester);
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
     expect(pairing.lastDevice, '我的手机');
@@ -192,6 +204,7 @@ void main() {
       const PairPollResult(status: PairPollStatus.waiting, offers: []),
     ]);
     await pumpPage(tester, pairing: bare, onDone: (_) async {});
+    await expandManual(tester);
     expect(find.text('生成配对码'), findsOneWidget);
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
@@ -215,6 +228,7 @@ void main() {
     RemoteLoginSuccess? received;
 
     await pumpPage(tester, pairing: pairing, onDone: (s) async => received = s);
+    await expandManual(tester);
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
 
@@ -253,6 +267,7 @@ void main() {
     ]);
     await pumpPage(tester, pairing: pairing, onDone: (_) async {});
 
+    await expandManual(tester);
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
     await tester.pump();
@@ -268,6 +283,7 @@ void main() {
     final pairing = _DelayedPollPairing();
     await pumpPage(tester, pairing: pairing, onDone: (_) async {});
 
+    await expandManual(tester);
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
     expect(pairing.pollCalls, 1);
@@ -295,6 +311,7 @@ void main() {
     final pairing = _DelayedPollPairing();
     await pumpPage(tester, pairing: pairing, onDone: (_) async {});
 
+    await expandManual(tester);
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
     expect(pairing.pollCalls, 1);
@@ -315,6 +332,7 @@ void main() {
       PairPollResult(status: PairPollStatus.waiting, offers: []),
     ]);
     await pumpPage(tester, pairing: pairing, onDone: (_) async {});
+    await expandManual(tester);
     await tester.enterText(find.byType(TextField), 'ftp://dsh.example.com');
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
@@ -448,12 +466,61 @@ void main() {
       ),
     ]);
     await pumpPage(tester, pairing: pairing, onDone: (_) async {});
+    await expandManual(tester);
     await tester.tap(find.text('生成配对码'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 100));
     final card = tester.getSize(find.byType(Card).first);
     expect(card.height, greaterThanOrEqualTo(56));
+  });
+
+  testWidgets('扫码锚定唯一命中自动确认,无需二次人工点击', (tester) async {
+    const inviteUrl =
+        'https://dsh.example.com/pair#c=ABCDEFGHJK&h=ABC234&l=mac-mini';
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.getData') {
+          return <String, Object>{'text': inviteUrl};
+        }
+        return null;
+      },
+    );
+    final pairing = _FakePairing([
+      PairPollResult(
+        status: PairPollStatus.offers,
+        offers: [PairOfferView.fromJson(_offerA)], // 唯一命中 ABC234
+      ),
+    ]);
+    RemoteLoginSuccess? received;
+
+    await pumpPage(tester, pairing: pairing, onDone: (s) async => received = s);
+    await tester.pump();
+    // 首屏自动检测剪贴板邀请横幅
+    expect(find.byKey(const Key('clipboard-invite-banner')), findsOneWidget);
+    await tester.tap(find.text('一键连接'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(pairing.confirmedOffer?.hostCode, 'ABC234');
+    expect(received?.token, 'tok-ok');
+  });
+
+  testWidgets('首屏手动配对默认折叠', (tester) async {
+    await pumpPage(
+      tester,
+      pairing: _FakePairing(const [
+        PairPollResult(status: PairPollStatus.waiting, offers: []),
+      ]),
+      onDone: (_) async {},
+    );
+    await tester.pump();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('生成配对码'), findsNothing);
+    await expandManual(tester);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('生成配对码'), findsOneWidget);
   });
 
   testWidgets('otherHosts:切换入口按机器名展示,点击回调 hostId(令牌失效重配场景)', (tester) async {

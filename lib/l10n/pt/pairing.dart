@@ -38,6 +38,12 @@ class PairingPt implements PairingL10n {
   String get orManualPairing => 'Ou emparelhar manualmente';
 
   @override
+  String detectedInviteHint(String target) => 'Convite detetado · $target';
+
+  @override
+  String get detectedInviteAction => 'Ligar';
+
+  @override
   String get gatewayLabel => 'Endereço do gateway (emparelhamento manual)';
 
   @override

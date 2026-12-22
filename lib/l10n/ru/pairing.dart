@@ -39,6 +39,12 @@ class PairingRu implements PairingL10n {
   String get orManualPairing => 'Или сопряжение вручную';
 
   @override
+  String detectedInviteHint(String target) => 'Найдено приглашение · $target';
+
+  @override
+  String get detectedInviteAction => 'Подключить';
+
+  @override
   String get gatewayLabel => 'Адрес шлюза (для ручного сопряжения)';
 
   @override

@@ -40,6 +40,12 @@ class PairingUk implements PairingL10n {
   String get orManualPairing => 'Або спарювання вручну';
 
   @override
+  String detectedInviteHint(String target) => 'Знайдено запрошення · $target';
+
+  @override
+  String get detectedInviteAction => 'Підключити';
+
+  @override
   String get gatewayLabel => 'Адреса шлюзу (для ручного спарювання)';
 
   @override

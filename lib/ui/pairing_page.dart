@@ -103,7 +103,7 @@ class _NoticeBanner extends StatelessWidget {
 
 enum _Stage { url, waiting, offers, confirming, done }
 
-class _PairingPageState extends State<PairingPage> {
+class _PairingPageState extends State<PairingPage> with WidgetsBindingObserver {
   late final TextEditingController _url;
   _Stage _stage = _Stage.url;
   bool _busy = false;
@@ -115,6 +115,13 @@ class _PairingPageState extends State<PairingPage> {
   PairingSession? _session;
   List<PairOfferView> _offers = const [];
   Timer? _pollTimer;
+
+  /// 剪贴板中探测到的有效邀请(仅用于首屏一键横幅,不主动抢连)。
+  String? _clipboardInviteText;
+  String? _clipboardInviteTarget;
+
+  /// 手动配对区是否展开(默认折叠,让首屏聚焦扫码/粘贴主入口)。
+  bool _manualExpanded = false;
 
   /// 每次建立/取消/失效配对会话都会推进。异步回包只有 epoch 与 session
   /// 身份都仍匹配时才可落 UI，避免旧请求复活已取消的页面。
@@ -140,15 +147,69 @@ class _PairingPageState extends State<PairingPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _url = TextEditingController(text: widget.initialUrl);
+    unawaited(_checkClipboardInvite());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _stage == _Stage.url) {
+      unawaited(_checkClipboardInvite());
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sessionEpoch += 1;
     _pollTimer?.cancel();
     _url.dispose();
     super.dispose();
+  }
+
+  /// 非阻塞只读检查剪贴板:若包含合法直连/配对邀请,在首屏展示一键横幅
+  /// (不自动发起连接,由用户点选确认)。测试或无剪贴板环境异常静默忽略。
+  Future<void> _checkClipboardInvite() async {
+    String? raw;
+    try {
+      raw = (await Clipboard.getData('text/plain'))?.text;
+    } on Object {
+      return;
+    }
+    if (!mounted || raw == null || raw.trim().isEmpty) return;
+    final direct = parseDirectInvite(raw);
+    if (direct != null) {
+      final target = direct.label.isNotEmpty
+          ? direct.label
+          : direct.base.authority;
+      if (_clipboardInviteText != raw || _clipboardInviteTarget != target) {
+        setState(() {
+          _clipboardInviteText = raw;
+          _clipboardInviteTarget = target;
+        });
+      }
+      return;
+    }
+    final invite = parsePairInvite(raw, fallbackBase: _fallbackBase());
+    if (invite != null) {
+      final target = invite.label.isNotEmpty
+          ? invite.label
+          : invite.baseUri.authority;
+      if (_clipboardInviteText != raw || _clipboardInviteTarget != target) {
+        setState(() {
+          _clipboardInviteText = raw;
+          _clipboardInviteTarget = target;
+        });
+      }
+      return;
+    }
+    if (_clipboardInviteText != null) {
+      setState(() {
+        _clipboardInviteText = null;
+        _clipboardInviteTarget = null;
+      });
+    }
   }
 
   /// 判定是否有可用的扫码包支持。
@@ -186,13 +247,16 @@ class _PairingPageState extends State<PairingPage> {
   /// 应用邀请文本(扫码结果或剪贴板):直连邀请直接入簿连接,配对码邀请
   /// 直接以邀请码发起。
   Future<void> _applyInviteText(String text, {String? origin}) async {
-    // 直连邀请(dsh-mobile 直连桥二维码):不经网关,确认后立即连接。
+    // 直连邀请(dsh-mobile 直连桥二维码):不经网关,直接入簿连接;
+    // 若失败则保留直连卡供用户查看错误并重试。
     final direct = parseDirectInvite(text);
     if (direct != null) {
       _invalidateSession();
       _url.text = direct.base.toString();
       setState(() {
         _directInvite = direct;
+        _clipboardInviteText = null;
+        _clipboardInviteTarget = null;
         _session = null;
         _offers = const [];
         _stage = _Stage.url;
@@ -204,6 +268,7 @@ class _PairingPageState extends State<PairingPage> {
         _inviteLabel = '';
         _invitePsk = null;
       });
+      await _connectDirect();
       return;
     }
     final invite = parsePairInvite(text, fallbackBase: _fallbackBase());
@@ -356,11 +421,25 @@ class _PairingPageState extends State<PairingPage> {
             _offers = const [];
           });
         case PairPollStatus.offers:
+          final offers = result.offers;
+          // 扫码锚定且唯一命中:二维码本身已通过带外信道锚定 hostCode,
+          // 无需二次人工点确认;若存在多条或未匹配 offer 则保留告警列表。
+          if (_anchoredHostCode != null &&
+              offers.length == 1 &&
+              offers.first.hostCode == _anchoredHostCode) {
+            _resetPollFailures();
+            setState(() {
+              _stage = _Stage.offers;
+              _offers = offers;
+            });
+            await _confirm(offers.first);
+            return;
+          }
           setState(() {
             _resetPollFailures();
             _stage = _Stage.offers;
             // 数量相同也可能是 offer 被另一台主机替换，必须刷新内容。
-            _offers = result.offers;
+            _offers = offers;
           });
         case PairPollStatus.confirmed:
           // 令牌只经 confirm 发放;这里的 confirmed 是状态残留,提示重试。
@@ -569,12 +648,52 @@ class _PairingPageState extends State<PairingPage> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 20),
+        if (_clipboardInviteText != null &&
+            _clipboardInviteTarget != null &&
+            _directInvite == null) ...[
+          Card(
+            key: const Key('clipboard-invite-banner'),
+            margin: const EdgeInsets.only(bottom: 12),
+            color: scheme.primaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.content_paste_go_outlined,
+                    size: 18,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tr.pairing.detectedInviteHint(_clipboardInviteTarget!),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonal(
+                    onPressed: _busy
+                        ? null
+                        : () => _applyInviteText(_clipboardInviteText!),
+                    child: Text(tr.pairing.detectedInviteAction),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         // 方式一(推荐):扫码/粘贴邀请。二维码/邀请自带网关地址,发起时
         // 会覆盖手填地址(防「手机等 A 网关、Mac 去 B 网关应约」的错位),
-        // 故与手动输入分区展示,避免「扫了码却以为在用手填地址」的误解。
-        OutlinedButton.icon(
+        // 故作为唯一主按钮置于首屏核心区。
+        FilledButton.icon(
           onPressed: _busy ? null : _scanOrPaste,
-          style: OutlinedButton.styleFrom(
+          style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
           ),
           icon: Icon(hasScanner ? Icons.qr_code_scanner : Icons.content_paste),
@@ -592,8 +711,16 @@ class _PairingPageState extends State<PairingPage> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
-        // 直连邀请卡(dsh-mobile 直连桥二维码):免网关免配对码,确认即入簿
-        // 连接。钥匙经二维码带外携带,与扫码配对同一信任模型。
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.error, fontSize: 13),
+            ),
+          ),
+        // 直连邀请卡(自动直连失败时保留供查看与重试)。
         if (_directInvite != null) ...[
           const SizedBox(height: 16),
           Card(
@@ -644,25 +771,7 @@ class _PairingPageState extends State<PairingPage> {
             ),
           ),
         ],
-        const SizedBox(height: 20),
-        Text(
-          tr.pairing.orManualPairing,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _url,
-          enabled: !_busy,
-          autocorrect: false,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(
-            labelText: tr.pairing.gatewayLabel,
-            hintText: 'https://dsh.example.com',
-            helperText: tr.pairing.gatewayHelper,
-            helperMaxLines: 2,
-          ),
-        ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         // 本机名称:配对成功后会出现在宿主「已配对设备」表里;首次配对前
         // 就能改(store 未注入的旧形态不渲染)。
         if (widget.deviceName != null && widget.onSetDeviceName != null)
@@ -691,24 +800,48 @@ class _PairingPageState extends State<PairingPage> {
               ),
             ),
           ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              _error!,
-              style: TextStyle(color: scheme.error, fontSize: 13),
+        // 手动配对折叠区(默认收起,减少新手填错占位符网关的干扰)。
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: const Key('manual-pairing-section'),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(top: 4, bottom: 8),
+            initiallyExpanded: _manualExpanded,
+            onExpansionChanged: (v) => setState(() => _manualExpanded = v),
+            title: Text(
+              tr.pairing.orManualPairing,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
+            children: [
+              TextField(
+                controller: _url,
+                enabled: !_busy,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  labelText: tr.pairing.gatewayLabel,
+                  hintText: 'https://dsh.example.com',
+                  helperText: tr.pairing.gatewayHelper,
+                  helperMaxLines: 2,
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _busy ? null : _start,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                ),
+                child: _busyWhere == 'pair'
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(tr.pairing.generatePairingCode),
+              ),
+            ],
           ),
-        FilledButton(
-          onPressed: _busy ? null : _start,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          child: _busyWhere == 'pair'
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(tr.pairing.generatePairingCode),
         ),
         if (widget.otherHosts.isNotEmpty && widget.onSwitchHost != null) ...[
           const SizedBox(height: 24),

@@ -43,6 +43,12 @@ abstract class PairingL10n {
   /// 「手动配对」分隔标题。
   String get orManualPairing;
 
+  /// 剪贴板检测到可用邀请时的提示行:`检测到邀请 · {target}`。
+  String detectedInviteHint(String target);
+
+  /// 剪贴板检测到可用邀请时的一键连接按钮。
+  String get detectedInviteAction;
+
   /// 网关地址输入框 label。
   String get gatewayLabel;
 

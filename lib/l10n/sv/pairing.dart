@@ -37,6 +37,12 @@ class PairingSv implements PairingL10n {
   String get orManualPairing => 'Eller koppla ihop manuellt';
 
   @override
+  String detectedInviteHint(String target) => 'Inbjudan hittades · $target';
+
+  @override
+  String get detectedInviteAction => 'Anslut';
+
+  @override
   String get gatewayLabel => 'Gatewayadress (manuell parkoppling)';
 
   @override

@@ -39,6 +39,12 @@ class PairingNl implements PairingL10n {
   String get orManualPairing => 'Of handmatig koppelen';
 
   @override
+  String detectedInviteHint(String target) => 'Uitnodiging gedetecteerd · $target';
+
+  @override
+  String get detectedInviteAction => 'Verbinden';
+
+  @override
   String get gatewayLabel => 'Gatewayadres (handmatig koppelen)';
 
   @override
