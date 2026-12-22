@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # OHOS 依赖切换：通过仓库根 pubspec_overrides.yaml（gitignored）的存在与否，
-# 决定 OHOS fork 依赖五件套（mobile_scanner/url_launcher/image_picker/
-# flutter_webrtc/path_provider）走 pub.dev 原版（默认，Android/iOS/桌面）还是
+# 决定 OHOS fork 依赖四件套（mobile_scanner/url_launcher/image_picker/
+# path_provider）走 pub.dev 原版（默认，Android/iOS/桌面）还是
 # gitcode OHOS fork（mobile_scanner 为 vendored path 副本）。
 #
 # 实现已收敛到 tool/ohos_lib.sh（on/off 幂等 + 快照防污染）。

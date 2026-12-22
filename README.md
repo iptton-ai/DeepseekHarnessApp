@@ -41,10 +41,10 @@ Flutter 客户端
 
 ## 关键外部事实
 
-- DSH 安装位置:`~/.local/lib/node_modules/@deepseek-ai/dsh/`(版本 0.1.0-rc.6)
+- DSH 安装位置:`~/.local/lib/node_modules/@deepseek-ai/dsh/`(当前契约快照已适配 `0.1.6-alpha.2` / `0.3.0-rc.2`,详见 `docs/DSH-PROTOCOL.md`)
 - 本机 GUI:`http://127.0.0.1:3080`(dsh web 默认端口)
-- 部署形态分级:桌面同机 🟢 / 手机 LAN 🟢(M6.2 起网关可跑 Mac 本机,免服务器)/ 公网 🟢(M6 起:经自部署鉴权网关,见 docs/PLAN.md ADR-0006)
-- 服务端网关(现役):**[dsh-gateway-worker](https://github.com/iptton-ai/dsh-gateway-worker)(CF Worker)**,只做配对 + WebRTC 信令(Deploy Button 一键自部署,或指向运营者网关);Mac 侧配对/直连用 [dsh-mobile](https://github.com/iptton-ai/dsh-mobile) 插件。旧 Rust 网关 [dsh-mobile-gateway](https://github.com/iptton-ai/dsh-mobile-gateway) 已随 P2P 化退役(2026-08-28),`gateway/` submodule 仅存档。客户端默认地址是占位符,自用设备在配对页地址栏手输一次真实网关(或扫 dsh web 配对二维码自动带入;存凭证后不再问)
+- 部署形态分级:桌面同机 🟢 / 手机 LAN/Tailscale 直连桥 🟢(零中转)/ 公网 🟢(经自部署 CF Worker WS 中转网关 + 端到端加密)
+- 服务端网关(现役):**[dsh-gateway-worker](https://github.com/iptton-ai/dsh-gateway-worker)(CF Worker)**,提供配对 + WS 中转透传(Deploy Button 一键自部署,或指向运营者网关);Mac 侧配对/直连用 [dsh-mobile](https://github.com/iptton-ai/dsh-mobile) 插件。旧 Rust 网关 [dsh-mobile-gateway](https://github.com/iptton-ai/dsh-mobile-gateway) 与 WebRTC P2P 数据面均已退役,`gateway/` submodule 仅存档。客户端默认地址是占位符,扫 dsh web 配对二维码自动带入并入簿。
 
 ## 平台支持
 
@@ -58,18 +58,19 @@ Flutter 客户端
 ### OHOS 构建要点
 
 - SDK:OHOS fork(`3.35.8-ohos-1.0.1`,即本机默认 flutter;上游对齐 tag 3.35.7);工具链 DevEco(ohpm/hvigor/hdc)。
-- 依赖:OHOS 平台实现缺失的五件套(mobile_scanner/url_launcher/image_picker/flutter_webrtc/path_provider)统一由 `tool/ohos_deps.sh on|off` 按平台切换 —— 默认态走 pub.dev 纯净依赖(`pubspec.lock` 零 git 源,F-Droid 构建前提),OHOS 构建前 `on` 生成 gitignored `pubspec_overrides.yaml` 切到 gitcode 镜像(日常用 `tool/build_ohos.sh` 一键包装,自动往返)。其余依赖(WS/dart:io/HttpClient)ohos 原生可用。
+- 依赖:OHOS 平台实现缺失的四件套(mobile_scanner/url_launcher/image_picker/path_provider)统一由 `tool/ohos_deps.sh on|off` 按平台切换 —— 默认态走 pub.dev 纯净依赖(`pubspec.lock` 零 git 源,F-Droid 构建前提),OHOS 构建前 `on` 生成 gitignored `pubspec_overrides.yaml` 切到 gitcode 镜像(日常用 `tool/build_ohos.sh` 一键包装,自动往返)。其余依赖(WS/dart:io/HttpClient)ohos 原生可用。
 - 首次构建:DevEco 打开 `ohos/` 配一次调试签名(File → Project Structure → Signing Configs 勾 *Automatically generate signature*),之后 `flutter build hap --debug` 即可(签名材料是账号维度,CLI 无法代办)。
 - mobile_scanner 的 OHOS 实现走 CPF-Flutter fork(同上切换机制);F-Droid 构建则整体剥离 mobile_scanner(Android 端 MLKit 闭源二进制不过收录政策),扫码降级剪贴板/手输,见 `tool/fdroid_prepare.sh`。
 
 ## 开源使用者要装几件?(部署拓扑)
 
-**2026-08-28 起远程链路 P2P-only**:网关只做配对 + WebRTC 信令,业务流量手机 ↔ Mac DataChannel 直连,零中转、零隧道、零服务器 SSH;打洞失败(对称 NAT,无 TURN)时远程不可用,桌面同机不受影响。协议见 `docs/DSH-PROTOCOL.md` §10。
+**远程链路默认 WS 中转 + 端到端加密(可选 LAN/Tailscale 直连桥)**:手机与电脑通过 CF Worker 中转透传 vstream 二进制帧(办公网/蜂窝均可用,扫码配对默认启用 PSK 端到端加密);同处局域网或 Tailscale 时可使用 dsh-mobile「直连桥」实现零中转直连。旧 WebRTC P2P 链路与 `flutter_webrtc` 依赖已退役移除。协议见 `docs/DSH-PROTOCOL.md` §10。
 
 | 拓扑 | 使用者要装的东西 | 适用 | 状态 |
 |---|---|---|---|
-| 桌面同机 | 浏览器打开 `127.0.0.1:3080` | Mac 前用 | dsh 自带 |
-| **远程(LAN/公网)** | ① App ② Mac 侧 dsh-mobile 插件(随 `dsh web` 起)③ CF Worker 网关(Deploy Button 一键,或指向运营者网关) | 手机随时随地连 Mac | P2P 全链路已对线上 Worker 实测;移动端 App 迁移 2026-08-28 完成 |
+| 桌面同机 | 浏览器打开 `127.0.0.1:3080` 或 DshAPP 桌面版 | Mac 前用 | dsh 自带 |
+| **局域网 / Tailscale 直连** | ① App ② Mac 侧 dsh-mobile 插件(启用直连桥) | 回家/办公同网 | 零中转、免网关 |
+| **远程公网(默认)** | ① App ② Mac 侧 dsh-mobile 插件(随 `dsh web` 起)③ CF Worker 网关(Deploy Button 一键,或指向运营者网关) | 手机随时随地连 Mac | WS 中转 + E2E 加密 |
 
 旧中转形态(LAN 明文网关 / ssh 反向隧道 / 自托管 rust 网关 docker)已退役,本仓库自该日起不再携带中转数据面。
 

@@ -53,7 +53,6 @@ dependencies:
   # (br_image_picker-v1.2.1_ohos,同名包只增 ohos default_package,
   # path_provider 同款策略);其余平台走 pub.dev 原版。
   image_picker: ^1.2.1
-  flutter_webrtc: ^1.6.0
 
   # 网络可达性变化 → 立即唤醒连接(P2:网络恢复即连,不等退避/看门狗)。
   # 纯平台通道插件;OHOS 无实现 → 运行时 MissingPluginException 被
@@ -72,7 +71,7 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 
 # OHOS 平台依赖覆盖(gitcode 镜像)已全部移出本文件:mobile_scanner/url_launcher/
-# image_picker/flutter_webrtc/path_provider 五件套统一由 tool/ohos_deps.sh 按平台
+# image_picker/path_provider 四件套统一由 tool/ohos_deps.sh 按平台
 # 切换(OHOS 构建前 on 生成 gitignored pubspec_overrides.yaml,完成后 off 还原)。
 # 默认态 = pub.dev 纯净,pubspec.lock 零 git 源(F-Droid 上架前提:构建服务器
 # 不解析 gitcode 镜像;2026-09-01 path_provider 从常驻 override 移入同机制)。

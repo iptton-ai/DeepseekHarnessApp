@@ -25,8 +25,8 @@ OHOS_RELEASE_PRODUCT="release"
 OHOS_APP_PATH="build/ohos/app/ohos-release-signed.app"
 OHOS_OUT_DIR="$OHOS_ROOT/out/ohos"
 
-# OHOS 下四件套走 gitcode fork；mobile_scanner 走 vendored path（见 AGENTS.md）
-OHOS_FORK_GIT_PKGS="url_launcher image_picker flutter_webrtc path_provider"
+# OHOS 下三件套走 gitcode fork；mobile_scanner 走 vendored path（见 AGENTS.md）
+OHOS_FORK_GIT_PKGS="url_launcher image_picker path_provider"
 OHOS_VENDORED_ETS="$OHOS_ROOT/third_party/mobile_scanner_ohos/ohos/src/main/ets/MobileScannerPlugin.ets"
 
 ohos_log() { printf '[ohos] %s\n' "$*" >&2; }

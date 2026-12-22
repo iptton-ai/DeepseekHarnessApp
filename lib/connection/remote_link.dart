@@ -6,9 +6,8 @@
 // - dispose:整代重装时释放
 //
 // 实现面:
-// - relay/relay_link.dart —— vstream 帧经网关 WS 中转(默认链路,
-//   2026-09-10 还原:P2P 在办公网/蜂窝不可用)
-// - p2p/p2p_link.dart —— WebRTC DataChannel 直连(备选,信令面保留)
+// - relay/relay_link.dart —— vstream 帧经网关 WS 中转(默认链路,含端到端加密)
+//   (旧 P2P WebRTC 链路已于 2026-12 退役并剥离 flutter_webrtc 依赖)
 import 'dart:async';
 
 /// 链路状态(设置页/连接门卫的「移动接入」状态条数据源)。
