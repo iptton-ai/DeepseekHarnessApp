@@ -307,60 +307,6 @@ class SettingsZh implements SettingsL10n {
 
   @override
   String themeSegmentSemantics(String label) => '$label主题';
-
-  @override
-  String get welcomeEyebrow => '你的 AI 工作台';
-
-  @override
-  String get welcomeTitle => '欢迎使用 DshAPP';
-
-  @override
-  String get welcomeBody =>
-      'DshAPP 是 dsh 桌面 GUI 的 Flutter 客户端,支持桌面与移动双形态。'
-      '桌面端提供完整工作区与设置能力;移动端为触控优化,常用操作一触即达,'
-      '两个形态共用同一份会话与配置。';
-
-  @override
-  List<String> get welcomeTags => ['桌面 + 移动', '会话同步', '触控优化'];
-
-  @override
-  String get connectStepEyebrow => '连接，清晰可控';
-
-  @override
-  String get connectStepTitle => '连接形态';
-
-  @override
-  String get connectStepBody =>
-      '本机连接(loopback)或已鉴权的远程连接可使用完整设置、凭据与模型配置。'
-      '未经鉴权的局域网(LAN)连接保留核心聊天、审批与队列能力，'
-      '特权面板会自动隐藏；连接前请确认主机可信。';
-
-  @override
-  List<String> get connectStepTags => ['本机 · 全功能', '鉴权远程 · 全功能', 'LAN · 核心能力'];
-
-  @override
-  String get readyEyebrow => '准备就绪';
-
-  @override
-  String get readyTitle => '开始使用';
-
-  @override
-  String get readyBody =>
-      '创建或选择一个会话即可开始对话;侧栏可切换工作区,'
-      '侧栏底部可随时进入设置，调整外观、连接与模型。祝使用愉快!';
-
-  @override
-  List<String> get readyTags => ['选择会话', '切换工作区', '随时调整'];
-
-  @override
-  String get onboardingBack => '上一步';
-
-  @override
-  String get onboardingNext => '下一步';
-
-  @override
-  String get onboardingFinish => '完成';
-
   @override
   String get attentionTitle => '需要你的关注';
 

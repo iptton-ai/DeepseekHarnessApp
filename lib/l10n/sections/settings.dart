@@ -332,52 +332,6 @@ abstract class SettingsL10n {
   /// 段落读屏语义:`<label>主题`(zh 语序;各语言自行组句)。
   String themeSegmentSemantics(String label);
 
-  // ---- 首用引导(onboarding_sheet) ----
-
-  /// 第 1 步眉题「你的 AI 工作台」。
-  String get welcomeEyebrow;
-
-  /// 第 1 步标题「欢迎使用 DshAPP」。
-  String get welcomeTitle;
-
-  /// 第 1 步正文(品牌名 DshAPP/dsh 原样保留)。
-  String get welcomeBody;
-
-  /// 第 1 步特性标签。
-  List<String> get welcomeTags;
-
-  /// 第 2 步眉题「连接，清晰可控」。
-  String get connectStepEyebrow;
-
-  /// 第 2 步标题「连接形态」。
-  String get connectStepTitle;
-
-  /// 第 2 步正文(LAN/loopback 能力差异说明)。
-  String get connectStepBody;
-
-  /// 第 2 步特性标签。
-  List<String> get connectStepTags;
-
-  /// 第 3 步眉题「准备就绪」。
-  String get readyEyebrow;
-
-  /// 第 3 步标题「开始使用」。
-  String get readyTitle;
-
-  /// 第 3 步正文。
-  String get readyBody;
-
-  /// 第 3 步特性标签。
-  List<String> get readyTags;
-
-  /// 上一步按钮「上一步」。
-  String get onboardingBack;
-
-  /// 下一步按钮「下一步」。
-  String get onboardingNext;
-
-  /// 末步完成按钮「完成」。
-  String get onboardingFinish;
 
   // ---- 关注聚合弹窗(session_attention_dialog) ----
 

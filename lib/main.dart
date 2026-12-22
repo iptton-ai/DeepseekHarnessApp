@@ -51,7 +51,6 @@ import 'package:singleman/ui/pairing_page.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 import 'package:singleman/connection/privacy_consent.dart';
 import 'package:singleman/ui/model_picker.dart';
-import 'package:singleman/ui/onboarding_sheet.dart';
 import 'package:singleman/ui/privacy_gate.dart';
 import 'package:singleman/ui/retry_toast.dart';
 import 'package:singleman/ui/theme_mode_row.dart';
@@ -627,20 +626,6 @@ void boot({
         ),
       ),
     );
-  }
-
-  // W3-C:首用引导(三步)。设备本地标记:首次弹出一次、此后永不再弹
-  // (2026-09-10 前挂在宿主 ui-onboarding 命名空间,每代连接都重查宿主,
-  // 连接未就绪/读失败/切主机回落都会反复弹)。
-  // 远程首登形态跳过(登录页已承担引导职责)。
-  if (!plan.needsLogin) {
-    final onboarding = WelcomeOnboardingController(LocalOnboardingShownStore());
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final ctx = navKey.currentContext;
-      if (ctx != null) {
-        await maybeShowWelcomeOnboarding(ctx, controller: onboarding);
-      }
-    });
   }
 
   // 多宿主网关下同网关可有多条(复合键 id),排除当前连接用活动条目 id
