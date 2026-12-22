@@ -16,6 +16,7 @@ import 'package:singleman/connection/credentials.dart';
 import 'package:singleman/connection/credentials_path.dart';
 import 'package:singleman/connection/deep_link.dart';
 import 'package:singleman/connection/device_identity.dart';
+import 'package:singleman/connection/failover_probe.dart';
 import 'package:singleman/connection/host_auth.dart';
 import 'package:singleman/connection/host_book.dart';
 import 'package:singleman/connection/host_info.dart';
@@ -246,7 +247,28 @@ Future<ConnectionPlan> _withTunnel(
   ConnectionPlan plan,
   HostCoordinator hosts,
 ) async {
-  if (plan.needsLogin || plan.isDirect || isLoopbackBase(plan.baseUri)) {
+  if (plan.needsLogin || isLoopbackBase(plan.baseUri)) {
+    return plan;
+  }
+  // 双端点主机:先探直连桥(1.5s);可达则直接走直连(免 RelayLink),
+  // 不可达则清除 directKey 无缝回落中转网关。
+  if (plan.hasDualEndpoints) {
+    final directUri = plan.directUri!;
+    final directKey = plan.tokenProvider.directKey!;
+    final reachable = await probeDirectReachable(directUri, directKey);
+    if (reachable) {
+      debugPrint('failover: direct bridge reachable at $directUri');
+      return ConnectionPlan(
+        baseUri: directUri,
+        directUri: directUri,
+        tokenProvider: MutableTokenProvider(null)..directKey = directKey,
+        needsLogin: false,
+        seedMachine: plan.seedMachine,
+      );
+    }
+    debugPrint('failover: direct unreachable, falling back to relay ${plan.baseUri}');
+    plan.tokenProvider.directKey = null;
+  } else if (plan.isDirect) {
     return plan;
   }
   // 令牌本地可判过期 → 不拨腿直接退配对页(省一轮握手 + reboot,且能给出

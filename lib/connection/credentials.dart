@@ -20,6 +20,7 @@ class StoredCredentials {
     this.hostRef = '',
     this.psk,
     this.directKey,
+    this.directUri,
   });
 
   /// 条目 id:网关地址归一化([hostIdForBase])+ 宿主标识复合([hostIdFor])。
@@ -47,8 +48,34 @@ class StoredCredentials {
   /// 与扫码配对同一信任模型 —— 持有邀请二维码 = 持有钥匙。
   final String? directKey;
 
+  /// 双端点模式下的可选直连桥地址(区别于中转 [baseUri])。
+  /// 与 [token] 及 [directKey] 共存时,启动先探直连,不可达 1.5s 内自动回落中转。
+  final Uri? directUri;
+
   /// 直连形态判定([directKey] 非空)。
   bool get isDirect => directKey != null && directKey!.isNotEmpty;
+
+  /// 是否同时具备直连端点与中转端点。
+  bool get hasDualEndpoints =>
+      token != null &&
+      token!.isNotEmpty &&
+      directUri != null &&
+      directKey != null &&
+      directKey!.isNotEmpty;
+
+  StoredCredentials copyWithDirectEndpoint({
+    required Uri directUri,
+    required String directKey,
+  }) => StoredCredentials(
+    id: id,
+    baseUri: baseUri,
+    token: token,
+    hostLabel: hostLabel,
+    hostRef: hostRef,
+    psk: psk,
+    directKey: directKey,
+    directUri: directUri,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -59,11 +86,20 @@ class StoredCredentials {
       other.hostLabel == hostLabel &&
       other.hostRef == hostRef &&
       other.psk == psk &&
-      other.directKey == directKey;
+      other.directKey == directKey &&
+      other.directUri == directUri;
 
   @override
-  int get hashCode =>
-      Object.hash(id, baseUri, token, hostLabel, hostRef, psk, directKey);
+  int get hashCode => Object.hash(
+    id,
+    baseUri,
+    token,
+    hostLabel,
+    hostRef,
+    psk,
+    directKey,
+    directUri,
+  );
 }
 
 /// 网关地址归一化(条目去重键):scheme/host 小写,默认端口显式化,
@@ -136,6 +172,28 @@ class HostBook {
     return HostBook(hosts: next, activeId: nextActiveId);
   }
 
+  /// 为已有条目附加直连端点(形成直连优先、中转回落的双端点主机)。
+  HostBook attachDirectEndpoint(
+    String hostId, {
+    required Uri directUri,
+    required String directKey,
+  }) {
+    var changed = false;
+    final next = <StoredCredentials>[];
+    for (final h in hosts) {
+      if (h.id == hostId) {
+        next.add(
+          h.copyWithDirectEndpoint(directUri: directUri, directKey: directKey),
+        );
+        changed = true;
+      } else {
+        next.add(h);
+      }
+    }
+    if (!changed) return this;
+    return HostBook(hosts: next, activeId: activeId);
+  }
+
   /// 指定活动条目;id 不命中任何条目时原样返回(防误切)。
   HostBook withActive(String id) {
     for (final h in hosts) {
@@ -184,6 +242,7 @@ Map<String, dynamic> _hostToJson(StoredCredentials c) => <String, dynamic>{
   if (c.hostRef.isNotEmpty) 'hostRef': c.hostRef,
   if (c.psk != null) 'psk': c.psk,
   if (c.directKey != null) 'directKey': c.directKey,
+  if (c.directUri != null) 'directUri': c.directUri.toString(),
 };
 
 /// 主机簿 JSON 编码(v2 形状;文件实现复用)。
@@ -214,6 +273,9 @@ StoredCredentials? _hostFromJson(Map<dynamic, dynamic> raw) {
     // v2 形状的可选新键;旧文件缺失 = null(中转/loopback 形态)。
     directKey: raw['directKey'] is String && (raw['directKey'] as String).isNotEmpty
         ? raw['directKey'] as String
+        : null,
+    directUri: raw['directUri'] is String && (raw['directUri'] as String).isNotEmpty
+        ? Uri.tryParse(raw['directUri'] as String)
         : null,
   );
 }

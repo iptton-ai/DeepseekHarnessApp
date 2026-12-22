@@ -104,6 +104,7 @@ class ConnectionPlan {
     required this.needsLogin,
     this.loginBlock,
     this.gatewayUri,
+    this.directUri,
     this.link,
     this.seedMachine = '',
   });
@@ -115,6 +116,13 @@ class ConnectionPlan {
   /// 真实网关地址(远程形态)。null = 未装配隧道的 plan(loopback 桌面 /
   /// 待装配),此时 [baseUri] 就是真实地址;配对/吊销/展示一律用它。
   final Uri? gatewayUri;
+
+  /// 双端点模式下可选的直连桥地址(与 [tokenProvider.token] 及 directKey 共存)。
+  final Uri? directUri;
+
+  /// 是否具备双端点(直连优先 + 中转自动回落)。
+  bool get hasDualEndpoints =>
+      tokenProvider.hasToken && directUri != null && tokenProvider.isDirect;
 
   /// 远程隧道宿主(RemoteLink:中转默认/P2P 备选;由 main 的装配步注入,
   /// 整代重装时释放)。
@@ -210,6 +218,7 @@ ConnectionPlan planForBook(
   // 免登录;hostRef 为空 = 条目 id 即桥地址归一(同桥重扫原地刷新)。
   return ConnectionPlan(
     baseUri: stored.baseUri,
+    directUri: stored.directUri,
     tokenProvider: MutableTokenProvider(stored.token)
       ..directKey = stored.directKey,
     needsLogin: stored.token == null && !stored.isDirect,

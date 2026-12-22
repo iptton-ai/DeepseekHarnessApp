@@ -74,6 +74,22 @@ class HostCoordinator {
     return next.active!;
   }
 
+  /// 为指定已有主机绑定直连桥端点(形成双端点:直连优先、中转自动回落)。
+  Future<StoredCredentials?> attachDirectEndpoint(
+    String hostId, {
+    required Uri directUri,
+    required String directKey,
+  }) async {
+    final next = _book.value.attachDirectEndpoint(
+      hostId,
+      directUri: directUri,
+      directKey: directKey,
+    );
+    if (identical(next, _book.value)) return null;
+    await _persist(next);
+    return next.hosts.where((h) => h.id == hostId).firstOrNull;
+  }
+
   /// 切换活动主机。id 不命中任何条目时簿不变(防误切)。
   Future<StoredCredentials?> switchTo(String id) async {
     final next = _book.value.withActive(id);

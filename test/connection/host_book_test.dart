@@ -216,4 +216,30 @@ void main() {
       expect(jtiFromJwt('${_b64({'a': 1})}.${_b64({'nojti': 1})}.s'), isNull);
     });
   });
+
+  group('dual-endpoint directUri', () {
+    test('attachDirectEndpoint persists directUri and survives JSON round-trip',
+        () async {
+      final gw = Uri.parse('https://gw.example.com');
+      final bridge = Uri.parse('http://100.64.0.5:47816');
+      final entry = await hosts.adopt(_success(gw, 't1', label: 'MacA'));
+      final updated = await hosts.attachDirectEndpoint(
+        entry.id,
+        directUri: bridge,
+        directKey: 'k' * 43,
+      );
+      expect(updated, isNotNull);
+      expect(updated!.hasDualEndpoints, isTrue);
+
+      final encoded = encodeHostBookJson(await store.load());
+      final parsed = parseHostBookJson(encoded);
+      expect(parsed?.active?.directUri, bridge);
+      expect(parsed?.active?.directKey, 'k' * 43);
+      expect(parsed?.active?.hasDualEndpoints, isTrue);
+
+      final plan = planForBook(parsed!);
+      expect(plan.hasDualEndpoints, isTrue);
+      expect(plan.directUri, bridge);
+    });
+  });
 }
