@@ -1,15 +1,19 @@
 // ConnectionNoticeBar(connecting 宽限期)测试:瞬时重连不闪横幅,
 // down 立即可见。
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/connection/connection_diagnostic.dart';
+import 'package:singleman/connection/remote_link.dart';
 import 'package:singleman/ui/connection_notice.dart';
 
 const _noticeKey = ValueKey('conversation-connection-notice');
 
-Widget _host(ConnectionPhase phase) => MaterialApp(
+Widget _host(ConnectionPhase phase, {ConnectionDiagnostic? diagnostic}) =>
+    MaterialApp(
       home: Scaffold(
-        body: ConnectionNoticeBar(phase: phase),
+        body: ConnectionNoticeBar(phase: phase, diagnostic: diagnostic),
       ),
     );
 
@@ -52,5 +56,57 @@ void main() {
     await tester.pumpWidget(_host(ConnectionPhase.connecting));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(_noticeKey), findsOneWidget);
+  });
+
+  testWidgets('hostOffline(503): 立即可见并显示电脑端离线文案', (tester) async {
+    final diag = diagnoseConnection(
+      phase: ConnectionPhase.connecting,
+      linkState: const LinkState(LinkPhase.down, detail: 'HTTP 503'),
+    );
+    await tester.pumpWidget(_host(ConnectionPhase.connecting, diagnostic: diag));
+    expect(find.byKey(_noticeKey), findsOneWidget);
+    expect(find.textContaining('电脑端离线'), findsOneWidget);
+  });
+
+  testWidgets('networkUnreachable: 显示网关不可达文案', (tester) async {
+    final diag = diagnoseConnection(
+      phase: ConnectionPhase.down,
+      failureReason: 'SocketException: Failed host lookup',
+    );
+    await tester.pumpWidget(_host(ConnectionPhase.down, diagnostic: diag));
+    expect(find.textContaining('无法连接网关'), findsOneWidget);
+  });
+
+  testWidgets('directUnreachable: 显示直连超时文案', (tester) async {
+    final diag = diagnoseConnection(
+      phase: ConnectionPhase.down,
+      isDirect: true,
+    );
+    await tester.pumpWidget(_host(ConnectionPhase.down, diagnostic: diag));
+    expect(find.textContaining('局域网直连超时'), findsOneWidget);
+  });
+
+  testWidgets('localPluginMissing: 立即可见并提供一键复制安装命令', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          final args = call.arguments as Map<dynamic, dynamic>;
+          copied = args['text'] as String?;
+        }
+        return null;
+      },
+    );
+    final diag = diagnoseConnection(
+      phase: ConnectionPhase.down,
+      failureReason: 'unauthorized',
+      isLoopback: true,
+    );
+    await tester.pumpWidget(_host(ConnectionPhase.down, diagnostic: diag));
+    expect(find.textContaining('缺少 dsh-mobile 插件'), findsOneWidget);
+    await tester.tap(find.text('复制命令'));
+    await tester.pump();
+    expect(copied, ConnectionDiagnostic.localPluginInstallCommand);
   });
 }

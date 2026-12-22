@@ -643,4 +643,19 @@ class ChatUk implements ChatL10n {
   String get contextMessagesLabel => 'Повідомлення';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Хост не в мережі (компʼютер спить або dsh web зупинено), повтор";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Не вдається підключитися до шлюзу; перевірте мережу";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Час очікування прямого LAN-підключення вийшов; перевірте Wi-Fi або Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "У локальному DSH бракує плагіна dsh-mobile";
+
+  @override
+  String get copyCommandAction => "Копіювати команду";
 }

@@ -3417,7 +3417,11 @@ class _MessagePaneState extends State<_MessagePane> {
         // connecting 有 1.5s 宽限(见 ConnectionNoticeBar),瞬时重连
         // 不闪横幅;down 立即可见。
         if (vm.phase != ConnectionPhase.ready)
-          ConnectionNoticeBar(phase: vm.phase, onReconnect: widget.onReconnect),
+          ConnectionNoticeBar(
+            phase: vm.phase,
+            diagnostic: vm.diagnostic,
+            onReconnect: widget.onReconnect,
+          ),
         if (vm.lastError != null && !vm.canRetryLastError)
           Semantics(
             liveRegion: true,

@@ -617,4 +617,19 @@ class ChatDa implements ChatL10n {
   String get contextMessagesLabel => 'Beskeder';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Værten er offline (computeren sover eller dsh web er stoppet), prøver igen";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Kan ikke nå gatewayen; tjek din netværksforbindelse";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Direkte LAN-forbindelse fik timeout; tjek Wi-Fi eller Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Lokal DSH mangler plugin'et dsh-mobile; installér det for at forbinde";
+
+  @override
+  String get copyCommandAction => "Kopiér kommando";
 }

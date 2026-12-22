@@ -532,7 +532,12 @@ void boot({
           workspaces: workspaces,
         )
         ..interactor = interactor
-        ..attention = attention;
+        ..attention = attention
+        ..bindLinkContext(
+          link: plan.link,
+          isDirect: plan.isDirect,
+          isLoopback: !remote,
+        );
 
   // 登录成功(首登/手动配置/令牌失效后的重登):入簿(同宿主原地刷新
   // 令牌,新网关/新宿主追加)→ 激活。base 变化或活动条目变化 → 整代重装
@@ -862,8 +867,11 @@ class _ConnectionGateState extends State<_ConnectionGate> {
   void initState() {
     super.initState();
     _sub = widget.connection.snapshots.listen((snap) {
+      // 桌面 loopback 401 通常是本机缺少 dsh-mobile 插件,不踢进远程扫码页;
+      // 留在主界面由 ConnectionNoticeBar 展示精准诊断与一键复制安装命令。
       if (snap.phase == ConnectionPhase.down &&
           snap.failureReason == 'unauthorized' &&
+          !isLoopbackBase(widget.baseUri) &&
           !_showLogin &&
           mounted) {
         setState(() => _showLogin = true);

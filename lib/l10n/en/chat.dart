@@ -605,4 +605,19 @@ class ChatEn implements ChatL10n {
   String get contextMessagesLabel => 'Messages';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Host is offline (computer may be asleep or dsh web is stopped), retrying";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Cannot reach gateway; check your network connection";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Direct LAN connection timed out; verify Wi-Fi or Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Local DSH is missing the dsh-mobile plugin; install it to connect";
+
+  @override
+  String get copyCommandAction => "Copy command";
 }

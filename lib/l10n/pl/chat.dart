@@ -648,4 +648,19 @@ class ChatPl implements ChatL10n {
   String get contextMessagesLabel => 'Wiadomości';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Host jest offline (komputer może spać lub dsh web jest zatrzymany), ponawianie";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Nie można połączyć z bramką; sprawdź sieć";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Przekroczono czas bezpośredniego połączenia LAN; sprawdź Wi-Fi lub Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "W lokalnym DSH brakuje wtyczki dsh-mobile; zainstaluj ją, aby się połączyć";
+
+  @override
+  String get copyCommandAction => "Kopiuj komendę";
 }

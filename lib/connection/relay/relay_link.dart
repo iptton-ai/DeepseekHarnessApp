@@ -404,6 +404,8 @@ class _RelayClient {
             deliver();
           }
         case 'error':
+          final err = decoded['error']?.toString() ?? 'host-offline';
+          _emit(LinkState(LinkPhase.down, detail: err));
           break; // host-offline 等:网关随即将关腿,closed 事件收口重试
       }
     });
@@ -465,6 +467,7 @@ class RelayLink implements RemoteLink {
   final _states = StreamController<LinkState>.broadcast();
   StreamSubscription<RelayChannel>? _channelSub;
   StreamSubscription<LinkState>? _clientStatesSub;
+  LinkState? _lastState;
   bool _disposed = false;
 
   @override
@@ -472,6 +475,9 @@ class RelayLink implements RemoteLink {
 
   @override
   Stream<LinkState> get states => _states.stream;
+
+  @override
+  LinkState? get currentState => _lastState;
 
   @override
   void wake() => _client.wake();
@@ -510,6 +516,7 @@ class RelayLink implements RemoteLink {
   }
 
   void _emit(LinkState s) {
+    _lastState = s;
     if (!_states.isClosed) _states.add(s);
   }
 

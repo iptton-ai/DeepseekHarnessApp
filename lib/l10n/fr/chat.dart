@@ -629,4 +629,19 @@ class ChatFr implements ChatL10n {
   String get contextMessagesLabel => 'Messages';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Hôte hors ligne (en veille ou dsh web arrêté), nouvelle tentative";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Impossible de joindre la passerelle ; vérifiez votre réseau";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Délai dépassé en connexion directe LAN ; vérifiez le Wi-Fi ou Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Le plugin dsh-mobile manque dans le DSH local ; installez-le pour vous connecter";
+
+  @override
+  String get copyCommandAction => "Copier la commande";
 }

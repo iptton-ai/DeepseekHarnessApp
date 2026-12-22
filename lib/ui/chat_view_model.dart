@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/connection/connection_diagnostic.dart';
+import 'package:singleman/connection/remote_link.dart';
 import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/event_nodes.dart';
 import 'package:singleman/sessions/event_text.dart';
@@ -102,6 +104,39 @@ class ChatViewModel extends ChangeNotifier {
   StreamSubscription<List<SessionSummary>>? _summariesSub;
   StreamSubscription<List<SessionEvent>>? _eventsSub;
   StreamSubscription<List<String>>? _archivedSub;
+  StreamSubscription<LinkState>? _linkSub;
+  LinkState? _lastLinkState;
+  bool _isDirect = false;
+  bool _isLoopback = false;
+
+  /// 绑定远程链路状态与连接形态,用于生成可读断线诊断(可选注入)。
+  void bindLinkContext({
+    RemoteLink? link,
+    bool isDirect = false,
+    bool isLoopback = false,
+  }) {
+    _isDirect = isDirect;
+    _isLoopback = isLoopback;
+    _linkSub?.cancel();
+    _lastLinkState = link?.currentState;
+    _linkSub = link?.states.listen((state) {
+      _lastLinkState = state;
+      notifyListeners();
+    });
+  }
+
+  /// 当前连接的结构化诊断(供 ConnectionNoticeBar 展示精准根因)。
+  ConnectionDiagnostic get diagnostic => diagnoseConnection(
+        phase: phase,
+        failureReason: failureReason,
+        linkState: _lastLinkState,
+        isDirect: _isDirect,
+        isLoopback: _isLoopback,
+      );
+
+  /// 当前中转链路加密状态('e2e' / 'plaintext' / null)。
+  String? get linkEncryption =>
+      _lastLinkState?.phase == LinkPhase.tunnelUp ? _lastLinkState?.detail : null;
 
   /// 归档会话 id 快照(workspace 域注入时维护;空 = 未注入)。
   Set<String> _archivedIds = const <String>{};
@@ -561,6 +596,7 @@ class ChatViewModel extends ChangeNotifier {
     _summariesSub?.cancel();
     _eventsSub?.cancel();
     _archivedSub?.cancel();
+    _linkSub?.cancel();
     _viewsSub?.cancel();
     _rebuild.dispose();
     super.dispose();

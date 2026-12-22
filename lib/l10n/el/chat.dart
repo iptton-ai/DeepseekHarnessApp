@@ -633,4 +633,19 @@ class ChatEl implements ChatL10n {
   String get contextMessagesLabel => 'Μηνύματα';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Ο κεντρικός υπολογιστής είναι εκτός σύνδεσης, γίνεται επανάληψη";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Αδυναμία σύνδεσης στην πύλη· ελέγξτε το δίκτυο";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Η απευθείας σύνδεση LAN έληξε· ελέγξτε Wi-Fi ή Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Λείπει το πρόσθετο dsh-mobile από το τοπικό DSH";
+
+  @override
+  String get copyCommandAction => "Αντιγραφή εντολής";
 }

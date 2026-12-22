@@ -622,4 +622,19 @@ class ChatSv implements ChatL10n {
   String get contextMessagesLabel => 'Meddelanden';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Värden är offline (datorn kan vila eller dsh web är stoppad), försöker igen";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Kan inte nå gatewayen; kontrollera nätverket";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Direkt LAN-anslutning tog för lång tid; kontrollera Wi-Fi eller Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Lokal DSH saknar pluginet dsh-mobile; installera det för att ansluta";
+
+  @override
+  String get copyCommandAction => "Kopiera kommando";
 }

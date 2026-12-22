@@ -628,4 +628,19 @@ class ChatIt implements ChatL10n {
   String get contextMessagesLabel => 'Messaggi';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Host offline (computer in sospensione o dsh web arrestato), nuovo tentativo";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Impossibile raggiungere il gateway; controlla la rete";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Connessione diretta LAN scaduta; verifica Wi-Fi o Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Manca il plugin dsh-mobile nel DSH locale; installalo per connetterti";
+
+  @override
+  String get copyCommandAction => "Copia comando";
 }

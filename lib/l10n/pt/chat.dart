@@ -626,4 +626,19 @@ class ChatPt implements ChatL10n {
   String get contextMessagesLabel => 'Mensagens';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Host offline (computador suspenso ou dsh web parado), a tentar novamente";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Não foi possível contactar o gateway; verifique a rede";
+
+  @override
+  String get connectionDirectUnreachableNotice => "A ligação direta LAN expirou; verifique Wi-Fi ou Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Falta o plugin dsh-mobile no DSH local; instale-o para ligar";
+
+  @override
+  String get copyCommandAction => "Copiar comando";
 }

@@ -627,4 +627,19 @@ class ChatEs implements ChatL10n {
   String get contextMessagesLabel => 'Mensajes';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "El equipo está sin conexión (puede estar en reposo o dsh web detenido), reintentando";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "No se puede contactar con la pasarela; revisa tu red";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Tiempo de espera agotado en conexión directa LAN; revisa Wi-Fi o Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Falta el plugin dsh-mobile en el DSH local; instálalo para conectar";
+
+  @override
+  String get copyCommandAction => "Copiar comando";
 }

@@ -626,4 +626,19 @@ class ChatDe implements ChatL10n {
   String get contextMessagesLabel => 'Nachrichten';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Host ist offline (Computer schläft ggf. oder dsh web ist gestoppt), erneuter Versuch";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Gateway nicht erreichbar; bitte Netzwerkverbindung prüfen";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Direkte LAN-Verbindung abgelaufen; WLAN oder Tailscale prüfen";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Lokales DSH benötigt das Plugin dsh-mobile zum Verbinden";
+
+  @override
+  String get copyCommandAction => "Befehl kopieren";
 }

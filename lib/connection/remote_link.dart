@@ -30,6 +30,9 @@ abstract class RemoteLink {
 
   Stream<LinkState> get states;
 
+  /// 最近一次发射的链路状态(新订阅者补判用;默认 null)。
+  LinkState? get currentState => null;
+
   /// 回前台快连(AppLifecycle resumed):取消退避计时立即重试。
   /// 无退避计时器的实现保持 no-op(默认)。
   void wake() {}

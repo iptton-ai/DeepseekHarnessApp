@@ -643,4 +643,19 @@ class ChatRu implements ChatL10n {
   String get contextMessagesLabel => 'Сообщения';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Хост не в сети (компьютер спит или dsh web остановлен), повтор";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Не удаётся подключиться к шлюзу; проверьте сеть";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Тайм-аут прямого LAN-подключения; проверьте Wi-Fi или Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "В локальном DSH не установлен плагин dsh-mobile";
+
+  @override
+  String get copyCommandAction => "Копировать команду";
 }

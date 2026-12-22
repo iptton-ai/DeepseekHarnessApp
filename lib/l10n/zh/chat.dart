@@ -576,4 +576,19 @@ class ChatZh implements ChatL10n {
   String get contextMessagesLabel => '对话';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "电脑端离线（Mac 可能已休眠或未启动 dsh web），正在自动重连";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "无法连接网关，请检查手机网络后重试";
+
+  @override
+  String get connectionDirectUnreachableNotice => "局域网直连超时，请确认与电脑在同一 Wi-Fi 或 Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "本机 DSH 缺少 dsh-mobile 插件，安装后即可连接";
+
+  @override
+  String get copyCommandAction => "复制命令";
 }

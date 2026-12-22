@@ -624,4 +624,19 @@ class ChatNl implements ChatL10n {
   String get contextMessagesLabel => 'Berichten';
   @override
   String contextFigures(String used, String total) => '~$used / $total';
+
+  @override
+  String get connectionHostOfflineNotice => "Host is offline (computer slaapt mogelijk of dsh web is gestopt), opnieuw proberen";
+
+  @override
+  String get connectionNetworkUnreachableNotice => "Kan gateway niet bereiken; controleer je netwerkverbinding";
+
+  @override
+  String get connectionDirectUnreachableNotice => "Directe LAN-verbinding verlopen; controleer Wi-Fi of Tailscale";
+
+  @override
+  String get connectionLocalPluginMissingNotice => "Lokale DSH mist de dsh-mobile plugin; installeer deze om te verbinden";
+
+  @override
+  String get copyCommandAction => "Opdracht kopiëren";
 }

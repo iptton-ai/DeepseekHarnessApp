@@ -8,14 +8,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/connection/connection_diagnostic.dart';
 import 'package:singleman/l10n/tr.dart';
 
 class ConnectionNoticeBar extends StatefulWidget {
-  const ConnectionNoticeBar({super.key, required this.phase, this.onReconnect});
+  const ConnectionNoticeBar({
+    super.key,
+    required this.phase,
+    this.diagnostic,
+    this.onReconnect,
+  });
 
   final ConnectionPhase phase;
+  final ConnectionDiagnostic? diagnostic;
   final VoidCallback? onReconnect;
 
   @override
@@ -28,10 +36,15 @@ class _ConnectionNoticeBarState extends State<ConnectionNoticeBar> {
   Timer? _grace;
   bool _visible = false;
 
+  bool get _shouldShowImmediately =>
+      widget.phase == ConnectionPhase.down ||
+      widget.diagnostic?.kind == ConnectionDiagnosticKind.hostOffline ||
+      widget.diagnostic?.kind == ConnectionDiagnosticKind.localPluginMissing;
+
   @override
   void initState() {
     super.initState();
-    if (widget.phase == ConnectionPhase.down) {
+    if (_shouldShowImmediately) {
       _visible = true;
     } else {
       _grace = Timer(_connectingGrace, () {
@@ -43,9 +56,9 @@ class _ConnectionNoticeBarState extends State<ConnectionNoticeBar> {
   @override
   void didUpdateWidget(covariant ConnectionNoticeBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // down 立即可见;connecting(含代际翻转重建)维持既有可见性 ——
-    // 长断线后重连不该「先消失再等 1.5s 重新出现」。
-    if (!_visible && widget.phase == ConnectionPhase.down) {
+    // down / hostOffline / localPluginMissing 立即可见;connecting(含代际翻转重建)
+    // 维持既有可见性 —— 长断线后重连不该「先消失再等 1.5s 重新出现」。
+    if (!_visible && _shouldShowImmediately) {
       _grace?.cancel();
       _visible = true;
     }
@@ -57,18 +70,42 @@ class _ConnectionNoticeBarState extends State<ConnectionNoticeBar> {
     super.dispose();
   }
 
+  String _messageFor(ConnectionDiagnosticKind? kind, bool down) {
+    switch (kind) {
+      case ConnectionDiagnosticKind.hostOffline:
+        return tr.chat.connectionHostOfflineNotice;
+      case ConnectionDiagnosticKind.networkUnreachable:
+        return tr.chat.connectionNetworkUnreachableNotice;
+      case ConnectionDiagnosticKind.directUnreachable:
+        return tr.chat.connectionDirectUnreachableNotice;
+      case ConnectionDiagnosticKind.localPluginMissing:
+        return tr.chat.connectionLocalPluginMissingNotice;
+      case ConnectionDiagnosticKind.connecting:
+        return tr.chat.connectionConnectingNotice;
+      case ConnectionDiagnosticKind.disconnected:
+        return tr.chat.connectionDownNotice;
+      case null:
+        return down
+            ? tr.chat.connectionDownNotice
+            : tr.chat.connectionConnectingNotice;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_visible) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
+    final kind = widget.diagnostic?.kind;
     final down = widget.phase == ConnectionPhase.down;
-    final foreground = down
+    final isErrorTone = down ||
+        kind == ConnectionDiagnosticKind.hostOffline ||
+        kind == ConnectionDiagnosticKind.localPluginMissing;
+    final foreground = isErrorTone
         ? colors.onErrorContainer
         : colors.onSecondaryContainer;
-    final background = down ? colors.errorContainer : colors.secondaryContainer;
-    final message = down
-        ? tr.chat.connectionDownNotice
-        : tr.chat.connectionConnectingNotice;
+    final background =
+        isErrorTone ? colors.errorContainer : colors.secondaryContainer;
+    final message = _messageFor(kind, down);
     return Semantics(
       liveRegion: true,
       label: message,
@@ -82,8 +119,14 @@ class _ConnectionNoticeBarState extends State<ConnectionNoticeBar> {
         ),
         child: Row(
           children: [
-            if (down)
-              Icon(Icons.cloud_off_rounded, size: 18, color: foreground)
+            if (isErrorTone)
+              Icon(
+                kind == ConnectionDiagnosticKind.localPluginMissing
+                    ? Icons.extension_off_outlined
+                    : Icons.cloud_off_rounded,
+                size: 18,
+                color: foreground,
+              )
             else
               SizedBox.square(
                 dimension: 17,
@@ -103,7 +146,19 @@ class _ConnectionNoticeBarState extends State<ConnectionNoticeBar> {
                 ),
               ),
             ),
-            if (down && widget.onReconnect != null)
+            if (kind == ConnectionDiagnosticKind.localPluginMissing)
+              TextButton(
+                onPressed: () => unawaited(
+                  Clipboard.setData(
+                    const ClipboardData(
+                      text: ConnectionDiagnostic.localPluginInstallCommand,
+                    ),
+                  ),
+                ),
+                style: TextButton.styleFrom(foregroundColor: foreground),
+                child: Text(tr.chat.copyCommandAction),
+              )
+            else if (down && widget.onReconnect != null)
               TextButton(
                 onPressed: widget.onReconnect,
                 style: TextButton.styleFrom(foregroundColor: foreground),

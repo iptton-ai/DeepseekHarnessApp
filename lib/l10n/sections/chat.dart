@@ -105,6 +105,21 @@ abstract class ChatL10n {
   /// 连接中断但草稿已保存的输入区提示。
   String get connectionDownNotice;
 
+  /// 电脑端离线(503 host-offline)诊断提示。
+  String get connectionHostOfflineNotice;
+
+  /// 网关/网络不可达诊断提示。
+  String get connectionNetworkUnreachableNotice;
+
+  /// 局域网/Tailscale 直连超时诊断提示。
+  String get connectionDirectUnreachableNotice;
+
+  /// 本机 DSH 缺少 dsh-mobile 插件(loopback 401)诊断提示。
+  String get connectionLocalPluginMissingNotice;
+
+  /// 复制插件安装命令按钮。
+  String get copyCommandAction;
+
   /// 正在连接主机、仍可编辑草稿的输入区提示。
   String get connectionConnectingNotice;
 
