@@ -128,34 +128,38 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('非当前会话审批到达(窄屏)→ 振动一次 + 唯一聚合 dialog;条目直达切换',
+  testWidgets('非当前会话审批到达(窄屏)→ 振动一次 + 非阻塞浮动条;内联批准与切换均可',
       (tester) async {
     await pumpNarrow(tester);
-    // 到达前:无 dialog、无振动、当前会话交互面无卡(门控)。
+    // 到达前:无浮动条、无振动、当前会话交互面无卡(门控)。
     expect(vibrator.calls, 0);
-    expect(find.text('需要你的关注'), findsNothing);
+    expect(find.byKey(const ValueKey('attention-banner')), findsNothing);
     feedBaseline();
     feedApproval('ar-live', 'session-ab12');
     await tester.pump(const Duration(milliseconds: 50));
     expect(vibrator.calls, 1, reason: '新到达振动一次');
-    expect(find.text('需要你的关注'), findsOneWidget);
+    expect(find.byKey(const ValueKey('attention-banner')), findsOneWidget);
     expect(find.textContaining('等待审批'), findsOneWidget);
-    // 点条目 → 切换到该会话 + dialog 关闭。
+    expect(find.byKey(const ValueKey('attention-allow-ap-ar-live')), findsOneWidget);
+    expect(find.byKey(const ValueKey('attention-deny-ap-ar-live')), findsOneWidget);
+    // 不弹出锁屏模态 AlertDialog。
+    expect(find.byType(AlertDialog), findsNothing);
+    // 点条目 → 切换到该会话 + 浮动条收起。
     await tester.tap(find.textContaining('等待审批'));
     await tester.pumpAndSettle();
     expect(vm.selectedId, 'session-ab12');
-    expect(find.text('需要你的关注'), findsNothing);
+    expect(find.byKey(const ValueKey('attention-banner')), findsNothing);
     // 切过去后:该会话的交互卡就地渲染(门控的另一面)。
     expect(find.text('审批请求'), findsOneWidget);
   });
 
-  testWidgets('dialog 已开时新到达不再振动,条目汇入同一 dialog', (tester) async {
+  testWidgets('浮动条已显示时新到达不再振动,条目汇入同一浮动条', (tester) async {
     await pumpNarrow(tester);
     feedBaseline();
     feedApproval('ar-b', 'session-ab12');
     await tester.pump(const Duration(milliseconds: 50));
     expect(vibrator.calls, 1);
-    // 第三个会话的到达:同 dialog 汇入,不重复振动。
+    // 第三个会话的到达:同浮动条汇入,不重复振动。
     sessions.emit([
       _summary('session-s1'),
       _summary('session-ab12'),
@@ -164,20 +168,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     feedApproval('ar-c', 'session-cd34');
     await tester.pump(const Duration(milliseconds: 50));
-    expect(vibrator.calls, 1, reason: 'dialog 已开,只更新条目');
+    expect(vibrator.calls, 1, reason: '浮动条已显示,只更新条目');
     expect(find.textContaining('等待审批'), findsNWidgets(2));
-    expect(find.text('需要你的关注'), findsOneWidget);
+    expect(find.byKey(const ValueKey('attention-banner')), findsOneWidget);
   });
 
-  testWidgets('全部 resolved → dialog 自动收起', (tester) async {
+  testWidgets('全部 resolved → 浮动条自动收起', (tester) async {
     await pumpNarrow(tester);
     feedBaseline();
     feedApproval('ar-x', 'session-ab12');
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('需要你的关注'), findsOneWidget);
+    expect(find.byKey(const ValueKey('attention-banner')), findsOneWidget);
     resolveApproval('ar-x', 'session-ab12');
     await tester.pumpAndSettle();
-    expect(find.text('需要你的关注'), findsNothing);
+    expect(find.byKey(const ValueKey('attention-banner')), findsNothing);
   });
 
   testWidgets('当前会话自己的交互不弹 dialog 不振动', (tester) async {

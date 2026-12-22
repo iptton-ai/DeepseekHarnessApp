@@ -1,63 +1,44 @@
-// 移动端「会话需要关注」提醒(M5):
-// - 非当前会话的审批/问答**不再**就地弹卡(交互卡只渲染当前会话的,
-//   见 _InteractorPane 门控);到达时经 SessionAttentionStore.attentionArrivals
-//   广播 → 本 watcher 在移动形态(窄屏)振动 3 秒并弹**唯一**聚合 dialog。
-// - 多个待关注会话汇入同一个 dialog(列表实时增减);点条目直接切过去,
-//   交互卡随即在该会话内就地渲染。全部 resolved → dialog 自动收起。
-// - 宽屏(桌面形态)不振动不弹窗:侧栏琥珀点 + hover 标题已足够。
+// 移动端「会话需要关注」提醒(M5,优化为非阻塞顶部浮动条):
+// - 非当前会话的审批/问答不再弹出锁屏模态 dialog(不打断当前阅读与输入);
+// - 在主视图顶部渲染紧凑浮动条,有待审批项时直接提供内联「批准 / 拒绝」
+//   按钮,无需切换会话即可放行;点条目可一键切换到该会话查看完整上下文;
+// - 振动改为单次轻触(不再连续震动 3 秒);
+// - 宽屏(enabled: false)不振动不渲染浮动条:侧栏琥珀点已足够。
 import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:singleman/l10n/tr.dart';
+import 'package:singleman/sessions/interactor_store.dart';
 import 'package:singleman/sessions/session_attention_store.dart';
 import 'package:singleman/ui/chat_view_model.dart';
 import 'package:singleman/ui/session_state_dot.dart';
 import 'package:singleman/ui/workspace_browser.dart' show sessionDisplayTitle;
 
-/// 振动器抽象(测试注入假实现;生产 = HapticFeedback 脉冲串)。
+/// 振动器抽象(测试注入假实现;生产 = 单次轻触反馈)。
 abstract class AttentionVibrator {
   void vibrate3s();
 }
 
-/// 生产振动:移动平台(Android/iOS/OHOS)上以 ~350ms 节奏脉冲
-/// HapticFeedback.vibrate 约 3 秒;桌面平台为 no-op。重复触发重启脉冲窗。
+/// 生产振动:移动平台单次 mediumImpact 轻触反馈;桌面平台 no-op。
 class HapticAttentionVibrator implements AttentionVibrator {
-  Timer? _timer;
-  int _pulses = 0;
-
   @visibleForTesting
   static bool get mobilePlatform =>
       Platform.isAndroid || Platform.isIOS || Platform.operatingSystem == 'ohos';
 
-  static const int _kPulses = 9;
-  static const Duration _kInterval = Duration(milliseconds: 350);
-
   @override
   void vibrate3s() {
-    _timer?.cancel();
     if (!mobilePlatform) return;
-    _pulses = 0;
-    _timer = Timer.periodic(_kInterval, (t) {
-      HapticFeedback.vibrate();
-      _pulses += 1;
-      if (_pulses >= _kPulses) {
-        t.cancel();
-        _timer = null;
-      }
-    });
-    HapticFeedback.vibrate(); // leading:窗口起点立即震动
+    unawaited(HapticFeedback.mediumImpact());
   }
 
-  /// 停止脉冲(dispose 时调用,防泄漏)。
-  void stop() {
-    _timer?.cancel();
-    _timer = null;
-  }
+  /// 保持与历史调用兼容(无定时器需要释放)。
+  void stop() {}
 }
 
-/// 包在 ChatScreen 两形态外:enabled(移动形态)才对到达事件作出反应。
+/// 包在 ChatScreen 外层:enabled(移动形态)且存在非当前会话待关注项时
+/// 在顶部展示非阻塞浮动提示条,绝不抢焦点或阻断输入。
 class SessionAttentionWatcher extends StatefulWidget {
   const SessionAttentionWatcher({
     super.key,
@@ -73,12 +54,14 @@ class SessionAttentionWatcher extends StatefulWidget {
   final AttentionVibrator? vibrator;
 
   @override
-  State<SessionAttentionWatcher> createState() => _SessionAttentionWatcherState();
+  State<SessionAttentionWatcher> createState() =>
+      _SessionAttentionWatcherState();
 }
 
 class _SessionAttentionWatcherState extends State<SessionAttentionWatcher> {
   StreamSubscription<String>? _arrivalSub;
-  bool _dialogOpen = false;
+  bool _bannerVisible = false;
+  bool _dismissedForCurrent = false;
   AttentionVibrator? _ownedVibrator;
 
   @override
@@ -100,19 +83,16 @@ class _SessionAttentionWatcherState extends State<SessionAttentionWatcher> {
 
   void _onArrival(String sessionId) {
     if (!mounted || !widget.enabled) return;
-    final vibrator = widget.vibrator ?? (_ownedVibrator ??= HapticAttentionVibrator());
-    if (_dialogOpen) {
-      // dialog 已开:新条目经 ListenableBuilder 汇入,不再重复振动。
+    final vibrator =
+        widget.vibrator ?? (_ownedVibrator ??= HapticAttentionVibrator());
+    if (_bannerVisible && !_dismissedForCurrent) {
+      // 浮动条已显示:新条目实时汇入列表,不再重复振动。
       return;
     }
     vibrator.vibrate3s();
-    _dialogOpen = true;
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => _SessionAttentionDialog(vm: widget.vm),
-    ).whenComplete(() {
-      _dialogOpen = false;
+    setState(() {
+      _bannerVisible = true;
+      _dismissedForCurrent = false;
     });
   }
 
@@ -126,64 +106,33 @@ class _SessionAttentionWatcherState extends State<SessionAttentionWatcher> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
-}
-
-/// 聚合弹窗:非当前会话的待审批/待问答列表;实时增减,空了自收。
-class _SessionAttentionDialog extends StatefulWidget {
-  const _SessionAttentionDialog({required this.vm});
-
-  final ChatViewModel vm;
-
-  @override
-  State<_SessionAttentionDialog> createState() => _SessionAttentionDialogState();
-}
-
-class _SessionAttentionDialogState extends State<_SessionAttentionDialog> {
-  @override
   Widget build(BuildContext context) {
     final attention = widget.vm.attention;
-    final colors = Theme.of(context).colorScheme;
-    if (attention == null) return const SizedBox.shrink();
+    if (!widget.enabled || attention == null) return widget.child;
     return ListenableBuilder(
-      listenable: attention,
+      listenable: Listenable.merge(<Listenable>[attention, widget.vm]),
       builder: (context, _) {
         final entries = attention
             .pendingInputSessions()
             .where((id) => id != widget.vm.selectedId)
             .toList();
         if (entries.isEmpty) {
-          // 全部 resolved / 被其它端处理:自动收起(下一帧执行,避免
-          // build 内 pop 的重入断言)。
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            }
-          });
+          _bannerVisible = false;
+          _dismissedForCurrent = false;
+          return widget.child;
         }
-        return AlertDialog(
-          title: Text(tr.settings.attentionTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final id in entries)
-                _AttentionEntry(
-                  vm: widget.vm,
-                  attention: attention,
-                  sessionId: id,
-                ),
-              if (entries.isEmpty)
-                Text(
-                  tr.settings.attentionEmpty,
-                  style: TextStyle(color: colors.onSurfaceVariant),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(tr.settings.attendLater),
+        if (!_bannerVisible || _dismissedForCurrent) {
+          return widget.child;
+        }
+        return Column(
+          children: [
+            _AttentionBanner(
+              vm: widget.vm,
+              attention: attention,
+              entries: entries,
+              onDismiss: () => setState(() => _dismissedForCurrent = true),
             ),
+            Expanded(child: widget.child),
           ],
         );
       },
@@ -191,8 +140,76 @@ class _SessionAttentionDialogState extends State<_SessionAttentionDialog> {
   }
 }
 
-class _AttentionEntry extends StatelessWidget {
-  const _AttentionEntry({
+class _AttentionBanner extends StatelessWidget {
+  const _AttentionBanner({
+    required this.vm,
+    required this.attention,
+    required this.entries,
+    required this.onDismiss,
+  });
+
+  final ChatViewModel vm;
+  final SessionAttentionStore attention;
+  final List<String> entries;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      key: const ValueKey('attention-banner'),
+      color: colors.secondaryContainer,
+      elevation: 2,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const SessionStateDot(
+                    status: SessionRowStatus.needsInput,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      tr.settings.attentionTitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 18,
+                    tooltip: tr.settings.attendLater,
+                    onPressed: onDismiss,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              for (final id in entries)
+                _AttentionBannerEntry(
+                  vm: vm,
+                  attention: attention,
+                  sessionId: id,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AttentionBannerEntry extends StatelessWidget {
+  const _AttentionBannerEntry({
     required this.vm,
     required this.attention,
     required this.sessionId,
@@ -202,6 +219,15 @@ class _AttentionEntry extends StatelessWidget {
   final SessionAttentionStore attention;
   final String sessionId;
 
+  PendingApproval? _firstApproval() {
+    final it = vm.interactor;
+    if (it == null) return null;
+    for (final a in it.currentApprovals) {
+      if (a.sessionId == sessionId) return a;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -209,7 +235,9 @@ class _AttentionEntry extends StatelessWidget {
     final hasQuestion = attention.hasPendingQuestion(sessionId);
     final detail = hasApproval && hasQuestion
         ? tr.settings.awaitingApprovalAndAnswer
-        : (hasApproval ? tr.settings.awaitingApproval : tr.settings.awaitingAnswer);
+        : (hasApproval
+              ? tr.settings.awaitingApproval
+              : tr.settings.awaitingAnswer);
     String title = sessionId;
     for (final s in vm.sessions) {
       if (s.sessionId == sessionId) {
@@ -217,19 +245,78 @@ class _AttentionEntry extends StatelessWidget {
         break;
       }
     }
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
-      leading: const SessionStateDot(
-        status: SessionRowStatus.needsInput,
-        size: 16,
+    final approval = hasApproval ? _firstApproval() : null;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => vm.select(sessionId),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSecondaryContainer,
+                    ),
+                  ),
+                  Text(
+                    approval != null
+                        ? '$detail · ${approval.toolName}'
+                        : detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colors.onSecondaryContainer.withValues(alpha: .85),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (approval != null && vm.interactor != null) ...[
+              TextButton(
+                key: ValueKey('attention-deny-${approval.approvalId}'),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: colors.error,
+                ),
+                onPressed: () => unawaited(
+                  vm.interactor!.respondApproval(
+                    approval.rpcId,
+                    approval.sessionId,
+                    approval.approvalId,
+                    allow: false,
+                  ),
+                ),
+                child: Text(tr.cordis.declineAction),
+              ),
+              FilledButton.tonal(
+                key: ValueKey('attention-allow-${approval.approvalId}'),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => unawaited(
+                  vm.interactor!.respondApproval(
+                    approval.rpcId,
+                    approval.sessionId,
+                    approval.approvalId,
+                    allow: true,
+                  ),
+                ),
+                child: Text(tr.cordis.allowOnceAction),
+              ),
+            ],
+          ],
+        ),
       ),
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(detail, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
-      onTap: () {
-        Navigator.of(context).pop();
-        vm.select(sessionId);
-      },
     );
   }
 }
