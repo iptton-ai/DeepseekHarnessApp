@@ -664,4 +664,10 @@ class ChatRu implements ChatL10n {
 
   @override
   String get copyPathAction => 'Копировать путь';
+
+  @override
+  String get pendingSendQueued => 'В очереди (отправится после подключения)';
+
+  @override
+  String get cancelPendingSend => 'Отменить';
 }

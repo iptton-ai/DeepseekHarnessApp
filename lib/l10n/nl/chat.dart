@@ -645,4 +645,10 @@ class ChatNl implements ChatL10n {
 
   @override
   String get copyPathAction => 'Pad kopiëren';
+
+  @override
+  String get pendingSendQueued => 'In wachtrij (wordt verzonden na herstel)';
+
+  @override
+  String get cancelPendingSend => 'Ongedaan maken';
 }

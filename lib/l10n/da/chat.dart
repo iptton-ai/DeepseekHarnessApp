@@ -638,4 +638,10 @@ class ChatDa implements ChatL10n {
 
   @override
   String get copyPathAction => 'Kopiér sti';
+
+  @override
+  String get pendingSendQueued => 'I kø (sendes når forbindelsen er tilbage)';
+
+  @override
+  String get cancelPendingSend => 'Fortryd';
 }

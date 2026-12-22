@@ -650,4 +650,10 @@ class ChatFr implements ChatL10n {
 
   @override
   String get copyPathAction => 'Copier le chemin';
+
+  @override
+  String get pendingSendQueued => 'En attente (envoi à la reconnexion)';
+
+  @override
+  String get cancelPendingSend => 'Annuler';
 }

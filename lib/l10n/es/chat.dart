@@ -648,4 +648,10 @@ class ChatEs implements ChatL10n {
 
   @override
   String get copyPathAction => 'Copiar ruta';
+
+  @override
+  String get pendingSendQueued => 'En cola (se enviará al reconectar)';
+
+  @override
+  String get cancelPendingSend => 'Deshacer';
 }

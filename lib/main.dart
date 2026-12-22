@@ -32,6 +32,7 @@ import 'package:singleman/sessions/cordis_store.dart';
 import 'package:singleman/sessions/directory_store.dart';
 import 'package:singleman/sessions/draft_store.dart';
 import 'package:singleman/sessions/goal_store.dart';
+import 'package:singleman/sessions/pending_outbox.dart';
 import 'package:singleman/sessions/team_store.dart';
 import 'package:singleman/sessions/interactor_store.dart';
 import 'package:singleman/sessions/job_store.dart';
@@ -469,6 +470,29 @@ void boot({
   final team = TeamStore(api: api, connection: connection, sessions: store);
   // A8 goal 域(GoalPanel 动作;数据走会话 goal 投影)。
   final goals = GoalStore(api: api);
+  // 离线发送排队域(本代连接恢复 ready 后自动按 FIFO 冲刷)。
+  final outbox = PendingOutbox()
+    ..bind(
+      connection: connection,
+      sender: (sessionId, text, images, steer) async {
+        if (images.isNotEmpty) {
+          await store.promptWithImages(
+            sessionId,
+            text,
+            images,
+            mode: steer ? 'steer' : 'queue',
+            clientTimeZone: detectClientTimeZone(),
+          );
+        } else {
+          await store.promptText(
+            sessionId,
+            text,
+            mode: steer ? 'steer' : 'queue',
+            clientTimeZone: detectClientTimeZone(),
+          );
+        }
+      },
+    );
   // W3 集成:主题(ui-theme 命名空间 CAS)。消息反馈(FeedbackStore)
   // 已从消息流移除 —— web 侧该功能走可选插件 slot,本机 web 未装,
   // 客户端不对齐出 web 没有的 UI;域与组件保留,web 启用后可再挂。
@@ -692,6 +716,7 @@ void boot({
           navKey: navKey,
         ),
         draftStore: drafts,
+        outbox: outbox,
         actions: SessionActions(
           onLoadModelLabel: (sessionId) async {
             // composer 模型 chip:当前选择的显示名(组内找不到退回 model id)。
@@ -974,6 +999,7 @@ class SinglemanApp extends StatelessWidget {
     this.attachments,
     this.fileReader,
     this.draftStore,
+    this.outbox,
     this.theme,
     this.cordis,
     this.team,
@@ -1034,6 +1060,7 @@ class SinglemanApp extends StatelessWidget {
 
   /// 会话草稿域(顶层全局单例注入;透传 ChatScreen → _MessagePane)。
   final DraftStore? draftStore;
+  final PendingOutbox? outbox;
   final ThemeStore? theme;
 
   /// W4 动态 Cordis 插件域(透传 ChatScreen → 侧栏入口/审批卡)。
@@ -1103,6 +1130,7 @@ class SinglemanApp extends StatelessWidget {
               imageIntake: imageIntake,
               imageLimits: imageLimits,
               draftStore: draftStore,
+              outbox: outbox,
               theme: theme,
               cordis: cordis,
               team: team,

@@ -647,4 +647,10 @@ class ChatPt implements ChatL10n {
 
   @override
   String get copyPathAction => 'Copiar caminho';
+
+  @override
+  String get pendingSendQueued => 'Em fila (será enviado ao reconectar)';
+
+  @override
+  String get cancelPendingSend => 'Desfazer';
 }

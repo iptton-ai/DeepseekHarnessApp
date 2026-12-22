@@ -53,6 +53,7 @@ class UpgradeComposer extends StatefulWidget {
     required this.running,
     required this.canSend,
     this.canCompose = true,
+    this.allowOfflineQueue = false,
     required this.onSend,
     this.onCancel,
     this.onCommandIntent,
@@ -89,6 +90,9 @@ class UpgradeComposer extends StatefulWidget {
   /// 继续写草稿;无有效选中会话时集成方应传 false。默认 true 保持
   /// 独立构造点的向后兼容。
   final bool canCompose;
+
+  /// 是否允许在离线时点击发送并入队(PendingOutbox)。
+  final bool allowOfflineQueue;
 
   /// 发送回调:steer=true 走 session.prompt mode:'steer'(插话),否则
   /// mode:'queue'。失败抛异常 → 内联错误(steer-unavailable / agent-busy 等)。
@@ -241,10 +245,12 @@ class _UpgradeComposerState extends State<UpgradeComposer> {
 
   bool get _slashActive => _slashQuery != null;
 
-  /// 主按钮可用性:可发送 + (有文本或有图)+ 不在发送中
+  bool get _canQueueOffline => widget.allowOfflineQueue && widget.canCompose;
+
+  /// 主按钮可用性:(可发送或允许离线入队) + (有文本或有图)+ 不在发送中
   /// (web InputBar.empty 对齐:文本空白且无附件才算空)。
   bool get _canPrimary =>
-      widget.canSend &&
+      (widget.canSend || _canQueueOffline) &&
       (_text.trim().isNotEmpty || _images.isNotEmpty) &&
       !_sending;
 
@@ -262,7 +268,7 @@ class _UpgradeComposerState extends State<UpgradeComposer> {
   }
 
   Future<void> _send() async {
-    if (_sending || !widget.canSend) return;
+    if (_sending || (!widget.canSend && !_canQueueOffline)) return;
     final sentValue = _controller.value;
     final text = sentValue.text.trim();
     final images = List<PendingImage>.of(_images);
@@ -718,7 +724,7 @@ class _UpgradeComposerState extends State<UpgradeComposer> {
     );
   }
 
-  /// 发送钮视觉:发送中转圈,平时纸飞机(带文案/极窄图标两形态共用)。
+  /// 发送钮视觉:发送中转圈,离线排队时时钟纸飞机,平时纸飞机。
   Widget _sendSwitcher() => AnimatedSwitcher(
     duration: const Duration(milliseconds: 160),
     child: _sending
@@ -728,7 +734,16 @@ class _UpgradeComposerState extends State<UpgradeComposer> {
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2.2),
           )
-        : const Icon(key: ValueKey('send-icon'), Icons.send),
+        : Icon(
+            key: ValueKey(
+              !widget.canSend && _canQueueOffline
+                  ? 'send-queued-icon'
+                  : 'send-icon',
+            ),
+            !widget.canSend && _canQueueOffline
+                ? Icons.schedule_send_outlined
+                : Icons.send,
+          ),
   );
 
   /// 权限值 → 图标(web permissionGlyph 对齐:按档位换盾形)。

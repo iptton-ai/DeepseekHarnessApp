@@ -597,4 +597,10 @@ class ChatZh implements ChatL10n {
 
   @override
   String get copyPathAction => '复制路径';
+
+  @override
+  String get pendingSendQueued => '待发送（恢复后自动发出）';
+
+  @override
+  String get cancelPendingSend => '撤销';
 }

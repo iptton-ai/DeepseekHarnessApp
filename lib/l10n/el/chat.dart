@@ -654,4 +654,10 @@ class ChatEl implements ChatL10n {
 
   @override
   String get copyPathAction => 'Αντιγραφή διαδρομής';
+
+  @override
+  String get pendingSendQueued => 'Σε ουρά (θα σταλεί μόλις επανασυνδεθεί)';
+
+  @override
+  String get cancelPendingSend => 'Αναίρεση';
 }

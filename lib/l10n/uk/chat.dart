@@ -664,4 +664,10 @@ class ChatUk implements ChatL10n {
 
   @override
   String get copyPathAction => 'Копіювати шлях';
+
+  @override
+  String get pendingSendQueued => 'У черзі (надішлеться після підключення)';
+
+  @override
+  String get cancelPendingSend => 'Скасувати';
 }

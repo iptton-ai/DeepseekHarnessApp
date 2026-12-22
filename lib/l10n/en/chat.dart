@@ -626,4 +626,10 @@ class ChatEn implements ChatL10n {
 
   @override
   String get copyPathAction => 'Copy path';
+
+  @override
+  String get pendingSendQueued => 'Queued (will send when reconnected)';
+
+  @override
+  String get cancelPendingSend => 'Undo';
 }

@@ -669,4 +669,10 @@ class ChatPl implements ChatL10n {
 
   @override
   String get copyPathAction => 'Kopiuj ścieżkę';
+
+  @override
+  String get pendingSendQueued => 'W kolejce (wyśle się po połączeniu)';
+
+  @override
+  String get cancelPendingSend => 'Cofnij';
 }

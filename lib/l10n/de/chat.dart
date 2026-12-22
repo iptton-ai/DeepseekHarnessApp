@@ -647,4 +647,10 @@ class ChatDe implements ChatL10n {
 
   @override
   String get copyPathAction => 'Pfad kopieren';
+
+  @override
+  String get pendingSendQueued => 'In Warteschlange (wird bei Verbindung gesendet)';
+
+  @override
+  String get cancelPendingSend => 'Rückgängig';
 }

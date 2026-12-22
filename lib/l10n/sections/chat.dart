@@ -126,6 +126,12 @@ abstract class ChatL10n {
   /// 复制文件路径按钮。
   String get copyPathAction;
 
+  /// 离线待发送排队提示。
+  String get pendingSendQueued;
+
+  /// 撤销待发送消息按钮。
+  String get cancelPendingSend;
+
   /// 正在连接主机、仍可编辑草稿的输入区提示。
   String get connectionConnectingNotice;
 

@@ -643,4 +643,10 @@ class ChatSv implements ChatL10n {
 
   @override
   String get copyPathAction => 'Kopiera sökväg';
+
+  @override
+  String get pendingSendQueued => 'I kö (skickas vid återanslutning)';
+
+  @override
+  String get cancelPendingSend => 'Ångra';
 }

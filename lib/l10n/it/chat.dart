@@ -649,4 +649,10 @@ class ChatIt implements ChatL10n {
 
   @override
   String get copyPathAction => 'Copia percorso';
+
+  @override
+  String get pendingSendQueued => 'In coda (verrà inviato alla riconnessione)';
+
+  @override
+  String get cancelPendingSend => 'Annulla';
 }

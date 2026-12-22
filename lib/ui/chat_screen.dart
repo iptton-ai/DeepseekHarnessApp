@@ -28,6 +28,7 @@ import 'package:singleman/sessions/cordis_store.dart';
 import 'package:singleman/sessions/directory_store.dart';
 import 'package:singleman/sessions/draft_store.dart';
 import 'package:singleman/sessions/goal_store.dart';
+import 'package:singleman/sessions/pending_outbox.dart';
 import 'package:singleman/sessions/team_store.dart';
 import 'package:singleman/sessions/ui_prefs_store.dart';
 import 'package:singleman/ui/chat_view_model.dart';
@@ -109,6 +110,7 @@ class ChatScreen extends StatefulWidget {
     this.attachments,
     this.fileReader,
     this.draftStore,
+    this.outbox,
     this.theme,
     this.onCancelSession,
     this.goals,
@@ -136,6 +138,9 @@ class ChatScreen extends StatefulWidget {
 
   /// 会话草稿域(顶层全局单例注入,null = 功能关闭保持旧行为)。
   final DraftStore? draftStore;
+
+  /// 离线发送排队域(可选;注入即启用断线时发送入队、恢复自动冲刷)。
+  final PendingOutbox? outbox;
 
   /// 动态 Cordis 插件域(侧栏底部「插件」入口 + 审批卡;缺省零渲染)。
   final CordisStoreView? cordis;
@@ -360,6 +365,7 @@ class _ChatScreenState extends State<ChatScreen> {
           imageIntake: imageIntake,
           imageLimits: imageLimits,
           draftStore: draftStore,
+          outbox: widget.outbox,
           onCancelSession: onCancelSession,
           workspaces: workspaces,
           actions: actions,
@@ -2914,6 +2920,7 @@ class _MessagePane extends StatefulWidget {
     this.imageIntake,
     this.imageLimits,
     this.draftStore,
+    this.outbox,
     this.onCancelSession,
     this.workspaces,
     this.actions,
@@ -2945,6 +2952,9 @@ class _MessagePane extends StatefulWidget {
 
   /// 会话草稿域(null = 功能关闭,切会话清空输入保持旧行为)。
   final DraftStore? draftStore;
+
+  /// 离线发送排队域(可选;null = 断线时不可发送)。
+  final PendingOutbox? outbox;
 
   /// composer 上方行(web heroWorkspaceRow 对齐)所需域注入。
   final WorkspaceStoreView? workspaces;
@@ -3474,6 +3484,66 @@ class _MessagePaneState extends State<_MessagePane> {
               );
             },
           ),
+        // 离线待发送队列条(仅当当前会话存在待发项时渲染)。
+        if (widget.outbox != null && sid != null)
+          AnimatedBuilder(
+            animation: widget.outbox!,
+            builder: (context, _) {
+              final queued = widget.outbox!.forSession(sid);
+              if (queued.isEmpty) return const SizedBox.shrink();
+              final scheme = Theme.of(context).colorScheme;
+              return Container(
+                key: const ValueKey('pending-outbox-bar'),
+                margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer.withValues(alpha: .75),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final item in queued)
+                      Row(
+                        children: [
+                          Icon(
+                            item.sending
+                                ? Icons.sync
+                                : Icons.schedule_send_outlined,
+                            size: 16,
+                            color: scheme.onSecondaryContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              item.text.isEmpty
+                                  ? tr.chat.pendingSendQueued
+                                  : '${item.text} · ${tr.chat.pendingSendQueued}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: scheme.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                          if (item.lastError != null && !item.sending)
+                            TextButton(
+                              onPressed: () => unawaited(widget.outbox!.flush()),
+                              child: Text(tr.chat.reloadAction),
+                            ),
+                          if (!item.sending)
+                            TextButton(
+                              onPressed: () => widget.outbox!.cancel(item.id),
+                              child: Text(tr.chat.cancelPendingSend),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(8),
@@ -3482,6 +3552,7 @@ class _MessagePaneState extends State<_MessagePane> {
               running: vm.selectedRunning,
               canSend: vm.canSend,
               canCompose: vm.canCompose,
+              allowOfflineQueue: widget.outbox != null && vm.canCompose,
               // 输入归属 pane:命令菜单回填 '/name ' + 聚焦续输(会话切换清空)。
               controller: _composerController,
               focusNode: _composerFocus,
@@ -3565,6 +3636,18 @@ class _MessagePaneState extends State<_MessagePane> {
               onSend: (text, images, {required steer}) async {
                 final sid = vm.selectedId;
                 if (sid == null) return;
+                // 离线普通消息(非斜杠命令)立即入队,恢复 ready 后自动按 FIFO 冲刷。
+                if (!vm.canSend &&
+                    widget.outbox != null &&
+                    commandNameOf(text) == null) {
+                  widget.outbox!.enqueue(
+                    sessionId: sid,
+                    text: text,
+                    images: images,
+                    steer: steer,
+                  );
+                  return;
+                }
                 // 斜杠仲裁(web matchEnter 对齐):首 token 命中宿主命令目录 →
                 // commands/execute(裸/带参皆然);skill 行/未知行放行走
                 // prompt(host pre-step 识别 '/name')。命令域缺席则不仲裁。
