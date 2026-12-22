@@ -61,11 +61,11 @@ class WorkspaceUk implements WorkspaceL10n {
 
   @override
   String subagentsRunningTooltip(int count) => _p(
-        count,
-        'Працює $count субагент',
-        'Працюють $count субагенти',
-        'Працюють $count субагентів',
-      );
+    count,
+    'Працює $count субагент',
+    'Працюють $count субагенти',
+    'Працюють $count субагентів',
+  );
 
   // ── 展开/收起 ──
   @override
@@ -97,7 +97,7 @@ class WorkspaceUk implements WorkspaceL10n {
   @override
   String get deleteWorkspaceBody =>
       'Сесії цієї робочої області не видаляються — вони перемістяться до '
-          '«Без групи».';
+      '«Без групи».';
 
   // ── 加载与相对时间 ──
   @override
@@ -132,5 +132,4 @@ class WorkspaceUk implements WorkspaceL10n {
   String get noJobs => 'Немає фонових завдань';
   @override
   String get loadFailedSessions => 'Список сеансів тимчасово недоступний';
-
 }

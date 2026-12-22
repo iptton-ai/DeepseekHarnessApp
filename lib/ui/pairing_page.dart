@@ -28,23 +28,24 @@ class PairingPage extends StatefulWidget {
     required this.onDone,
     this.initialUrl = kDefaultGatewayBase,
     this.popOnDone = true,
+    this.notice,
     this.otherHosts = const [],
     this.onSwitchHost,
     this.deviceName,
     this.onSetDeviceName,
-    this.auth,
   });
 
   final RemotePairing pairing;
-
-  /// 密码登录器(可选;注入即渲染「密码登录」区 —— 复用 RemoteAuthClient
-  /// 的双角色)。未注入的旧形态不渲染,配对仍是唯一通道。
 
   final PairingDone onDone;
   final String initialUrl;
 
   /// 作为路由页时 true(pop 返回);作为门卫壳(MateriialApp.home)时 false。
   final bool popOnDone;
+
+  /// 页顶提示(令牌过期/被拒被挡回此处时说明「为什么要重新配对」);
+  /// null = 首次配对,不渲染。
+  final String? notice;
 
   /// 已配对的其他主机(令牌失效被门卫挡住时,可一键切换而不必重配)。
   final List<StoredCredentials> otherHosts;
@@ -55,23 +56,60 @@ class PairingPage extends StatefulWidget {
   final ValueListenable<String?>? deviceName;
   final Future<bool> Function(String)? onSetDeviceName;
 
-  /// 密码登录器;null = 不渲染密码区(见上)。
-  final RemoteAuthenticator? auth;
-
   @override
   State<PairingPage> createState() => _PairingPageState();
+}
+
+/// 页顶说明条(errorContainer 配色):被挡回配对页的原因,一句话 + 图标。
+class _NoticeBanner extends StatelessWidget {
+  const _NoticeBanner({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      key: const Key('pairing-notice'),
+      liveRegion: true,
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: scheme.errorContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.key_off_outlined,
+              size: 20,
+              color: scheme.onErrorContainer,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(color: scheme.onErrorContainer, height: 1.35),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 enum _Stage { url, waiting, offers, confirming, done }
 
 class _PairingPageState extends State<PairingPage> {
   late final TextEditingController _url;
-  late final TextEditingController _password;
   _Stage _stage = _Stage.url;
   bool _busy = false;
 
-  /// 当前忙碌动作('pair'=生成配对码 / 'login'=密码登录 / null)——
-  /// 两个提交按钮各自只在自己忙碌时显示 spinner。
+  /// 当前忙碌动作('pair'=生成配对码 / null)——提交按钮只在自身忙碌时显示
+  /// spinner(密码登录兜底通道已拆除)。
   String? _busyWhere;
   String? _error;
   PairingSession? _session;
@@ -95,11 +133,14 @@ class _PairingPageState extends State<PairingPage> {
   /// 当前配对邀请携带的端到端加密 PSK(扫码才有;裸码/手输为空)。
   String? _invitePsk;
 
+  /// 直连邀请(dsh-mobile 直连桥二维码;dshapp-direct:// 入簿连接,
+  /// 不经中转网关)。非空时配对页显示直连卡。
+  DirectInvite? _directInvite;
+
   @override
   void initState() {
     super.initState();
     _url = TextEditingController(text: widget.initialUrl);
-    _password = TextEditingController();
   }
 
   @override
@@ -107,7 +148,6 @@ class _PairingPageState extends State<PairingPage> {
     _sessionEpoch += 1;
     _pollTimer?.cancel();
     _url.dispose();
-    _password.dispose();
     super.dispose();
   }
 
@@ -143,20 +183,40 @@ class _PairingPageState extends State<PairingPage> {
     }
   }
 
-  /// 应用邀请文本(扫码结果或剪贴板):合法邀请直接以邀请码发起。
+  /// 应用邀请文本(扫码结果或剪贴板):直连邀请直接入簿连接,配对码邀请
+  /// 直接以邀请码发起。
   Future<void> _applyInviteText(String text, {String? origin}) async {
+    // 直连邀请(dsh-mobile 直连桥二维码):不经网关,确认后立即连接。
+    final direct = parseDirectInvite(text);
+    if (direct != null) {
+      _invalidateSession();
+      _url.text = direct.base.toString();
+      setState(() {
+        _directInvite = direct;
+        _session = null;
+        _offers = const [];
+        _stage = _Stage.url;
+        _busy = false;
+        _busyWhere = null;
+        _error = null;
+        _pollErrorVisible = false;
+        _anchoredHostCode = null;
+        _inviteLabel = '';
+        _invitePsk = null;
+      });
+      return;
+    }
     final invite = parsePairInvite(text, fallbackBase: _fallbackBase());
     if (invite == null) {
       setState(() {
         _busyWhere = null;
         _pollErrorVisible = false;
-        _error = tr.pairing.invalidInvite(
-          origin ?? tr.pairing.clipboardOrigin,
-        );
+        _error = tr.pairing.invalidInvite(origin ?? tr.pairing.clipboardOrigin);
       });
       return;
     }
     _url.text = invite.baseUri.toString();
+    setState(() => _directInvite = null);
     await _start(
       code: invite.code,
       anchor: invite.hostCode,
@@ -176,7 +236,12 @@ class _PairingPageState extends State<PairingPage> {
     'dshapp-${Theme.of(context).platform.name}',
   );
 
-  Future<void> _start({String? code, String? anchor, String? label, String? psk}) async {
+  Future<void> _start({
+    String? code,
+    String? anchor,
+    String? label,
+    String? psk,
+  }) async {
     if (_busy) return;
     final parsed = Uri.tryParse(_url.text.trim());
     if (!_isSupportedGatewayUri(parsed)) {
@@ -211,6 +276,7 @@ class _PairingPageState extends State<PairingPage> {
         _pollErrorVisible = false;
         _inviteLabel = label != null && label.isNotEmpty ? label : '';
         _invitePsk = psk;
+        _directInvite = null;
       });
       _startPolling();
     } on PairingFailure catch (e) {
@@ -229,63 +295,6 @@ class _PairingPageState extends State<PairingPage> {
           _busyWhere = null;
           _pollErrorVisible = false;
           _error = tr.pairing.pairStartFailed('$e');
-        });
-      }
-    }
-  }
-
-  /// 密码登录(兜底通道):复用手填网关地址,成功即与配对同路 onDone。
-  /// 403(网关未开启)在 RemoteAuthClient 已折叠为友好文案,直接内联展示。
-  Future<void> _login() async {
-    final auth = widget.auth;
-    if (auth == null || _busy) return;
-    final parsed = Uri.tryParse(_url.text.trim());
-    if (!_isSupportedGatewayUri(parsed)) {
-      setState(() {
-        _busyWhere = null;
-        _pollErrorVisible = false;
-        _error = tr.pairing.badAddressFormat;
-      });
-      return;
-    }
-    if (_password.text.isEmpty) {
-      setState(() => _error = tr.pairing.enterPassword);
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _busyWhere = 'login';
-      _error = null;
-    });
-    try {
-      final success = await auth.login(
-        parsed!,
-        _password.text,
-        device: _deviceLabel(),
-      );
-      await widget.onDone(success);
-      if (mounted) {
-        setState(() {
-          _stage = _Stage.done;
-          _busy = false;
-          _busyWhere = null;
-        });
-        if (widget.popOnDone) Navigator.of(context).pop(true);
-      }
-    } on RemoteLoginFailure catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _busyWhere = null;
-          _error = e.message;
-        });
-      }
-    } on Object catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _busyWhere = null;
-          _error = tr.pairing.loginFailed('$e');
         });
       }
     }
@@ -410,7 +419,9 @@ class _PairingPageState extends State<PairingPage> {
       _pollTimer?.cancel();
       _pollTimer = null;
       // 扫码邀请携带的 PSK 随成功入簿(端到端加密能力凭证,带外所得)。
-      await widget.onDone(_invitePsk == null ? success : success.withPsk(_invitePsk));
+      await widget.onDone(
+        _invitePsk == null ? success : success.withPsk(_invitePsk),
+      );
       if (!mounted) return;
       if (_isCurrentSession(session, epoch) && _stage == _Stage.confirming) {
         setState(() => _stage = _Stage.done);
@@ -435,6 +446,38 @@ class _PairingPageState extends State<PairingPage> {
     }
   }
 
+  /// 直连:免网关免配对码,邀请自带桥地址与钥匙,入簿后整代重装连接。
+  Future<void> _connectDirect() async {
+    final direct = _directInvite;
+    if (direct == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _busyWhere = 'direct';
+      _error = null;
+    });
+    try {
+      await widget.onDone(
+        RemoteLoginSuccess(
+          baseUri: direct.base,
+          token: '',
+          hostLabel: direct.label,
+          directKey: direct.key,
+        ),
+      );
+      if (!mounted) return;
+      setState(() => _stage = _Stage.done);
+      if (widget.popOnDone) Navigator.of(context).pop(true);
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyWhere = null;
+          _error = tr.pairing.directConnectFailed('$e');
+        });
+      }
+    }
+  }
+
   void _cancelPairing() {
     _invalidateSession();
     setState(() {
@@ -448,6 +491,7 @@ class _PairingPageState extends State<PairingPage> {
       _pollErrorVisible = false;
       _anchoredHostCode = null;
       _inviteLabel = '';
+      _directInvite = null;
     });
   }
 
@@ -462,13 +506,25 @@ class _PairingPageState extends State<PairingPage> {
             padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: switch (_stage) {
-                _Stage.url => _buildUrlStep(scheme),
-                _Stage.waiting => _buildWaitingStep(scheme),
-                _Stage.offers => _buildOffersStep(scheme),
-                _Stage.confirming => _buildConfirming(scheme),
-                _Stage.done => const Center(child: CircularProgressIndicator()),
-              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.notice != null) ...[
+                    _NoticeBanner(text: widget.notice!),
+                    const SizedBox(height: 12),
+                  ],
+                  switch (_stage) {
+                    _Stage.url => _buildUrlStep(scheme),
+                    _Stage.waiting => _buildWaitingStep(scheme),
+                    _Stage.offers => _buildOffersStep(scheme),
+                    _Stage.confirming => _buildConfirming(scheme),
+                    _Stage.done => const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                  },
+                ],
+              ),
             ),
           ),
         ),
@@ -531,15 +587,68 @@ class _PairingPageState extends State<PairingPage> {
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            hasScanner
-                ? tr.pairing.scanInviteHint
-                : tr.pairing.pasteInviteHint,
+            hasScanner ? tr.pairing.scanInviteHint : tr.pairing.pasteInviteHint,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
+        // 直连邀请卡(dsh-mobile 直连桥二维码):免网关免配对码,确认即入簿
+        // 连接。钥匙经二维码带外携带,与扫码配对同一信任模型。
+        if (_directInvite != null) ...[
+          const SizedBox(height: 16),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.lan_outlined, size: 18, color: scheme.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr.pairing.directConnectTitle,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr.pairing.directConnectHint(
+                      _directInvite!.label.isNotEmpty
+                          ? _directInvite!.label
+                          : _directInvite!.base.authority,
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _busy ? null : _connectDirect,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                    icon: _busyWhere == 'direct'
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.bolt_outlined, size: 18),
+                    label: Text(tr.pairing.directConnectAction),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 20),
-        Text(tr.pairing.orManualPairing, style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          tr.pairing.orManualPairing,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         const SizedBox(height: 8),
         TextField(
           controller: _url,
@@ -601,40 +710,6 @@ class _PairingPageState extends State<PairingPage> {
                 )
               : Text(tr.pairing.generatePairingCode),
         ),
-        // 密码登录区(兜底通道):注入 auth 才渲染;与手填网关地址共用一个
-        // 输入框 —— 地址在上,密码在下,提交走 /auth/login。
-        if (widget.auth != null) ...[
-          const SizedBox(height: 24),
-          Text(tr.pairing.orPasswordLogin, style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _password,
-            enabled: !_busy,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            onSubmitted: _busy ? null : (_) => _login(),
-            decoration: InputDecoration(
-              labelText: tr.pairing.passwordLabel,
-              helperText: tr.pairing.passwordHelper,
-              helperMaxLines: 2,
-            ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: _busy ? null : _login,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
-            child: _busyWhere == 'login'
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(tr.pairing.passwordLoginFallback),
-          ),
-        ],
         if (widget.otherHosts.isNotEmpty && widget.onSwitchHost != null) ...[
           const SizedBox(height: 24),
           Align(
@@ -654,7 +729,9 @@ class _PairingPageState extends State<PairingPage> {
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                h.hostLabel.isEmpty ? tr.pairing.tapToSwitchHost : h.baseUri.authority,
+                h.hostLabel.isEmpty
+                    ? tr.pairing.tapToSwitchHost
+                    : h.baseUri.authority,
                 style: const TextStyle(fontSize: 11),
               ),
               trailing: const Icon(Icons.swap_horiz, size: 18),
@@ -699,7 +776,10 @@ class _PairingPageState extends State<PairingPage> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(tr.pairing.codeValidDuration, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                tr.pairing.codeValidDuration,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
           ),
         ),
@@ -713,7 +793,10 @@ class _PairingPageState extends State<PairingPage> {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
             const SizedBox(width: 10),
-            Text(tr.pairing.waitingForHost, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              tr.pairing.waitingForHost,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ],
         ),
         if (_error != null)
@@ -728,7 +811,10 @@ class _PairingPageState extends State<PairingPage> {
         const SizedBox(height: 14),
         TextButton(
           onPressed: _cancelPairing,
-          child: Text(tr.pairing.cancelAction, style: const TextStyle(fontSize: 13)),
+          child: Text(
+            tr.pairing.cancelAction,
+            style: const TextStyle(fontSize: 13),
+          ),
         ),
       ],
     );
@@ -796,10 +882,7 @@ class _PairingPageState extends State<PairingPage> {
               Icon(Icons.check_circle, size: 16, color: scheme.primary),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  tr.pairing.verifyMatchGuidance,
-                  style: style,
-                ),
+                child: Text(tr.pairing.verifyMatchGuidance, style: style),
               ),
             ],
           ),
@@ -911,7 +994,10 @@ class _PairingPageState extends State<PairingPage> {
       children: [
         const CircularProgressIndicator(),
         const SizedBox(height: 16),
-        Text(tr.pairing.confirming, style: Theme.of(context).textTheme.bodyMedium),
+        Text(
+          tr.pairing.confirming,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
       ],
     );
   }

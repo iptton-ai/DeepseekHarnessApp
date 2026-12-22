@@ -50,8 +50,7 @@ class SettingsRu implements SettingsL10n {
   String reloadFailed(String detail) => 'Не удалось обновить: $detail';
 
   @override
-  String operationFailed(String detail) =>
-      'Операция не выполнена: $detail';
+  String operationFailed(String detail) => 'Операция не выполнена: $detail';
 
   @override
   String get conflictReloaded =>
@@ -124,7 +123,7 @@ class SettingsRu implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Будут удалены учётные данные сопряжения «$name»; текущее подключение '
-          'переключится на другой сопряжённый хост. Действие необратимо.';
+      'переключится на другой сопряжённый хост. Действие необратимо.';
 
   @override
   String removeHostInactiveBody(String name) =>
@@ -157,20 +156,6 @@ class SettingsRu implements SettingsL10n {
   @override
   String get notSet => 'Не задано';
 
-  @override
-  String get openConfigFile => 'Открыть файл конфигурации';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (откроется в редакторе на компьютере)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'На этом хосте нет файла конфигурации для открытия';
-
-  @override
-  String get openConfigRequested => 'Запрошено открытие файла конфигурации';
-
   // ---- 风险确认 ----
   @override
   String get dangerConfirmTitle => 'Подтверждение риска: полный доступ';
@@ -178,9 +163,9 @@ class SettingsRu implements SettingsL10n {
   @override
   String get dangerConfirmBody =>
       '«Полный доступ» (danger-full-access) даёт инструментам неограниченный '
-          'доступ к файловой системе и выполнению команд и влияет на все '
-          'сессии, созданные далее. Подтвердите, что вы понимаете и принимаете '
-          'этот риск.';
+      'доступ к файловой системе и выполнению команд и влияет на все '
+      'сессии, созданные далее. Подтвердите, что вы понимаете и принимаете '
+      'этот риск.';
 
   @override
   String get dangerConfirmAccept => 'Я понимаю риск, продолжить';
@@ -192,7 +177,7 @@ class SettingsRu implements SettingsL10n {
   @override
   String get credentialRefMissing =>
       'У этого поставщика нет привязанной ссылки на учётные данные; '
-          'записать ключ нельзя';
+      'записать ключ нельзя';
 
   @override
   String get keySaved => 'Ключ сохранён';
@@ -268,8 +253,7 @@ class SettingsRu implements SettingsL10n {
       'Запрос прошёл, но доступных моделей не нашлось';
 
   @override
-  String get availableModelsLabel =>
-      'Доступные модели (отметьте и примените)';
+  String get availableModelsLabel => 'Доступные модели (отметьте и примените)';
 
   @override
   String get applying => 'Применение…';
@@ -299,12 +283,12 @@ class SettingsRu implements SettingsL10n {
   @override
   String get readOnlyNotice =>
       'Текущая конфигурация только для чтения; просматривать можно, '
-          'сохранять и удалять нельзя.';
+      'сохранять и удалять нельзя.';
 
   @override
   String get privilegeNote =>
       'Поставщики моделей и общие настройки доступны только при настольном '
-          'локальном (loopback) или авторизованном удалённом подключении';
+      'локальном (loopback) или авторизованном удалённом подключении';
 
   @override
   String get retry => 'Повторить';
@@ -382,17 +366,17 @@ class SettingsRu implements SettingsL10n {
   @override
   String get welcomeBody =>
       'DshAPP — клиент Flutter для настольного GUI dsh в двух вариантах: '
-          'настольном и мобильном. Настольный даёт полноценные рабочие области '
-          'и настройки; мобильный оптимизирован под касания — повседневные '
-          'действия в один тап; оба варианта используют одни и те же сессии '
-          'и конфигурацию.';
+      'настольном и мобильном. Настольный даёт полноценные рабочие области '
+      'и настройки; мобильный оптимизирован под касания — повседневные '
+      'действия в один тап; оба варианта используют одни и те же сессии '
+      'и конфигурацию.';
 
   @override
   List<String> get welcomeTags => const <String>[
-        'Настольный + мобильный',
-        'Синхронизация сессий',
-        'Оптимизация под касания',
-      ];
+    'Настольный + мобильный',
+    'Синхронизация сессий',
+    'Оптимизация под касания',
+  ];
 
   @override
   String get connectStepEyebrow => 'Подключения: ясно и под контролем';
@@ -403,17 +387,17 @@ class SettingsRu implements SettingsL10n {
   @override
   String get connectStepBody =>
       'Локальное (loopback) или авторизованное удалённое подключение открывает '
-          'полные настройки, учётные данные и конфигурацию моделей. '
-          'Неавторизованное подключение по LAN сохраняет базовые возможности '
-          'чата, одобрений и очереди; привилегированные панели скрываются '
-          'автоматически. Перед подключением убедитесь, что доверяете хосту.';
+      'полные настройки, учётные данные и конфигурацию моделей. '
+      'Неавторизованное подключение по LAN сохраняет базовые возможности '
+      'чата, одобрений и очереди; привилегированные панели скрываются '
+      'автоматически. Перед подключением убедитесь, что доверяете хосту.';
 
   @override
   List<String> get connectStepTags => const <String>[
-        'Loopback · все функции',
-        'Авторизованный remote · все функции',
-        'LAN · базовые функции',
-      ];
+    'Loopback · все функции',
+    'Авторизованный remote · все функции',
+    'LAN · базовые функции',
+  ];
 
   @override
   String get readyEyebrow => 'Всё готово';
@@ -424,16 +408,16 @@ class SettingsRu implements SettingsL10n {
   @override
   String get readyBody =>
       'Создайте или выберите сессию и начинайте общение; рабочие области '
-          'переключаются в боковой панели, а настройки — внешний вид, '
-          'подключение и модели — всегда доступны внизу боковой панели. '
-          'Приятной работы!';
+      'переключаются в боковой панели, а настройки — внешний вид, '
+      'подключение и модели — всегда доступны внизу боковой панели. '
+      'Приятной работы!';
 
   @override
   List<String> get readyTags => const <String>[
-        'Выбрать сессию',
-        'Сменить рабочую область',
-        'Настраивать на ходу',
-      ];
+    'Выбрать сессию',
+    'Сменить рабочую область',
+    'Настраивать на ходу',
+  ];
 
   @override
   String get onboardingBack => 'Назад';
@@ -483,7 +467,7 @@ class SettingsRu implements SettingsL10n {
   @override
   String statsTurnsSteps(int turns, int steps) =>
       '$turns ${_p(turns, 'ход', 'хода', 'ходов')} · '
-          '$steps ${_p(steps, 'шаг', 'шага', 'шагов')}';
+      '$steps ${_p(steps, 'шаг', 'шага', 'шагов')}';
 
   @override
   String statsLlmDuration(String duration) => 'LLM $duration';
@@ -525,4 +509,30 @@ class SettingsRu implements SettingsL10n {
 
   @override
   String get directoryEmpty => 'Каталог пуст';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Учитывать размышления и инструменты';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Если включено, в выборку попадут текст размышлений и вызовов инструментов';
+
+  // ---- показ шагов работы ----
+  @override
+  String get transcriptViewTitle => 'Сведения о работе';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Выберите, сколько деталей вызовов инструментов показывать';
+
+  @override
+  String get transcriptModeCompact => 'Компактно';
+
+  @override
+  String get transcriptModeStandard => 'Стандартно';
+
+  @override
+  String get transcriptModeDetailed => 'Подробно';
+
+  @override
+  String get transcriptModeVerbose => 'Развёрнуто';
 }

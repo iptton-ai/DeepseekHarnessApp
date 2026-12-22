@@ -9,6 +9,7 @@ import 'package:singleman/l10n/sections/settings.dart';
 import 'package:singleman/l10n/sections/trajectory.dart';
 import 'package:singleman/l10n/sections/workspace.dart';
 import 'package:singleman/l10n/sections/team.dart';
+import 'package:singleman/l10n/sections/worktree.dart';
 import 'package:singleman/l10n/nl/common.dart';
 import 'package:singleman/l10n/nl/chat.dart';
 import 'package:singleman/l10n/nl/connection.dart';
@@ -18,8 +19,9 @@ import 'package:singleman/l10n/nl/settings.dart';
 import 'package:singleman/l10n/nl/trajectory.dart';
 import 'package:singleman/l10n/nl/workspace.dart';
 import 'package:singleman/l10n/nl/team.dart';
+import 'package:singleman/l10n/nl/worktree.dart';
 
-/// 荷兰语门面:9 节齐全即语言完整(缺节编译失败)。
+/// 荷兰语门面:10 节齐全即语言完整(缺节编译失败)。
 class StringsNl implements AppStrings {
   const StringsNl();
 
@@ -49,4 +51,7 @@ class StringsNl implements AppStrings {
 
   @override
   final TeamL10n team = const TeamNl();
+
+  @override
+  final WorktreeL10n worktree = const WorktreeNl();
 }

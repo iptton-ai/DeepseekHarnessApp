@@ -22,7 +22,7 @@ class ChatPl implements ChatL10n {
   @override
   String get approvalLateProcessed =>
       'To żądanie zatwierdzenia zostało już obsłużone '
-          '(odpowiedź nadeszła za późno)';
+      '(odpowiedź nadeszła za późno)';
   @override
   String get approvalRejectedFormat =>
       'Odpowiedź na zatwierdzenie odrzucona: nieprawidłowy format odpowiedzi';
@@ -64,7 +64,8 @@ class ChatPl implements ChatL10n {
   @override
   String get collapseSidebarTooltip => 'Zwiń panel boczny';
   @override
-  String get newSessionHereTooltip => 'Nowa sesja (w bieżącym obszarze roboczym)';
+  String get newSessionHereTooltip =>
+      'Nowa sesja (w bieżącym obszarze roboczym)';
   @override
   String get newWorkspaceTooltip => 'Nowy obszar roboczy';
   @override
@@ -98,7 +99,7 @@ class ChatPl implements ChatL10n {
   @override
   String get connectionDownNotice =>
       'Połączenie przerwane. Szkic został zapisany; po wznowieniu połączenia '
-          'wyślij go ponownie';
+      'wyślij go ponownie';
   @override
   String get connectionConnectingNotice =>
       'Łączenie z hostem; szkic można dalej edytować';
@@ -168,7 +169,7 @@ class ChatPl implements ChatL10n {
   @override
   String get emptyConversationGuide =>
       'Wybierz sesję albo utwórz ją w panelu bocznym.\n'
-          'Opisz cel, wklej kod albo wpisz polecenie zaczynające się od „/”.';
+      'Opisz cel, wklej kod albo wpisz polecenie zaczynające się od „/”.';
   @override
   String get hintPillCode => 'Praca nad kodem';
   @override
@@ -198,8 +199,7 @@ class ChatPl implements ChatL10n {
   @override
   String get switchingNow => 'Przełączanie…';
   @override
-  String get noWorkModesAvailable =>
-      'Ten host nie ma dostępnych trybów pracy';
+  String get noWorkModesAvailable => 'Ten host nie ma dostępnych trybów pracy';
   @override
   String get defaultLabel => 'Domyślny';
   @override
@@ -213,8 +213,7 @@ class ChatPl implements ChatL10n {
   String workModeSwitchFailed(Object error) =>
       'Nie udało się przełączyć: $error';
   @override
-  String accessSwitchFailed(Object error) =>
-      'Nie udało się przełączyć: $error';
+  String accessSwitchFailed(Object error) => 'Nie udało się przełączyć: $error';
   @override
   String get accessModeSheetTitle => 'Tryb dostępu';
   @override
@@ -228,7 +227,7 @@ class ChatPl implements ChatL10n {
   @override
   String get fullAccessWarningBody =>
       '„Pełny dostęp” (danger-full-access) daje narzędziom nieograniczony '
-          'dostęp do systemu plików i wykonywania poleceń.';
+      'dostęp do systemu plików i wykonywania poleceń.';
   @override
   String get riskAcceptContinue => 'Rozumiem ryzyko, kontynuuj';
 
@@ -249,7 +248,7 @@ class ChatPl implements ChatL10n {
   @override
   String commandDirectoryNotReady(String name) =>
       'Katalog poleceń nie jest jeszcze gotowy; /$name nie da się na razie '
-          'rozpoznać, spróbuj ponownie za chwilę';
+      'rozpoznać, spróbuj ponownie za chwilę';
   @override
   String commandExecuteFailed(Object error) =>
       'Nie udało się wykonać polecenia: $error';
@@ -258,8 +257,7 @@ class ChatPl implements ChatL10n {
   @override
   String get composerPlaceholder => 'Wpisz wiadomość';
   @override
-  String sendFailedFallback(Object error) =>
-      'Nie udało się wysłać: $error';
+  String sendFailedFallback(Object error) => 'Nie udało się wysłać: $error';
   @override
   String get commandsTooltip => 'Polecenia';
   @override
@@ -308,6 +306,42 @@ class ChatPl implements ChatL10n {
   @override
   String get viewFullThinkingLabel => 'Pokaż myślenie w całości';
 
+  // ── karta grupy procesu i sterowanie tury (widok kroków pracy) ──
+  @override
+  String get processKindThinking => 'Analiza';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) =>
+      '$count ${_p(count, 'krok', 'kroki', 'kroków')}';
+
+  @override
+  String turnCompletedTook(String duration) => 'Ukończono w $duration';
+
+  @override
+  String get turnCompletedLabel => 'Ukończono';
+
+  @override
+  String get turnStoppedLabel => 'Zatrzymano';
+
+  @override
+  String get turnFailedLabel => 'Nie powiodło się';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '$h godz.',
+      if (seconds >= 60) '$m min',
+      '$s s',
+    ];
+    return parts.join(' ');
+  }
+
   // ── 工具卡 ──
   @override
   String toolErrorLine(Object error) => 'Błąd: $error';
@@ -338,7 +372,7 @@ class ChatPl implements ChatL10n {
   @override
   String displayTruncatedSuffix(int total) =>
       '…(skrócono, łącznie $total ${_p(total, 'znak', 'znaki', 'znaków')}'
-          ' — reszta na pełnym ekranie)';
+      ' — reszta na pełnym ekranie)';
   @override
   String get statusRunning => 'W toku';
   @override
@@ -385,7 +419,7 @@ class ChatPl implements ChatL10n {
   @override
   String todoProgress(int total, int done) =>
       'Plan: $total ${_p(total, 'punkt', 'punkty', 'punktów')} · '
-          'ukończono $done';
+      'ukończono $done';
 
   // ── 压缩检查点行 ──
   @override
@@ -401,7 +435,7 @@ class ChatPl implements ChatL10n {
   @override
   String compactionMessagesDetail(int count) =>
       'Skompresowano $count '
-          '${_p(count, 'wiadomość', 'wiadomości', 'wiadomości')}';
+      '${_p(count, 'wiadomość', 'wiadomości', 'wiadomości')}';
 
   // ── 重试/错误内联细行 ──
   @override
@@ -451,7 +485,7 @@ class ChatPl implements ChatL10n {
   @override
   String noteTooLarge(int limit) =>
       'Notatka jest zbyt długa (limit — $limit '
-          '${_p(limit, 'znak', 'znaki', 'znaków')}, note-too-large)';
+      '${_p(limit, 'znak', 'znaki', 'znaków')}, note-too-large)';
   @override
   String get ratingFailed => 'Nie udało się ocenić';
   @override
@@ -537,11 +571,28 @@ class ChatPl implements ChatL10n {
 
   // ── 链接外开 ──
   @override
-  String get unsupportedLinkMessage =>
-      'Nie można otwierać linków tego typu';
+  String get unsupportedLinkMessage => 'Nie można otwierać linków tego typu';
   @override
   String get linkCopiedFallback =>
       'Nie udało się otworzyć linku; adres skopiowano';
+
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) => 'Nie udało się wczytać pliku: $error';
+  @override
+  String get fileEmptyLabel => 'Pusty plik';
+  @override
+  String get fileCopyTooltip => 'Kopiuj całość';
+  @override
+  String get fileCopiedToast => 'Skopiowano zawartość pliku';
+  @override
+  String get fileReloadTooltip => 'Odśwież';
+  @override
+  String get fileLoadEarlier => 'Wczytaj wcześniejsze';
+  @override
+  String get fileLoadMore => 'Wczytaj więcej';
+  @override
+  String get fileEofLabel => 'Koniec pliku';
 
   // ── 图片拾取 ──
   @override
@@ -561,6 +612,40 @@ class ChatPl implements ChatL10n {
   String actionFailed(Object error) => 'Operacja nie powiodła się: $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Nie udało się wczytać wcześniejszych wiadomości: $error';
+  String loadOlderFailed(Object error) =>
+      'Nie udało się wczytać wcześniejszych wiadomości: $error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Zaznacz wiadomości';
+  @override
+  String selectedCount(int count) =>
+      'Zaznaczono $count ${_p(count, 'wiadomość', 'wiadomości', 'wiadomości')}';
+  @override
+  String get copySelectedTooltip => 'Kopiuj zaznaczone';
+  @override
+  String copySelectedDone(int count) =>
+      'Skopiowano $count ${_p(count, 'wiadomość', 'wiadomości', 'wiadomości')}';
+  @override
+  String get copySelectedEmpty => 'Brak treści do skopiowania';
+  @override
+  String get cancelSelectionTooltip => 'Zakończ zaznaczanie';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'Więcej działań';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Kontekst zajęty w $percent%';
+  @override
+  String get contextDetailTitle => 'Wykorzystanie kontekstu';
+  @override
+  String get contextSystemLabel => 'Prompt systemowy';
+  @override
+  String get contextToolsLabel => 'Narzędzia';
+  @override
+  String get contextMessagesLabel => 'Wiadomości';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

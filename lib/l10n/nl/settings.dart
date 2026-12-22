@@ -83,8 +83,7 @@ class SettingsNl implements SettingsL10n {
   String connectedWith(String machine) => 'Verbonden · $machine';
 
   @override
-  String get connectedSessionsAvailable =>
-      'Verbonden · sessies beschikbaar';
+  String get connectedSessionsAvailable => 'Verbonden · sessies beschikbaar';
 
   @override
   String get disconnected => 'Niet verbonden';
@@ -111,13 +110,13 @@ class SettingsNl implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Hiermee worden de koppelingsgegevens van “$name” verwijderd; de huidige '
-          'verbinding wisselt naar een andere gekoppelde host. '
-          'Dit kan niet ongedaan worden gemaakt.';
+      'verbinding wisselt naar een andere gekoppelde host. '
+      'Dit kan niet ongedaan worden gemaakt.';
 
   @override
   String removeHostInactiveBody(String name) =>
       'Hiermee worden de koppelingsgegevens van “$name” verwijderd. '
-          'Dit kan niet ongedaan worden gemaakt.';
+      'Dit kan niet ongedaan worden gemaakt.';
 
   @override
   String get delete => 'Verwijderen';
@@ -145,29 +144,14 @@ class SettingsNl implements SettingsL10n {
   String get notSet => 'Niet ingesteld';
 
   @override
-  String get openConfigFile => 'Configuratiebestand openen';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (opent in de desktopeditor)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'Geen configuratiebestand om te openen op deze host';
-
-  @override
-  String get openConfigRequested =>
-      'Verzoek om het configuratiebestand te openen is verzonden';
-
-  @override
   String get dangerConfirmTitle => 'Risicobevestiging: volledige toegang';
 
   @override
   String get dangerConfirmBody =>
       'Volledige toegang (danger-full-access) geeft hulpmiddelen onbeperkte '
-          'machtigingen voor het bestandssysteem en het uitvoeren van opdrachten, en '
-          'geldt voor alle sessies die daarna worden aangemaakt. Bevestig dat u dit '
-          'risico begrijpt en accepteert.';
+      'machtigingen voor het bestandssysteem en het uitvoeren van opdrachten, en '
+      'geldt voor alle sessies die daarna worden aangemaakt. Bevestig dat u dit '
+      'risico begrijpt en accepteert.';
 
   @override
   String get dangerConfirmAccept => 'Ik begrijp het risico, doorgaan';
@@ -178,7 +162,7 @@ class SettingsNl implements SettingsL10n {
   @override
   String get credentialRefMissing =>
       'Deze provider heeft geen gekoppelde credential-verwijzing; '
-          'de sleutel kan niet worden weggeschreven';
+      'de sleutel kan niet worden weggeschreven';
 
   @override
   String get keySaved => 'Sleutel opgeslagen';
@@ -289,7 +273,7 @@ class SettingsNl implements SettingsL10n {
   @override
   String get privilegeNote =>
       'Providers en algemene instellingen zijn alleen beschikbaar bij lokale '
-          'desktopverbindingen (loopback) of geauthenticeerde externe verbindingen';
+      'desktopverbindingen (loopback) of geauthenticeerde externe verbindingen';
 
   @override
   String get retry => 'Opnieuw';
@@ -332,8 +316,7 @@ class SettingsNl implements SettingsL10n {
   String get deviceNameFieldLabel => 'Apparaatnaam';
 
   @override
-  String get deviceNameHint =>
-      'bijv. iPhone-Studeerkamer of Android-Pixel8';
+  String get deviceNameHint => 'bijv. iPhone-Studeerkamer of Android-Pixel8';
 
   @override
   String get save => 'Opslaan';
@@ -363,16 +346,16 @@ class SettingsNl implements SettingsL10n {
   @override
   String get welcomeBody =>
       'DshAPP is de Flutter-client van de dsh-desktopgui, in een desktop- en een '
-          'mobiele vorm. Desktop biedt alle mogelijkheden voor werkruimten en '
-          'instellingen; mobiel is geoptimaliseerd voor aanraken, met veelgebruikte '
-          'acties binnen handbereik. Beide delen dezelfde sessies en configuratie.';
+      'mobiele vorm. Desktop biedt alle mogelijkheden voor werkruimten en '
+      'instellingen; mobiel is geoptimaliseerd voor aanraken, met veelgebruikte '
+      'acties binnen handbereik. Beide delen dezelfde sessies en configuratie.';
 
   @override
   List<String> get welcomeTags => const <String>[
-        'Desktop + mobiel',
-        'Sessies gesynchroniseerd',
-        'Geoptimaliseerd voor touch',
-      ];
+    'Desktop + mobiel',
+    'Sessies gesynchroniseerd',
+    'Geoptimaliseerd voor touch',
+  ];
 
   @override
   String get connectStepEyebrow => 'Verbindingen, helder en beheerst';
@@ -383,17 +366,17 @@ class SettingsNl implements SettingsL10n {
   @override
   String get connectStepBody =>
       'Lokale (loopback) of geauthenticeerde externe verbindingen bieden alle '
-          'instellingen, credentials en modelconfiguratie. Niet-geauthenticeerde '
-          'LAN-verbindingen behouden de kernfuncties voor chatten, goedkeuren en de '
-          'wachtrij; bevoorrechte panelen verdwijnen automatisch. Zorg dat u de host '
-          'vertrouwt voordat u verbindt.';
+      'instellingen, credentials en modelconfiguratie. Niet-geauthenticeerde '
+      'LAN-verbindingen behouden de kernfuncties voor chatten, goedkeuren en de '
+      'wachtrij; bevoorrechte panelen verdwijnen automatisch. Zorg dat u de host '
+      'vertrouwt voordat u verbindt.';
 
   @override
   List<String> get connectStepTags => const <String>[
-        'Lokaal · volledig',
-        'Externe auth · volledig',
-        'LAN · kernfuncties',
-      ];
+    'Lokaal · volledig',
+    'Externe auth · volledig',
+    'LAN · kernfuncties',
+  ];
 
   @override
   String get readyEyebrow => 'Klaar voor gebruik';
@@ -404,15 +387,15 @@ class SettingsNl implements SettingsL10n {
   @override
   String get readyBody =>
       'Maak of kies een sessie om te beginnen; wissel van werkruimte in de zijbalk '
-          'en ga onderaan de zijbalk op elk moment naar Instellingen voor weergave, '
-          'verbinding en modellen. Veel plezier!';
+      'en ga onderaan de zijbalk op elk moment naar Instellingen voor weergave, '
+      'verbinding en modellen. Veel plezier!';
 
   @override
   List<String> get readyTags => const <String>[
-        'Kies een sessie',
-        'Wissel van werkruimte',
-        'Pas alles aan wanneer u wilt',
-      ];
+    'Kies een sessie',
+    'Wissel van werkruimte',
+    'Pas alles aan wanneer u wilt',
+  ];
 
   @override
   String get onboardingBack => 'Vorige';
@@ -433,8 +416,7 @@ class SettingsNl implements SettingsL10n {
   String get attendLater => 'Later';
 
   @override
-  String get awaitingApprovalAndAnswer =>
-      'Wacht op goedkeuring en antwoord';
+  String get awaitingApprovalAndAnswer => 'Wacht op goedkeuring en antwoord';
 
   @override
   String get awaitingApproval => 'Wacht op goedkeuring';
@@ -506,4 +488,31 @@ class SettingsNl implements SettingsL10n {
     if (n == 1) return '$n $unit';
     return '$n ${unit == 'stap' ? 'stappen' : '${unit}en'}';
   }
+
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Denkproces en hulpmiddelen meenemen';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Als dit aanstaat, kan de selectie ook het denkproces en de tekst van hulpmiddelaanroepen bevatten';
+
+  // ---- werkstappenweergave ----
+  @override
+  String get transcriptViewTitle => 'Werkdetails';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Kies hoeveel detail er voor toolaanroepen wordt getoond';
+
+  @override
+  String get transcriptModeCompact => 'Compact';
+
+  @override
+  String get transcriptModeStandard => 'Standaard';
+
+  @override
+  String get transcriptModeDetailed => 'Gedetailleerd';
+
+  @override
+  String get transcriptModeVerbose => 'Volledig uitgeklapt';
 }

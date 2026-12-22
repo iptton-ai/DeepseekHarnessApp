@@ -27,17 +27,14 @@ class WorkspaceEl implements WorkspaceL10n {
   String get ungroupedTitle => 'Χωρίς ομάδα';
 
   @override
-  String sessionCountLabel(int count) => count == 1
-      ? '1 συνεδρία'
-      : '$count συνεδρίες';
+  String sessionCountLabel(int count) =>
+      count == 1 ? '1 συνεδρία' : '$count συνεδρίες';
 
   @override
-  String get newSessionInGroupTooltip =>
-      'Νέα συνεδρία σε αυτήν την ομάδα';
+  String get newSessionInGroupTooltip => 'Νέα συνεδρία σε αυτήν την ομάδα';
 
   @override
-  String get moreActionsTooltip =>
-      'Περισσότερες ενέργειες';
+  String get moreActionsTooltip => 'Περισσότερες ενέργειες';
 
   @override
   String get renameAction => 'Μετονομασία';
@@ -60,17 +57,14 @@ class WorkspaceEl implements WorkspaceL10n {
   String get collapse => 'Σύμπτυξη';
 
   @override
-  String expandRemaining(int count) => count == 1
-      ? 'Εμφάνιση 1 ακόμη'
-      : 'Εμφάνιση $count ακόμη';
+  String expandRemaining(int count) =>
+      count == 1 ? 'Εμφάνιση 1 ακόμη' : 'Εμφάνιση $count ακόμη';
 
   @override
-  String get renameWorkspaceTitle =>
-      'Μετονομασία χώρου εργασίας';
+  String get renameWorkspaceTitle => 'Μετονομασία χώρου εργασίας';
 
   @override
-  String get renameSessionTitle =>
-      'Μετονομασία συνεδρίας';
+  String get renameSessionTitle => 'Μετονομασία συνεδρίας';
 
   @override
   String get newTitleHint => 'Νέος τίτλος';
@@ -91,8 +85,7 @@ class WorkspaceEl implements WorkspaceL10n {
       'ομάδα «Χωρίς ομάδα».';
 
   @override
-  String get loadingSessions =>
-      'Φόρτωση συνεδριών…';
+  String get loadingSessions => 'Φόρτωση συνεδριών…';
 
   @override
   String get justNow => 'μόλις τώρα';
@@ -116,12 +109,11 @@ class WorkspaceEl implements WorkspaceL10n {
   String get jobsTitle => 'Εργασίες παρασκηνίου';
 
   @override
-  String jobsCount(int count) =>
-      'Εργασίες παρασκηνίου ($count)';
+  String jobsCount(int count) => 'Εργασίες παρασκηνίου ($count)';
 
   @override
   String get noJobs => 'Χωρίς εργασίες παρασκηνίου';
   @override
-  String get loadFailedSessions => 'Η λίστα συνεδριών δεν είναι διαθέσιμη αυτή τη στιγμή';
-
+  String get loadFailedSessions =>
+      'Η λίστα συνεδριών δεν είναι διαθέσιμη αυτή τη στιγμή';
 }

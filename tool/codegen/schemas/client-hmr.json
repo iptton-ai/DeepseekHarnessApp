@@ -1,0 +1,406 @@
+{
+  "module": "client-hmr",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "PluginsEventFrame": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "baseline"
+            },
+            "graph": {
+              "type": "object",
+              "properties": {
+                "rev": {
+                  "type": "string",
+                  "description": "Consistency anchor over the current entry and batch descriptors."
+                },
+                "release": {
+                  "description": "Host release identity; absent from a Host that publishes none.",
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string",
+                      "description": "Release version label."
+                    },
+                    "commit": {
+                      "description": "Source commit fixed in when the Host was built; absent when the build recorded none.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Entry name == package name."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Revisioned single-resource combo reference used by HMR. It is relative to the document, so the browser resolves it under whatever mount served the page."
+                      },
+                      "rev": {
+                        "type": "string",
+                        "description": "Opaque plugin-artifact revision used for HMR cache busting."
+                      },
+                      "inject": {
+                        "description": "Package-name dependency edges used for factory arrival and plugin composition.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "immediately": {
+                        "description": "Stage-one prefetch mark: load the script for factory registration during module-face boot.",
+                        "type": "boolean"
+                      },
+                      "external": {
+                        "description": "Non-baseline module specifiers this row requests; omitted when it requests none.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "config": {
+                        "description": "Browser-synced values of the plugin's top-level volatile Config fields, secrets removed; omitted when it has none.",
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "array",
+                              "items": {}
+                            },
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            }
+                          ]
+                        }
+                      },
+                      "isolation": {
+                        "description": "Unstable isolation switch copied from the row's Loader entry; omitted when the package is not isolated.",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "script"
+                          },
+                          {
+                            "type": "string",
+                            "const": "style"
+                          },
+                          {
+                            "type": "string",
+                            "const": "scriptandstyle"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "url",
+                      "rev"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Composed entries in module-graph order — a dynamic package row precedes rows whose `external` requests that package. Cordis activation order is unrelated and remains owned by fiber service waiting."
+                },
+                "batches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "bootstrap"
+                          },
+                          {
+                            "type": "string",
+                            "const": "application"
+                          }
+                        ],
+                        "description": "Parser-blocking bootstrap or preloaded application scheduling."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Content-addressed combo script reference, document-relative like {@link WebBootEntry.url}."
+                      },
+                      "rev": {
+                        "type": "string",
+                        "description": "Revision derived from the ordered entry revisions."
+                      },
+                      "entries": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Graph entry ids whose factories the script registers, in execution order."
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "url",
+                      "rev",
+                      "entries"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Initial combo descriptors. Every entry whose isolation excludes `script` belongs to exactly one descriptor; a script-isolated entry belongs to none and loads from its own {@link WebBootEntry.url}."
+                }
+              },
+              "required": [
+                "rev",
+                "entries",
+                "batches"
+              ],
+              "additionalProperties": false,
+              "description": "Current Web client graph."
+            }
+          },
+          "required": [
+            "type",
+            "graph"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "graph"
+            },
+            "graph": {
+              "type": "object",
+              "properties": {
+                "rev": {
+                  "type": "string",
+                  "description": "Consistency anchor over the current entry and batch descriptors."
+                },
+                "release": {
+                  "description": "Host release identity; absent from a Host that publishes none.",
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string",
+                      "description": "Release version label."
+                    },
+                    "commit": {
+                      "description": "Source commit fixed in when the Host was built; absent when the build recorded none.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Entry name == package name."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Revisioned single-resource combo reference used by HMR. It is relative to the document, so the browser resolves it under whatever mount served the page."
+                      },
+                      "rev": {
+                        "type": "string",
+                        "description": "Opaque plugin-artifact revision used for HMR cache busting."
+                      },
+                      "inject": {
+                        "description": "Package-name dependency edges used for factory arrival and plugin composition.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "immediately": {
+                        "description": "Stage-one prefetch mark: load the script for factory registration during module-face boot.",
+                        "type": "boolean"
+                      },
+                      "external": {
+                        "description": "Non-baseline module specifiers this row requests; omitted when it requests none.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "config": {
+                        "description": "Browser-synced values of the plugin's top-level volatile Config fields, secrets removed; omitted when it has none.",
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "array",
+                              "items": {}
+                            },
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            }
+                          ]
+                        }
+                      },
+                      "isolation": {
+                        "description": "Unstable isolation switch copied from the row's Loader entry; omitted when the package is not isolated.",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "script"
+                          },
+                          {
+                            "type": "string",
+                            "const": "style"
+                          },
+                          {
+                            "type": "string",
+                            "const": "scriptandstyle"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "url",
+                      "rev"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Composed entries in module-graph order — a dynamic package row precedes rows whose `external` requests that package. Cordis activation order is unrelated and remains owned by fiber service waiting."
+                },
+                "batches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "bootstrap"
+                          },
+                          {
+                            "type": "string",
+                            "const": "application"
+                          }
+                        ],
+                        "description": "Parser-blocking bootstrap or preloaded application scheduling."
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Content-addressed combo script reference, document-relative like {@link WebBootEntry.url}."
+                      },
+                      "rev": {
+                        "type": "string",
+                        "description": "Revision derived from the ordered entry revisions."
+                      },
+                      "entries": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Graph entry ids whose factories the script registers, in execution order."
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "url",
+                      "rev",
+                      "entries"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Initial combo descriptors. Every entry whose isolation excludes `script` belongs to exactly one descriptor; a script-isolated entry belongs to none and loads from its own {@link WebBootEntry.url}."
+                }
+              },
+              "required": [
+                "rev",
+                "entries",
+                "batches"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "graph"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "rebuilt"
+            },
+            "id": {
+              "type": "string"
+            },
+            "rev": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "rev"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

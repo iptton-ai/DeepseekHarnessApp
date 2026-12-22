@@ -36,12 +36,10 @@ class SettingsFr implements SettingsL10n {
   String get noProviders => "Aucun fournisseur disponible";
 
   @override
-  String reloadFailed(String detail) =>
-      "Échec de l'actualisation: $detail";
+  String reloadFailed(String detail) => "Échec de l'actualisation: $detail";
 
   @override
-  String operationFailed(String detail) =>
-      "Échec de l'opération: $detail";
+  String operationFailed(String detail) => "Échec de l'opération: $detail";
 
   @override
   String get conflictReloaded =>
@@ -72,8 +70,7 @@ class SettingsFr implements SettingsL10n {
   String get deviceNameTitle => "Nom de cet appareil";
 
   @override
-  String deviceNameWithValue(String value) =>
-      "Nom de cet appareil · $value";
+  String deviceNameWithValue(String value) => "Nom de cet appareil · $value";
 
   @override
   String get deviceNameSubtitle =>
@@ -86,8 +83,7 @@ class SettingsFr implements SettingsL10n {
   String connectedWith(String machine) => "Connecté · $machine";
 
   @override
-  String get connectedSessionsAvailable =>
-      "Connecté · sessions disponibles";
+  String get connectedSessionsAvailable => "Connecté · sessions disponibles";
 
   @override
   String get disconnected => "Non connecté";
@@ -96,8 +92,7 @@ class SettingsFr implements SettingsL10n {
   String disconnectedWith(String machine) => "$machine · déconnecté";
 
   @override
-  String get reconnectingLost =>
-      "Connexion perdue, reconnexion automatique";
+  String get reconnectingLost => "Connexion perdue, reconnexion automatique";
 
   @override
   String get dshOnline => "Service DSH en ligne, sessions disponibles";
@@ -114,13 +109,13 @@ class SettingsFr implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       "Les identifiants d'appairage de « $name » seront supprimés; la connexion "
-          "actuelle basculera vers un autre hôte appairé. Cette action est "
-          "irréversible.";
+      "actuelle basculera vers un autre hôte appairé. Cette action est "
+      "irréversible.";
 
   @override
   String removeHostInactiveBody(String name) =>
       "Les identifiants d'appairage de « $name » seront supprimés. Cette action "
-          "est irréversible.";
+      "est irréversible.";
 
   @override
   String get delete => "Supprimer";
@@ -138,8 +133,7 @@ class SettingsFr implements SettingsL10n {
   String get customBadge => "Personnalisé";
 
   @override
-  String get defaultPermissionPreset =>
-      "Preset d'autorisation par défaut";
+  String get defaultPermissionPreset => "Preset d'autorisation par défaut";
 
   @override
   String permissionUpdatedTo(String preset) =>
@@ -149,33 +143,17 @@ class SettingsFr implements SettingsL10n {
   String get notSet => "Non défini";
 
   @override
-  String get openConfigFile => "Ouvrir le fichier de configuration";
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      "settings.yaml (ouvert avec l'éditeur de bureau)";
-
-  @override
-  String get openConfigMissingSubtitle =>
-      "Aucun fichier de configuration à ouvrir sur cet hôte";
-
-  @override
-  String get openConfigRequested =>
-      "Ouverture du fichier de configuration demandée";
-
-  @override
   String get dangerConfirmTitle => "Confirmation du risque: accès complet";
 
   @override
   String get dangerConfirmBody =>
       "« Accès complet » (danger-full-access) accorde aux outils des droits sans "
-          "restriction sur le système de fichiers et l'exécution de commandes, ce "
-          "qui affecte toutes les sessions créées ensuite. Confirmez que vous "
-          "comprennez et acceptez ce risque.";
+      "restriction sur le système de fichiers et l'exécution de commandes, ce "
+      "qui affecte toutes les sessions créées ensuite. Confirmez que vous "
+      "comprennez et acceptez ce risque.";
 
   @override
-  String get dangerConfirmAccept =>
-      "Je comprends le risque, continuer";
+  String get dangerConfirmAccept => "Je comprends le risque, continuer";
 
   @override
   String get apiKeyRequired => "Saisissez une clé API";
@@ -183,14 +161,13 @@ class SettingsFr implements SettingsL10n {
   @override
   String get credentialRefMissing =>
       "Ce fournisseur n'a pas de référence d'identifiants associée; la clé ne "
-          "peut pas être écrite";
+      "peut pas être écrite";
 
   @override
   String get keySaved => "Clé enregistrée";
 
   @override
-  String get invalidBaseUrl =>
-      "Saisissez une adresse HTTP ou HTTPS valide";
+  String get invalidBaseUrl => "Saisissez une adresse HTTP ou HTTPS valide";
 
   @override
   String get baseUrlSaved => "URL de base enregistrée";
@@ -254,8 +231,7 @@ class SettingsFr implements SettingsL10n {
   String get discoverModelsAction => "Récupérer les modèles disponibles";
 
   @override
-  String discoverFailed(String detail) =>
-      "Échec de la récupération: $detail";
+  String discoverFailed(String detail) => "Échec de la récupération: $detail";
 
   @override
   String get discoveredEmpty =>
@@ -281,26 +257,23 @@ class SettingsFr implements SettingsL10n {
   String get credentialsMissing => "Identifiants manquants";
 
   @override
-  String get credentialsNoRef =>
-      "Pas de référence d'identifiants";
+  String get credentialsNoRef => "Pas de référence d'identifiants";
 
   @override
-  String get semanticCredentialsConfigured =>
-      "Identifiants configurés";
+  String get semanticCredentialsConfigured => "Identifiants configurés";
 
   @override
-  String get semanticCredentialsNone =>
-      "Aucun identifiant configuré";
+  String get semanticCredentialsNone => "Aucun identifiant configuré";
 
   @override
   String get readOnlyNotice =>
       "La configuration actuelle est en lecture seule; vous pouvez la consulter, "
-          "mais pas enregistrer ni supprimer.";
+      "mais pas enregistrer ni supprimer.";
 
   @override
   String get privilegeNote =>
       "Les fournisseurs de modèles et la configuration générale ne sont "
-          "disponibles qu'en mode bureau local (loopback) ou distant authentifié";
+      "disponibles qu'en mode bureau local (loopback) ou distant authentifié";
 
   @override
   String get retry => "Réessayer";
@@ -325,7 +298,7 @@ class SettingsFr implements SettingsL10n {
   @override
   String get unroutableWarning =>
       "Le provider actuel n'est pas routable: les envois renverront "
-          "model-unavailable";
+      "model-unavailable";
 
   @override
   String get reasoningEffortLabel => "Niveau de raisonnement";
@@ -374,17 +347,17 @@ class SettingsFr implements SettingsL10n {
   @override
   String get welcomeBody =>
       "DshAPP est le client Flutter de l'interface de bureau dsh, en formes "
-          "bureau et mobile. Le bureau offre toutes les fonctions d'espace de "
-          "travail et de paramétrage; le mobile est optimisé pour le tactile avec "
-          "les actions courantes à portée de doigt — les deux partagent les mêmes "
-          "sessions et la même configuration.";
+      "bureau et mobile. Le bureau offre toutes les fonctions d'espace de "
+      "travail et de paramétrage; le mobile est optimisé pour le tactile avec "
+      "les actions courantes à portée de doigt — les deux partagent les mêmes "
+      "sessions et la même configuration.";
 
   @override
   List<String> get welcomeTags => const [
-        "Bureau + mobile",
-        "Sessions synchronisées",
-        "Optimisé tactile",
-      ];
+    "Bureau + mobile",
+    "Sessions synchronisées",
+    "Optimisé tactile",
+  ];
 
   @override
   String get connectStepEyebrow => "Des connexions claires et maîtrisées";
@@ -395,18 +368,18 @@ class SettingsFr implements SettingsL10n {
   @override
   String get connectStepBody =>
       "Les connexions locales (loopback) ou distantes authentifiées débloquent "
-          "tous les paramètres ainsi que la configuration des identifiants et des "
-          "modèles. Les connexions LAN non authentifiées conservent les fonctions "
-          "essentielles: discussion, approbation et file d'attente; les panneaux "
-          "privilégiés se masquent automatiquement. Assurez-vous de faire confiance "
-          "à l'hôte avant de vous connecter.";
+      "tous les paramètres ainsi que la configuration des identifiants et des "
+      "modèles. Les connexions LAN non authentifiées conservent les fonctions "
+      "essentielles: discussion, approbation et file d'attente; les panneaux "
+      "privilégiés se masquent automatiquement. Assurez-vous de faire confiance "
+      "à l'hôte avant de vous connecter.";
 
   @override
   List<String> get connectStepTags => const [
-        "Loopback · Toutes les fonctions",
-        "Distant authentifié · Toutes les fonctions",
-        "LAN · Fonctions essentielles",
-      ];
+    "Loopback · Toutes les fonctions",
+    "Distant authentifié · Toutes les fonctions",
+    "LAN · Fonctions essentielles",
+  ];
 
   @override
   String get readyEyebrow => "Tout est prêt";
@@ -417,15 +390,15 @@ class SettingsFr implements SettingsL10n {
   @override
   String get readyBody =>
       "Créez ou choisissez une session pour discuter; changez d'espace de travail "
-          "depuis la barre latérale, et retrouvez les Paramètres en bas de la barre "
-          "latérale pour ajuster apparence, connexion et modèles. Bonne prise en main!";
+      "depuis la barre latérale, et retrouvez les Paramètres en bas de la barre "
+      "latérale pour ajuster apparence, connexion et modèles. Bonne prise en main!";
 
   @override
   List<String> get readyTags => const [
-        "Choisir une session",
-        "Changer d'espace de travail",
-        "Ajuster à tout moment",
-      ];
+    "Choisir une session",
+    "Changer d'espace de travail",
+    "Ajuster à tout moment",
+  ];
 
   @override
   String get onboardingBack => "Retour";
@@ -517,4 +490,30 @@ class SettingsFr implements SettingsL10n {
   /// `1 tour` / `3 tours` — pluriel simple.
   static String _count(int n, String singular, String plural) =>
       n == 1 ? '$n $singular' : '$n $plural';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Inclure la réflexion et les outils';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Une fois activé, la sélection peut inclure le processus de réflexion et le texte des appels d’outils';
+
+  // ---- affichage des étapes de travail ----
+  @override
+  String get transcriptViewTitle => 'Détails du travail';
+
+  @override
+  String get transcriptViewSubtitle =>
+      "Choisissez le niveau de détail affiché pour les appels d'outils";
+
+  @override
+  String get transcriptModeCompact => 'Compact';
+
+  @override
+  String get transcriptModeStandard => 'Standard';
+
+  @override
+  String get transcriptModeDetailed => 'Détaillé';
+
+  @override
+  String get transcriptModeVerbose => 'Tout déplier';
 }

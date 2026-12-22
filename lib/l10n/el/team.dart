@@ -5,7 +5,7 @@ class TeamEl implements TeamL10n {
   const TeamEl();
 
   @override
-  String get teamTitle => 'Ομάδα πρακτόρων';
+  String get teamTitle => 'Συνεργασία πρακτόρων';
 
   @override
   String get refreshTooltip => 'Ανανέωση ομάδας';
@@ -24,13 +24,13 @@ class TeamEl implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'Εκτελείται',
-        'idle' => 'Ελεύθερο',
-        'inactive' => 'Μη φορτωμένο',
-        'provisioning' => 'Εκκίνηση',
-        'failed' => 'Αποτυχία',
-        _ => status,
-      };
+    'running' => 'Εκτελείται',
+    'idle' => 'Ελεύθερο',
+    'inactive' => 'Μη φορτωμένο',
+    'provisioning' => 'Εκκίνηση',
+    'failed' => 'Αποτυχία',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Άνοιγμα συνομιλίας μέλους';
@@ -58,11 +58,11 @@ class TeamEl implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Σε αναμονή',
-        'in_progress' => 'Σε εξέλιξη',
-        'completed' => 'Ολοκληρώθηκε',
-        _ => 'Ολοκληρώθηκε',
-      };
+    'pending' => 'Σε αναμονή',
+    'in_progress' => 'Σε εξέλιξη',
+    'completed' => 'Ολοκληρώθηκε',
+    _ => 'Ολοκληρώθηκε',
+  };
 
   @override
   String get newTaskAction => 'Νέα εργασία';
@@ -132,4 +132,45 @@ class TeamEl implements TeamL10n {
 
   @override
   String get rejectedFallback => 'Η ενέργεια απορρίφθηκε';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Ενεργοποίηση συνεργασίας πρακτόρων';
+
+  @override
+  String get modeDescription =>
+      'Συντονίζει την εργασία και την πρόοδο πολλών πρακτόρων μέσω κοινού πίνακα εργασιών για καλύτερα αποτελέσματα σε σύνθετες εργασίες, με αντίστοιχα υψηλότερο κόστος token.';
+
+  @override
+  String get modeOn => 'Ενεργό';
+
+  @override
+  String get modeOff => 'Ανενεργό';
+
+  @override
+  String get disableTitle => 'Απενεργοποίηση συνεργασίας πρακτόρων;';
+
+  @override
+  String get disableDescription =>
+      'Η απενεργοποίηση της συνεργασίας πρακτόρων κατά τη διάρκεια μιας συνομιλίας σταματά τη χρήση κοινών εργαλείων εργασιών και οδηγιών συντονισμού της ομάδας.';
+
+  @override
+  String get disableWarning =>
+      'Η απενεργοποίηση μπορεί να επηρεάσει την επαναχρήση της μνήμης cache, να αυξήσει την επακόλουθη χρήση και το κόστος token και να επηρεάσει τη συνεργασία στην τρέχουσα εργασία.';
+
+  @override
+  String get disableConfirm => 'Απενεργοποίηση';
+
+  @override
+  String get disabledHint =>
+      'Η συνεργασία πρακτόρων είναι ανενεργή. Όταν ενεργοποιηθεί, οι πράκτορες συντονίζουν την εργασία και την πρόοδο μέσω κοινού πίνακα εργασιών.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'Δεν ήταν δυνατή η επιβεβαίωση αποθήκευσης της ρύθμισης συνεργασίας πρακτόρων. Δοκιμάστε ξανά: $message';
+
+  @override
+  String failureLine(String message) =>
+      'Μη έγκυρη αποθηκευμένη εγγραφή εργασίας: $message';
 }

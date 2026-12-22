@@ -31,8 +31,7 @@ class TrajectoryNl implements TrajectoryL10n {
   String get emptyEvents => 'Nog geen trajectgebeurtenissen';
 
   @override
-  String get noMatchingEvents =>
-      'Geen overeenkomende gebeurtenissen';
+  String get noMatchingEvents => 'Geen overeenkomende gebeurtenissen';
 
   @override
   String get loadingOlder => 'Laden…';
@@ -56,8 +55,7 @@ class TrajectoryNl implements TrajectoryL10n {
   String rowCount(int rows) => '$rows ${rows == 1 ? 'rij' : 'rijen'}';
 
   @override
-  String betweenEvents(int count) =>
-      'Gebeurtenissen buiten de beurt ($count)';
+  String betweenEvents(int count) => 'Gebeurtenissen buiten de beurt ($count)';
 
   @override
   String jsonTruncated(int chars) =>
@@ -109,12 +107,10 @@ class TrajectoryNl implements TrajectoryL10n {
   String get turnAbortedTitle => 'Beurt gestopt';
 
   @override
-  String get maxTokensTitle =>
-      'De uitvoer heeft de lengtelimiet bereikt';
+  String get maxTokensTitle => 'De uitvoer heeft de lengtelimiet bereikt';
 
   @override
-  String get sessionInterruptedTitle =>
-      'Sessie onverwacht onderbroken';
+  String get sessionInterruptedTitle => 'Sessie onverwacht onderbroken';
 
   @override
   String get hostCrashedDetail =>
@@ -130,8 +126,7 @@ class TrajectoryNl implements TrajectoryL10n {
   String get hookStopped => 'Door hook gestopt';
 
   @override
-  String hookStoppedReason(String reason) =>
-      'Door hook gestopt: $reason';
+  String hookStoppedReason(String reason) => 'Door hook gestopt: $reason';
 
   @override
   String get sessionDisposedDetail => 'Sessie vrijgegeven';
@@ -151,7 +146,7 @@ class TrajectoryNl implements TrajectoryL10n {
   @override
   String get errSteerUnavailable =>
       'Kan niet bijsturen: de huidige beurt is afgelopen of de sessie accepteert '
-          'geen bijsturing (steer-unavailable)';
+      'geen bijsturing (steer-unavailable)';
 
   @override
   String get errAgentBusy =>
@@ -160,7 +155,7 @@ class TrajectoryNl implements TrajectoryL10n {
   @override
   String get errUnknownCommand =>
       'Onbekende opdracht: alleen opdrachten uit de catalogus worden ondersteund '
-          '(unknown-command)';
+      '(unknown-command)';
 
   @override
   String get errCommandError =>
@@ -169,7 +164,7 @@ class TrajectoryNl implements TrajectoryL10n {
   @override
   String get errModelUnavailable =>
       'Het huidige model kan niet worden gerouteerd; verzenden is niet mogelijk '
-          '(model-unavailable)';
+      '(model-unavailable)';
 
   @override
   String get errSessionNotFound =>
@@ -178,7 +173,7 @@ class TrajectoryNl implements TrajectoryL10n {
   @override
   String get errQueueItemNotFound =>
       'Wachtrij-item niet gevonden; het is misschien al verwerkt '
-          '(queue-item-not-found)';
+      '(queue-item-not-found)';
 
   @override
   String get errCancelled => 'Bewerking geannuleerd (cancelled)';

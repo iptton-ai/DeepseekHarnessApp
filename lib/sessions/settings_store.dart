@@ -178,9 +178,6 @@ abstract class SettingsStoreView {
     String? apiKey,
   });
 
-  /// settings.openDocument(外壳「打开配置文件」;仅 loopback 可达)。
-  Future<SettingsOpenDocumentValue> openDocument();
-
   /// 默认权限预设:从 permission namespace 的 schema 动态读枚举;
   /// 读不到返回 null → UI 隐藏该行(web 同款降级)。
   List<String>? get permissionPresetOptions;
@@ -361,13 +358,6 @@ class SettingsStore implements SettingsStoreView {
       parse: LlmDiscoverModelsValue.fromJson,
     );
   }
-
-  @override
-  Future<SettingsOpenDocumentValue> openDocument() => api.call(
-        RpcMethods.settingsOpenDocument,
-        <String, dynamic>{},
-        parse: SettingsOpenDocumentValue.fromJson,
-      );
 
   /// 失效事件三件套:settings/document-updated、
   /// credentials/reference-updated(alpha 改名;旧名 credentials/updated

@@ -81,7 +81,7 @@ Flutter 客户端
 |---|---|---|
 | DSH(必装) | **0.1.2-alpha.3**(App v1.0.0 实测;0.1.2-alpha 系同 wire 面) | `npm install -g @deepseek-ai/dsh` → `dsh web`(缺省 `127.0.0.1:3080`) |
 | dsh-mobile 插件(alpha 起必装) | 跟随主仓最新 | `dsh plugin --profile web add github:iptton-ai/dsh-mobile` |
-| 网关(仅远程需要) | CF Worker 形态 | 自部署 [dsh-gateway-worker](https://github.com/iptton-ai/dsh-gateway-worker)(Deploy Button 一键),或用公共网关 `dsh.pan2017.cn` |
+| 网关(仅远程需要) | CF Worker 形态 | 自部署 [dsh-gateway-worker](https://github.com/iptton-ai/dsh-gateway-worker)(Deploy Button 一键);局域网 / Tailscale 场景可改用 dsh-mobile 插件的「直连桥」,完全不经任何网关 |
 
 注意事项:
 

@@ -73,8 +73,8 @@ class CordisPt implements CordisL10n {
   @override
   String removePluginBody(String pluginId, int versionCount) =>
       'Elimina $pluginId e todas as suas '
-          '${versionCount == 1 ? '1 versão' : '$versionCount versões'}. '
-          'Esta ação não pode ser revertida.';
+      '${versionCount == 1 ? '1 versão' : '$versionCount versões'}. '
+      'Esta ação não pode ser revertida.';
 
   @override
   String get removeAction => 'Eliminar';
@@ -95,7 +95,7 @@ class CordisPt implements CordisL10n {
   @override
   String subagentsRunning(int count, int running) =>
       '${count == 1 ? '$count subagente' : '$count subagentes'}, '
-          '$running em execução';
+      '$running em execução';
 
   @override
   String get catalogTitle => 'Subagentes';
@@ -205,12 +205,10 @@ class CordisPt implements CordisL10n {
   String get menuTitleAll => 'Comandos, Competências e Plugins';
 
   @override
-  String get searchCommandsSkillsHint =>
-      'Pesquisar comandos ou competências';
+  String get searchCommandsSkillsHint => 'Pesquisar comandos ou competências';
 
   @override
-  String get searchAllHint =>
-      'Pesquisar comandos, competências ou plugins';
+  String get searchAllHint => 'Pesquisar comandos, competências ou plugins';
 
   @override
   String loadFailedMessage(String? detail) =>
@@ -226,8 +224,7 @@ class CordisPt implements CordisL10n {
   String get groupPluginsHeader => 'Plugins';
 
   @override
-  String get emptyNoCommands =>
-      'Nenhum comando ou competência disponível';
+  String get emptyNoCommands => 'Nenhum comando ou competência disponível';
 
   @override
   String get emptyNoMatches => 'Sem correspondências';
@@ -288,6 +285,6 @@ class CordisPt implements CordisL10n {
   @override
   String get previewNonTextMessage => '(mensagem não textual)';
   @override
-  String get degradedSkills => 'Falha ao carregar o catálogo de competências; apenas comandos';
-
+  String get degradedSkills =>
+      'Falha ao carregar o catálogo de competências; apenas comandos';
 }

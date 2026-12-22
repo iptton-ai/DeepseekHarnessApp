@@ -140,6 +140,10 @@ Future<void> _pumpHub(
 
 void main() {
   testWidgets('非特权(LAN)形态:子菜单渲染,特权分区隐藏,刷新按钮隐藏', (tester) async {
+    // 高视口:设置页加行后页尾说明会落在 ListView 懒建视口外,断言会成视口假象。
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await _pumpHub(
       tester,
       store: _FakeSettingsStore(),
@@ -158,7 +162,6 @@ void main() {
 
     // 特权分区整段隐藏 + 锁说明;刷新只对特权数据有意义,一并隐藏。
     expect(find.text('模型提供方'), findsNothing);
-    expect(find.text('打开配置文件'), findsNothing);
     expect(find.byIcon(Icons.refresh), findsNothing);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
   });
@@ -254,6 +257,10 @@ void main() {
   });
 
   testWidgets('特权(loopback)形态:提供方与通用分区渲染,快照为空仅分区内部转圈', (tester) async {
+    // 同上:整页内容(含提供方卡的转圈)必须在视口内才可断言。
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await _pumpHub(
       tester,
       store: _FakeSettingsStore(), // empty snapshot → 未装载
@@ -279,7 +286,6 @@ void main() {
     expect(find.text('模型提供方'), findsOneWidget);
     expect(find.text('Z.ai'), findsOneWidget);
     expect(find.text('通用'), findsOneWidget);
-    expect(find.text('打开配置文件'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsNothing);
   });
 

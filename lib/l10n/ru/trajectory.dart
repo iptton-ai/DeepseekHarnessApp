@@ -62,8 +62,7 @@ class TrajectoryRu implements TrajectoryL10n {
   String get statusEnded => 'Завершён';
 
   @override
-  String rowCount(int rows) =>
-      '$rows ${_p(rows, 'строка', 'строки', 'строк')}';
+  String rowCount(int rows) => '$rows ${_p(rows, 'строка', 'строки', 'строк')}';
 
   @override
   String betweenEvents(int count) => 'События вне ходов ($count)';
@@ -71,8 +70,8 @@ class TrajectoryRu implements TrajectoryL10n {
   @override
   String jsonTruncated(int chars) =>
       '…(обрезано, всего $chars '
-          '${_p(chars, 'символ', 'символа', 'символов')}; полный JSON — '
-          'кнопкой «Копировать всё»)';
+      '${_p(chars, 'символ', 'символа', 'символов')}; полный JSON — '
+      'кнопкой «Копировать всё»)';
 
   @override
   String get timeLabel => 'Время';
@@ -163,7 +162,7 @@ class TrajectoryRu implements TrajectoryL10n {
   @override
   String get errSteerUnavailable =>
       'Невозможно вмешаться: текущий ход завершён или сессия не принимает '
-          'вмешательства (steer-unavailable)';
+      'вмешательства (steer-unavailable)';
 
   @override
   String get errAgentBusy => 'Сессия занята; попробуйте позже (agent-busy)';
@@ -171,16 +170,15 @@ class TrajectoryRu implements TrajectoryL10n {
   @override
   String get errUnknownCommand =>
       'Неизвестная команда: поддерживаются только команды из каталога '
-          '(unknown-command)';
+      '(unknown-command)';
 
   @override
-  String get errCommandError =>
-      'Не удалось выполнить команду (command-error)';
+  String get errCommandError => 'Не удалось выполнить команду (command-error)';
 
   @override
   String get errModelUnavailable =>
       'Текущая модель не маршрутизируется; отправка невозможна '
-          '(model-unavailable)';
+      '(model-unavailable)';
 
   @override
   String get errSessionNotFound =>
@@ -189,7 +187,7 @@ class TrajectoryRu implements TrajectoryL10n {
   @override
   String get errQueueItemNotFound =>
       'Элемент очереди не найден; возможно, уже обработан '
-          '(queue-item-not-found)';
+      '(queue-item-not-found)';
 
   @override
   String get errCancelled => 'Операция отменена (cancelled)';

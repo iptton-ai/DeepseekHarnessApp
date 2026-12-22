@@ -5,7 +5,7 @@ class TeamIt implements TeamL10n {
   const TeamIt();
 
   @override
-  String get teamTitle => 'Team di agenti';
+  String get teamTitle => 'Collaborazione tra agenti';
 
   @override
   String get refreshTooltip => 'Aggiorna team';
@@ -24,13 +24,13 @@ class TeamIt implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'In esecuzione',
-        'idle' => 'Libero',
-        'inactive' => 'Non caricato',
-        'provisioning' => 'Avvio',
-        'failed' => 'Non riuscito',
-        _ => status,
-      };
+    'running' => 'In esecuzione',
+    'idle' => 'Libero',
+    'inactive' => 'Non caricato',
+    'provisioning' => 'Avvio',
+    'failed' => 'Non riuscito',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Apri conversazione del membro';
@@ -58,11 +58,11 @@ class TeamIt implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Da fare',
-        'in_progress' => 'In corso',
-        'completed' => 'Completata',
-        _ => 'Completata',
-      };
+    'pending' => 'Da fare',
+    'in_progress' => 'In corso',
+    'completed' => 'Completata',
+    _ => 'Completata',
+  };
 
   @override
   String get newTaskAction => 'Nuova attività';
@@ -132,4 +132,45 @@ class TeamIt implements TeamL10n {
 
   @override
   String get rejectedFallback => 'Azione rifiutata';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Attiva la collaborazione tra agenti';
+
+  @override
+  String get modeDescription =>
+      'Coordina il lavoro e l\'avanzamento di più agenti con una lavagna attività condivisa per risultati migliori sulle attività complesse, con costi in token proporzionalmente più alti.';
+
+  @override
+  String get modeOn => 'Attivo';
+
+  @override
+  String get modeOff => 'Disattivo';
+
+  @override
+  String get disableTitle => 'Disattivare la collaborazione tra agenti?';
+
+  @override
+  String get disableDescription =>
+      'Disattivare la collaborazione tra agenti durante una conversazione interrompe l\'uso degli strumenti attività condivisi e delle istruzioni di coordinamento del team.';
+
+  @override
+  String get disableWarning =>
+      'La disattivazione può influire sul riutilizzo della cache, aumentare l\'utilizzo e i costi dei token successivi e influire sulla collaborazione sull\'attività corrente.';
+
+  @override
+  String get disableConfirm => 'Disattiva';
+
+  @override
+  String get disabledHint =>
+      'La collaborazione tra agenti è disattivata. Una volta attivata, gli agenti coordinano il lavoro e l\'avanzamento tramite una lavagna attività condivisa.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'Impossibile confermare il salvataggio dell\'impostazione di collaborazione tra agenti. Riprova: $message';
+
+  @override
+  String failureLine(String message) =>
+      'Record attività persistente non valido: $message';
 }

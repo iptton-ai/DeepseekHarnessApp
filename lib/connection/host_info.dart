@@ -4,7 +4,7 @@
 // 1. 种子 —— 配对确认响应的 host_label 快照(随凭证持久化,离线也能显示);
 // 2. 当前值 —— 连接就绪(新代际)后 GET {base}/pair/api/host(dsh-mobile
 //    plugin,经网关隧道中转,Host 已被改写为 loopback 故可达)。
-//    plugin 侧改名即时生效;老 plugin(404)/密码登录形态静默保持种子。
+//    plugin 侧改名即时生效;老 plugin(404)/无插件形态静默保持种子。
 //
 // 相位(up)= 事件 WS 就绪(与聊天界面同源 ConnectionController);authed 由
 // 令牌供给回调决定 —— 远程且持令牌时设置页用「已连接」行替换「发起配对」。
@@ -39,10 +39,10 @@ class HostStatusController {
     required ApiClient api,
     required bool Function() authed,
     String seedMachine = '',
-  })  : _snapshots = snapshots,
-        _current = current,
-        _api = api,
-        _authed = authed {
+  }) : _snapshots = snapshots,
+       _current = current,
+       _api = api,
+       _authed = authed {
     _status = ValueNotifier<HostStatus>(
       HostStatus(authed: authed(), up: false, machine: seedMachine),
     );
@@ -90,11 +90,7 @@ class HostStatusController {
     if (label.isEmpty || _disposed) return;
     final prev = _status.value;
     if (prev.machine == label) return;
-    _status.value = HostStatus(
-      authed: _authed(),
-      up: prev.up,
-      machine: label,
-    );
+    _status.value = HostStatus(authed: _authed(), up: prev.up, machine: label);
   }
 
   /// 令牌到位后刷新鉴权位(首登后设置页立即切换到「已连接」形态)。
@@ -113,8 +109,10 @@ class HostStatusController {
   Future<void> _probe() async {
     final Map<String, dynamic> json;
     try {
-      json = await _api.getJson('/pair/api/host',
-          timeout: const Duration(seconds: 10));
+      json = await _api.getJson(
+        '/pair/api/host',
+        timeout: const Duration(seconds: 10),
+      );
     } on Object {
       // 老 plugin(404)/密码形态上游无插件/瞬断:保持现有种子,静默。
       return;

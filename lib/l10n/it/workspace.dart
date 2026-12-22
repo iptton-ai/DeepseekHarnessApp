@@ -30,8 +30,7 @@ class WorkspaceIt implements WorkspaceL10n {
       count == 1 ? "1 sessione" : "$count sessioni";
 
   @override
-  String get newSessionInGroupTooltip =>
-      "Nuova sessione in questo gruppo";
+  String get newSessionInGroupTooltip => "Nuova sessione in questo gruppo";
 
   @override
   String get moreActionsTooltip => "Altre azioni";
@@ -57,12 +56,10 @@ class WorkspaceIt implements WorkspaceL10n {
   String get collapse => "Comprimi";
 
   @override
-  String expandRemaining(int count) =>
-      "Mostra altri $count";
+  String expandRemaining(int count) => "Mostra altri $count";
 
   @override
-  String get renameWorkspaceTitle =>
-      "Rinomina area di lavoro";
+  String get renameWorkspaceTitle => "Rinomina area di lavoro";
 
   @override
   String get renameSessionTitle => "Rinomina sessione";
@@ -83,11 +80,10 @@ class WorkspaceIt implements WorkspaceL10n {
   @override
   String get deleteWorkspaceBody =>
       "Le sessioni di questa area di lavoro non vengono eliminate; passeranno a "
-          "Senza gruppo.";
+      "Senza gruppo.";
 
   @override
-  String get loadingSessions =>
-      "Caricamento delle sessioni…";
+  String get loadingSessions => "Caricamento delle sessioni…";
 
   @override
   String get justNow => "proprio ora";
@@ -118,6 +114,6 @@ class WorkspaceIt implements WorkspaceL10n {
   @override
   String get noJobs => "Nessun lavoro in background";
   @override
-  String get loadFailedSessions => 'L’elenco delle sessioni è temporaneamente non disponibile';
-
+  String get loadFailedSessions =>
+      'L’elenco delle sessioni è temporaneamente non disponibile';
 }

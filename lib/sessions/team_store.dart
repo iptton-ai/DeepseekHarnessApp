@@ -1,36 +1,49 @@
-// TeamStore — Agent Teams 域(dsh 0.1.5 experimental agent-team 包;web
+// TeamStore — Agent Teams 域(experimental agent-team 包;web
 // client-ui-agent-team 面板对齐)。
 //
-// 契约(事实源:packages/experimental/agent-team/src/index.ts @ 0.1.5-rc.2):
-// - TeamService 是 TypertRemoteService(服务名 agentTeams),Remote API 只
-//   有三个端点,wire 参数名 = TS 参数名逐字:
-//     POST /api/agentTeams/view        {args:{agent:<rootSessionId>}}
-//       → {members:[TeamMemberView], tasks:[TeamTaskView]}
-//     POST /api/agentTeams/createTask  {args:{agent, request:{subject,
-//       description, blockedBy, writeScopes}}}
-//     POST /api/agentTeams/updateTask  {args:{agent, request:{taskId,
-//       expectedRevision, action, subject?, description?, blockedBy?,
-//       writeScopes?, owner?}}}
-//       两者 value = {ok:true,value:TeamTaskView} | {ok:false,error:{code:
-//       'team-task-conflict'|'team-rejected', message}} —— 业务结果不是
-//       载波错误(服务端故意保留 Team 拒绝为结果)。
-// - agent 参数 = root 会话 id 字符串(typert lookup 'agent' → 活 Agent);
-//   当前会话是子会话时先沿 parentSessionId 解析到根(web leadSessionId
-//   同款)。view/createTask 对任意成员可用,updateTask 按 owner/Lead 鉴权
-//   —— 面板以 root 会话身份调用 = Lead 权威(与 web 一致)。
-// - **无实时订阅**:agentTeam 投影只注册在 host-only 的
-//   SessionProjectionStateMap,不进 follow 快照的 projections 块;客户端
-//   权威状态只能拉 view 快照。team/* 事件(team/member、team/task、
-//   team/message/queued、team/message/delivered,data.version=2)进 Lead
-//   会话日志 —— **member/task 事件触发静默窗重拉**(风暴收敛),
-//   **message/* 事件不触发**(view 不含消息,不可能改变其内容);
-//   成员 running/idle 翻转不发 team/* 事件,由 api-session/status 帧
-//   **行内维护**(零 RPC)。重拉结果按 id diff 合并,零变化不广播。
+// 契约(事实源:0.1.7 → 0.2.1-rc.1 快照 diff + 0.2.1 活体对拍):
+// - **双源取数**(0.2.1:agentTeams/* Remote API 整体退役 —— 包里不再
+//   有 typert 贡献,活体 POST /api/agentTeams/view = not found):
+//   ① 0.1.5~0.1.7 宿主:`POST /api/agentTeams/view {args:{agentId:<root>}}`
+//      → {members:[TeamMemberView(status), tasks:[TeamTaskView]};
+//   ② 0.2.1+ 宿主:view 404 → 本代际记住(_viewRetired),改走
+//      `session/projections` 的 **agentTeam 投影**(0.2.1 起从 host-only
+//      状态图移入 follow/projections 值面):
+//   投影整体缺席(宿主未装 agent-team profile / 会话无团队 / 迁移降级
+//      0.2.1-rc.1:{members:[{id,name,role,phase,error?}], tasks, failure?};
+//      **0.2.1-rc.2 起(含 0.3.0):{enabled, tasks, failure?}** —— members
+//      整体移除(Team 改用标准 subagent 工具,成员浏览归子代理导航;web
+//      面板只显示任务),enabled 是按会话保存的 Team 模式(新会话默认
+//      关)。**0.3.0 起(web client-ui-agent-team 同款)**:投影在场即出
+//      入口 —— enabled=false 不再视同缺席,而是 ready + enabled=false
+//      (面板显示模式开关,任务板让位给「已关闭」占位;用户由此才能在
+//      App 里**开启**团队协作 —— 此前把关闭当缺席隐藏,0.3.0 宿主上新
+//      会话永远看不到入口)。投影键缺席仍是 missing(宿主未装包)。投影
+//      带显式 enabled 键 = 宿主有 agentTeams/setEnabled(0.3.0 注册表
+//      唯一 agentTeams 端点,{args:{agentId,enabled}})→ 模式开关可用;
+//      rc.1 旧形状/旧宿主 view 无此概念 → 不出开关。failure(任务记录
+//      无效)透传给面板以 attention 行呈现(web teamActivities 同款)。
+//      members 解析仅为 rc.1 旧形状保留:phase 是**持久生命周期**,
+//      running/idle 轮次活动由 api-session/status 帧行内维护。
+// - 任务:status 'deleted' 是墓碑(web visibleTasks 同款过滤,不入面板);
+//   负责人显示 ownerName ?? ownerId ?? 未分配(0.2.2-alpha.3 起新指派带
+//   ownerName = 代理名;历史记录只有 ownerId)。
+//   投影缺席 / Team 模式关闭 → phase=missing → 入口隐藏 —— 与旧 404
+//   语义同位(team/task 等事件仍触发重拉:会话里打开 Team 模式、首个任务
+//   落地后自愈)。
+// - agent 参数 = root 会话 id 字符串;当前会话是子会话时先沿
+//   parentSessionId 解析到根(web leadSessionId 同款)。view/projection
+//   对任意成员可用。
+// - **无实时订阅**:team/* 事件(team/member、team/task、
+//   team/message/queued、team/message/delivered)进 Lead 会话日志 ——
+//   **member/task 事件触发静默窗重拉**(风暴收敛),message/* 不触发
+//   (快照不含消息);成员 running/idle 翻转不发 team/* 事件,由
+//   api-session/status 帧行内维护(零 RPC)。重拉结果按 id diff 合并,
+//   零变化不广播。
 // - 无 spawn/interrupt 远程端点(那是模型工具面):客户端绝不伪造,
-//   面板只读 roster + 任务板 CAS。
-// - opt-in:宿主未装 @deepseek-ai/dsh-experimental-agent-team-profile 时
-//   端点 404 → phase=missing → UI 入口隐藏(cordis rc.6 降级同款)。
-//   experimental 包无稳定性承诺:解析全防御,未知字段收窄丢弃。
+//   面板只读 roster + 任务板(0.1.7-alpha.2 起任务板只读;0.2.1 连
+//   view 都退役,读写面全在模型侧)。
+// - experimental 包无稳定性承诺:解析全防御,未知字段收窄丢弃。
 import 'dart:async';
 
 import 'package:singleman/connection/api_client.dart';
@@ -39,12 +52,18 @@ import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/session_store.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
-/// 远程端点(dsh-experimental-agent-team;斜杠命名,typert 直连)。
+/// 远程端点(斜杠命名,typert 直连)。
+/// 0.1.7 及以前:任务板只读,仅剩 view;0.2.1 起 view 也退役(Remote API
+/// 整体撤面)—— 取数回退到 session/projections 的 agentTeam 投影,见
+/// TeamStore._fetchProjection。
 abstract final class TeamMethods {
   TeamMethods._();
   static const String view = 'agentTeams/view';
-  static const String createTask = 'agentTeams/createTask';
-  static const String updateTask = 'agentTeams/updateTask';
+  static const String projections = 'session/projections';
+
+  /// 0.3.0:按会话保存 Team 模式(写操作,不进幂等读重试集)。wire 参数
+  /// 名 agentId 与 goals/view 同款(typert 对 Agent 参数统一改名)。
+  static const String setEnabled = 'agentTeams/setEnabled';
 }
 
 /// roster 行角色。
@@ -64,7 +83,8 @@ const String kTaskInProgress = 'in_progress';
 const String kTaskCompleted = 'completed';
 const String kTaskDeleted = 'deleted';
 
-/// roster 一行(TeamMemberView;web 同名视图对齐)。
+/// roster 一行(TeamMemberView;web 同名视图对齐;0.2.1-rc.2 起投影源
+/// 不再下发成员,仅旧宿主 view/旧投影形状有值)。
 class TeamMember {
   const TeamMember({
     required this.id,
@@ -123,6 +143,7 @@ class TeamTask {
     required this.status,
     this.blockedBy = const <String>[],
     this.writeScopes = const <String>[],
+    this.ownerId,
     this.ownerName,
     this.ready = true,
     this.writeScopeWarnings = const <String>[],
@@ -134,6 +155,8 @@ class TeamTask {
   final String status;
   final List<String> blockedBy;
   final List<String> writeScopes;
+  /// 负责人会话 id(历史记录只有它;0.2.2-alpha.3 起新指派另带 [ownerName])。
+  final String? ownerId;
   final String? ownerName;
   final bool ready;
   final List<String> writeScopeWarnings;
@@ -141,6 +164,7 @@ class TeamTask {
   bool get pending => status == kTaskPending;
   bool get inProgress => status == kTaskInProgress;
   bool get completed => status == kTaskCompleted;
+  bool get deleted => status == kTaskDeleted;
 
   static TeamTask? parse(dynamic json) {
     if (json is! Map) return null;
@@ -159,6 +183,7 @@ class TeamTask {
       status: status,
       blockedBy: _stringList(json['blockedBy']),
       writeScopes: _stringList(json['writeScopes']),
+      ownerId: json['ownerId'] is String ? json['ownerId'] as String : null,
       ownerName: json['ownerName'] is String ? json['ownerName'] as String : null,
       ready: json['ready'] != false,
       writeScopeWarnings: _stringList(json['writeScopeWarnings']),
@@ -177,10 +202,16 @@ List<String> _stringList(dynamic value) {
 /// 装载相位:
 /// - idle/loading:无证据,入口不渲染(subagent 入口同款证据驱动);
 /// - ready:端点存在,入口渲染;
-/// - missing:宿主 404(未装 experimental profile)→ 入口隐藏,本代际
-///   不再重探(代际翻转重置);
+/// - missing:宿主无团队能力(view 404 且投影缺席/迁移降级)→ 入口隐藏,
+///   本代际不再重探(代际翻转重置);
 /// - error:瞬态失败 → 入口仍渲染(面板内重试;失败必须有重试入口纪律)。
 enum TeamLoadPhase { idle, loading, ready, missing, error }
+
+/// 投影源缺席(agentTeam 键不在 values / values 整体不在)的内部信号:
+/// 折成 missing 相位,不走 error。
+class _TeamMissing implements Exception {
+  const _TeamMissing();
+}
 
 /// 域快照(单一事实源;UI 只读)。
 class TeamSnapshot {
@@ -190,6 +221,9 @@ class TeamSnapshot {
     this.members = const <TeamMember>[],
     this.tasks = const <TeamTask>[],
     this.rootSessionId,
+    this.enabled = true,
+    this.failure,
+    this.modeToggleAvailable = false,
   });
   final TeamLoadPhase phase;
   final String? error;
@@ -199,26 +233,27 @@ class TeamSnapshot {
   /// 本快照描述的团队(= root 会话 id);null = 尚未定位。
   final String? rootSessionId;
 
+  /// Team 模式(0.3.0 投影 enabled;旧宿主/旧形状恒 true)。false 时
+  /// 宿主不提供共享任务工具与团队协调指令,任务板不显示。
+  final bool enabled;
+
+  /// 投影 failure:任务记录无效的原因(web 以 attention 行呈现)。
+  final String? failure;
+
+  /// 模式开关是否可出:宿主有 setEnabled(投影带显式 enabled 键)**且**
+  /// 当前焦点是根会话(web TeamModeToggle 对子会话返回 null)。
+  final bool modeToggleAvailable;
+
   bool get ready => phase == TeamLoadPhase.ready;
 
-  /// 入口可见性(ready/error 有证据;missing/无证据不渲染)。
+  /// 入口可见性(ready/error 有证据;missing/无证据不渲染)。0.3.0 起
+  /// Team 模式关闭也算有证据(入口即开启入口)。
   bool get entryVisible =>
       phase == TeamLoadPhase.ready || phase == TeamLoadPhase.error;
 
   /// 运行中成员数(徽标)。
   int get runningCount =>
       members.where((m) => m.status == kMemberRunning).length;
-}
-
-/// 动作回执(面板行内联展示;不抛异常)。
-class TeamActionResult {
-  const TeamActionResult({required this.ok, this.conflict = false, this.message});
-  final bool ok;
-
-  /// CAS 冲突(updateTask 的 team-task-conflict):权威状态已自动重拉,
-  /// UI 提示用户在最新板上重试。
-  final bool conflict;
-  final String? message;
 }
 
 /// UI 注入面(测试可替换)。
@@ -229,25 +264,17 @@ abstract class TeamStoreView {
   /// 当前焦点会话对应的 root 会话 id(子会话沿 parentSessionId 上溯)。
   String? rootOf(String? sessionId);
 
+  /// 焦点团队(root)是否已开始对话(modelSelection.lastUsed ≠ null;web
+  /// 关闭确认框的触发条件 —— 对话中途关闭要二次确认)。
+  bool get conversationStarted;
+
   /// UI 选中会话变化时调用:解析 root、重绑触发器、按需探测。
   void setFocus(String? sessionId);
   Future<void> refresh();
-  Future<TeamActionResult> createTask({
-    required String subject,
-    String description = '',
-    List<String> blockedBy = const <String>[],
-    List<String> writeScopes = const <String>[],
-  });
-  Future<TeamActionResult> updateTask(
-    String taskId, {
-    required int expectedRevision,
-    required String action,
-    String? subject,
-    String? description,
-    List<String>? blockedBy,
-    List<String>? writeScopes,
-    String? owner,
-  });
+
+  /// 切换 Team 模式(0.3.0 agentTeams/setEnabled;写操作失败上抛,调用方
+  /// 提示 + 手动重试)。成功后权威重拉投影。
+  Future<void> setEnabled(bool enabled);
   void dispose();
 }
 
@@ -290,6 +317,10 @@ class TeamStore implements TeamStoreView {
   /// 本代际已探测过的 root(失败终态也记录:setFocus 重放不重探;
   /// 换 root / 代际翻转才重探)。
   String? _probedRoot;
+
+  /// 本代际 agentTeams/view 是否已 404(0.2.1+ 宿主 Remote API 退役):
+  /// 首次 404 后本代际直接走投影源,免每次刷新都白付一发 404。
+  bool _viewRetired = false;
   bool _disposed = false;
 
   /// 测试钩子:view 实际 HTTP 调用次数(事件触发去抖重拉的断言锚)。
@@ -383,6 +414,51 @@ class TeamStore implements TeamStoreView {
   @override
   Future<void> refresh() => _inFlight ??= _fetch().whenComplete(() => _inFlight = null);
 
+  @override
+  bool get conversationStarted {
+    final root = rootOf(_focusedSessionId);
+    final sessions = _sessions;
+    if (root == null || sessions == null) return false;
+    final selection = sessions.logFor(root).projections['modelSelection'];
+    if (selection is! Map) return false;
+    return selection['lastUsed'] != null;
+  }
+
+  /// 焦点会话是否子会话(摘要缺席按根会话处理;origin 为 subagent 的
+  /// 列表行同样算 —— web TeamModeToggle 的双判定同款)。
+  bool _focusIsSubagent() {
+    final sessions = _sessions;
+    final sid = _focusedSessionId;
+    if (sessions == null || sid == null) return false;
+    for (final s in sessions.currentSummaries) {
+      if (s.sessionId != sid) continue;
+      final parent = s.parentSessionId;
+      return (parent != null && parent.isNotEmpty) || s.origin == 'subagent';
+    }
+    return false;
+  }
+
+  @override
+  Future<void> setEnabled(bool enabled) async {
+    final root = rootOf(_focusedSessionId);
+    if (root == null) return;
+    await api.callValue<Object?>(
+      TeamMethods.setEnabled,
+      <String, dynamic>{
+        'args': <String, dynamic>{'agentId': root, 'enabled': enabled},
+      },
+      parse: (dynamic v) => v,
+    );
+    if (_disposed) return;
+    // 先等在飞的重拉落地再权威重拉:在飞那次可能读到写入前的投影,
+    // 若复用它的结果,开关会回跳到旧值直到下次事件触发。
+    try {
+      await _inFlight;
+    } catch (_) {}
+    if (_disposed) return;
+    await _fetch();
+  }
+
   void _scheduleRefresh({bool immediate = false}) {
     if (_disposed) return;
     _refreshDebounce?.cancel();
@@ -404,15 +480,7 @@ class TeamStore implements TeamStoreView {
       _emit();
     }
     try {
-      final view = await api.callValue<TeamSnapshot>(
-        TeamMethods.view,
-        <String, dynamic>{
-          // wire 参数名:Agent 类型参数在 typert 生成时统一叫 agentId
-          // (与 goals 同款;活体实测 agentTeams/view descriptor)。
-          'args': <String, dynamic>{'agentId': root},
-        },
-        parse: _parseView,
-      );
+      final view = await _fetchSource(root);
       if (_disposed) return;
       // 增量合并:按 id diff,未变行保留原对象引用;整个快照零变化时
       // 保留旧 snapshot 对象且不广播(重拉不再表现为「面板整页刷新」;
@@ -429,8 +497,12 @@ class TeamStore implements TeamStoreView {
               ? previous.tasks
               : const <TeamTask>[],
           view.tasks);
+      final modeChanged = previous.enabled != view.enabled ||
+          previous.failure != view.failure ||
+          previous.modeToggleAvailable != view.modeToggleAvailable;
       if (!membersChanged &&
           !tasksChanged &&
+          !modeChanged &&
           previous.phase == TeamLoadPhase.ready &&
           previous.rootSessionId == root) {
         return; // 零变化:引用稳定,不广播
@@ -440,11 +512,26 @@ class TeamStore implements TeamStoreView {
         members: mergedMembers,
         tasks: mergedTasks,
         rootSessionId: root,
+        enabled: view.enabled,
+        failure: view.failure,
+        modeToggleAvailable: view.modeToggleAvailable,
+      );
+      _emit();
+    } on _TeamMissing catch (_) {
+      if (_disposed) return;
+      // 投影整体缺席:宿主无团队能力/会话无团队/迁移降级 —— 与旧 404 同位
+      //(终态降级,入口隐藏;team/* 事件仍会触发重拉,团队晚建自愈)。
+      _snapshot = TeamSnapshot(
+        phase: TeamLoadPhase.missing,
+        members: const <TeamMember>[],
+        tasks: const <TeamTask>[],
+        rootSessionId: root,
       );
       _emit();
     } on CarrierError catch (e) {
       if (_disposed) return;
-      // 404 = 宿主未装 agent-team profile:终态降级,本代际不再打扰。
+      // 到这里的 404 = 源端点整条退役且投影源也不在(0.1.5/0.1.6 未装
+      // profile 的宿主)→ missing;其余瞬态 → error(面板内重试)。
       final missing = e.httpStatus == 404;
       _snapshot = TeamSnapshot(
         phase: missing ? TeamLoadPhase.missing : TeamLoadPhase.error,
@@ -467,6 +554,123 @@ class TeamStore implements TeamStoreView {
     }
   }
 
+  /// 源选择:0.1.5~0.1.7 宿主走 agentTeams/view;view 404(0.2.1+ 宿主
+  /// Remote API 退役)后本代际记住,直接走投影源 —— 免得每次刷新都先
+  /// 白付一发 404。注意不能在这里调 refresh():此刻 _inFlight 已指向
+  /// 本调用链,重入 = 自等待死锁。
+  Future<TeamSnapshot> _fetchSource(String root) {
+    if (_viewRetired) return _fetchProjectionSnapshot(root);
+    return _fetchViewSnapshot(root).catchError((Object e) {
+      if (e is CarrierError && e.httpStatus == 404) {
+        _viewRetired = true;
+        return _fetchProjectionSnapshot(root);
+      }
+      throw e;
+    });
+  }
+
+  /// 0.1.5~0.1.7 宿主:agentTeams/view 快照(members 带 status)。
+  Future<TeamSnapshot> _fetchViewSnapshot(String root) async {
+    return api.callValue<TeamSnapshot>(
+      TeamMethods.view,
+      <String, dynamic>{
+        // wire 参数名:Agent 类型参数在 typert 生成时统一叫 agentId
+        // (与 goals 同款;活体实测 agentTeams/view descriptor)。
+        'args': <String, dynamic>{'agentId': root},
+      },
+      parse: _parseView,
+    );
+  }
+
+  /// 0.2.1+ 宿主:session/projections 的 agentTeam 投影。
+  /// 投影缺席抛 [_TeamMissing](missing 语义);成员 phase 折 status 时
+  /// 保留本地 running/idle(投影不含轮次活动,行内维护值更新鲜)。
+  /// 0.2.1-rc.2 起:enabled 显式 false(Team 模式关)= 缺席;无 members 键
+  /// (成员归子代理导航);任务滤 'deleted' 墓碑。
+  Future<TeamSnapshot> _fetchProjectionSnapshot(String root) async {
+    final value = await api.callValue<Map<String, dynamic>?>(
+      TeamMethods.projections,
+      <String, dynamic>{
+        'args': <String, dynamic>{
+          'request': <String, dynamic>{'sessionId': root},
+        },
+      },
+      parse: (dynamic v) => v is Map<String, dynamic> ? v : null,
+    );
+    final values = value?['values'];
+    if (values is! Map<String, dynamic>) throw const _TeamMissing();
+    final rawTeam = values['agentTeam'];
+    if (rawTeam is! Map<String, dynamic>) throw const _TeamMissing();
+    // enabled 缺键 = 0.2.1-rc.1 旧形状,按在场处理且无模式开关;显式
+    // bool = 0.3.0 宿主(有 agentTeams/setEnabled)→ 开关可用(根会话才出)。
+    final rawEnabled = rawTeam['enabled'];
+    final enabled = rawEnabled is bool ? rawEnabled : true;
+    final rawFailure = rawTeam['failure'];
+    final failure = rawFailure is String && rawFailure.isNotEmpty
+        ? rawFailure
+        : null;
+    final prevById = <String, TeamMember>{
+      for (final m in _snapshot.members) m.id: m,
+    };
+    final members = <TeamMember>[];
+    if (rawTeam['members'] is List) {
+      for (final item in rawTeam['members'] as List) {
+        if (item is! Map<String, dynamic>) continue;
+        final member = _memberFromProjection(item, prevById[item['id']]);
+        if (member != null) members.add(member);
+      }
+    }
+    final tasks = <TeamTask>[];
+    if (rawTeam['tasks'] is List) {
+      for (final item in rawTeam['tasks'] as List) {
+        final task = TeamTask.parse(item);
+        if (task != null && !task.deleted) tasks.add(task);
+      }
+    }
+    return TeamSnapshot(
+      phase: TeamLoadPhase.ready,
+      members: List.unmodifiable(members),
+      tasks: List.unmodifiable(tasks),
+      enabled: enabled,
+      failure: failure,
+      modeToggleAvailable: rawEnabled is bool && !_focusIsSubagent(),
+    );
+  }
+
+  /// 投影成员行 → TeamMember。phase 是持久生命周期(active/provisioning/
+  /// failed),不是运行态:active 时沿用本地行内维护的 running/idle(无
+  /// 本地值记 idle),终态(failed/provisioning)直接落位;error 进
+  /// diagnostics。
+  static TeamMember? _memberFromProjection(
+      Map<String, dynamic> json, TeamMember? prev) {
+    final id = json['id'];
+    final name = json['name'];
+    final role = json['role'];
+    final phase = json['phase'];
+    if (id is! String || name is! String || role is! String || phase is! String) {
+      return null;
+    }
+    final String status;
+    switch (phase) {
+      case 'failed':
+        status = kMemberFailed;
+      case 'provisioning':
+        status = kMemberProvisioning;
+      default:
+        status = prev?.status == kMemberRunning ? kMemberRunning : kMemberIdle;
+    }
+    final error = json['error'];
+    return TeamMember(
+      id: id,
+      name: name,
+      role: role,
+      status: status,
+      diagnostics: error is String && error.isNotEmpty
+          ? <String>[error]
+          : const <String>[],
+    );
+  }
+
   static TeamSnapshot _parseView(dynamic value) {
     if (value is! Map) {
       throw const FormatException('agentTeams/view: value 不是对象');
@@ -482,7 +686,7 @@ class TeamStore implements TeamStoreView {
     if (value['tasks'] is List) {
       for (final item in value['tasks'] as List) {
         final task = TeamTask.parse(item);
-        if (task != null) tasks.add(task);
+        if (task != null && !task.deleted) tasks.add(task);
       }
     }
     return TeamSnapshot(
@@ -492,104 +696,7 @@ class TeamStore implements TeamStoreView {
     );
   }
 
-  // ── 动作 ─────────────────────────────────────────────────────────────
-
-  @override
-  Future<TeamActionResult> createTask({
-    required String subject,
-    String description = '',
-    List<String> blockedBy = const <String>[],
-    List<String> writeScopes = const <String>[],
-  }) {
-    return _mutate(TeamMethods.createTask, <String, dynamic>{
-      'subject': subject,
-      'description': description,
-      'blockedBy': blockedBy,
-      'writeScopes': writeScopes,
-    });
-  }
-
-  @override
-  Future<TeamActionResult> updateTask(
-    String taskId, {
-    required int expectedRevision,
-    required String action,
-    String? subject,
-    String? description,
-    List<String>? blockedBy,
-    List<String>? writeScopes,
-    String? owner,
-  }) {
-    return _mutate(TeamMethods.updateTask, <String, dynamic>{
-      'taskId': taskId,
-      'expectedRevision': expectedRevision,
-      'action': action,
-      if (subject != null) 'subject': subject,
-      if (description != null) 'description': description,
-      if (blockedBy != null) 'blockedBy': blockedBy,
-      if (writeScopes != null) 'writeScopes': writeScopes,
-      if (owner != null) 'owner': owner,
-    });
-  }
-
-  /// 统一写管道:业务 {ok,value}|{ok:false,error} 信封在 value 层,不在
-  /// 载波层 —— team-task-conflict 折 conflict 位并触发权威重拉;其余
-  /// 载波错误折失败回执(写操作绝不自动重发)。
-  Future<TeamActionResult> _mutate(String method, Map<String, dynamic> request) async {
-    final root = rootOf(_focusedSessionId);
-    if (root == null) {
-      return TeamActionResult(ok: false, message: tr.team.errorFallback);
-    }
-    try {
-      final result = await api.callValue<TeamActionResult>(
-        method,
-        <String, dynamic>{
-          'args': <String, dynamic>{
-            'agentId': root,
-            'request': request,
-          },
-        },
-        parse: (dynamic value) {
-          if (value is! Map) {
-            throw const FormatException('agentTeams mutation: value 不是对象');
-          }
-          if (value['ok'] == true) {
-            // 成功不就地拼装任务:权威状态一律重拉(view 快照含
-            // ownerName/ready 等富化字段,本地拼不全)。
-            return const TeamActionResult(ok: true);
-          }
-          final error = value['error'];
-          var code = '';
-          var message = '';
-          if (error is Map) {
-            code = error['code'] is String ? error['code'] as String : '';
-            message = error['message'] is String ? error['message'] as String : '';
-          }
-          final conflict = code == 'team-task-conflict';
-          return TeamActionResult(
-            ok: false,
-            conflict: conflict,
-            message: message.isEmpty
-                ? (conflict ? tr.team.conflictToast : tr.team.rejectedFallback)
-                : message,
-          );
-        },
-      );
-      _scheduleRefresh(immediate: true);
-      return result;
-    } on RpcBusinessError catch (e) {
-      return TeamActionResult(ok: false, message: _rpcMessage(e));
-    } on ApiTimeout {
-      return TeamActionResult(ok: false, message: tr.connection.actionTimedOut);
-    } on CarrierError catch (e) {
-      return TeamActionResult(
-          ok: false, message: tr.connection.transportFailed(e.toString()));
-    } on FormatException catch (e) {
-      return TeamActionResult(ok: false, message: e.message);
-    } on Object catch (e) {
-      return TeamActionResult(ok: false, message: e.toString());
-    }
-  }
+  // ── 动作(0.1.7-alpha.2 起任务板只读,无远程写端点)─────────────────
 
   // ── 代际与生命周期 ───────────────────────────────────────────────────
 
@@ -636,6 +743,9 @@ class TeamStore implements TeamStoreView {
       members: members,
       tasks: snap.tasks,
       rootSessionId: snap.rootSessionId,
+      enabled: snap.enabled,
+      failure: snap.failure,
+      modeToggleAvailable: snap.modeToggleAvailable,
     );
     _emit();
   }
@@ -679,6 +789,7 @@ class TeamStore implements TeamStoreView {
           o.subject == f.subject &&
           o.description == f.description &&
           o.status == f.status &&
+          o.ownerId == f.ownerId &&
           o.ownerName == f.ownerName &&
           o.ready == f.ready &&
           _sameStrings(o.blockedBy, f.blockedBy) &&
@@ -707,6 +818,7 @@ class TeamStore implements TeamStoreView {
     if (snap.generation == _lastReadyGeneration) return;
     _lastReadyGeneration = snap.generation;
     _probedRoot = null;
+    _viewRetired = false;
     _snapshot = const TeamSnapshot();
     _emit();
     // 新主机世界:按当前焦点重新探测(事件触发器随后由 setFocus/面板

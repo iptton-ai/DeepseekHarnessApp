@@ -374,6 +374,33 @@ abstract class ChatL10n {
   /// 「全屏查看完整思考」按钮。
   String get viewFullThinkingLabel;
 
+  // ── 工作过程组卡与整轮控件(工作步骤展示) ──────────────────
+
+  /// 二级组定稿摘要里的思考类目词(与工具名顿号连接,如「思考、读取文件」)。
+  String get processKindThinking;
+
+  /// 组摘要类目间的连接符(本语言习惯的顿号/逗号)。
+  String get processSummarySeparator;
+
+  /// 定稿过程组步数徽标([count] = 组内思考/工具节点数;按本语言复数)。
+  String processStepsCount(int count);
+
+  /// 整轮控件:正常完成且有时长(web「已完成，用时 X」)。
+  String turnCompletedTook(String duration);
+
+  /// 整轮控件:正常完成但无时长(起点/结束时间缺失)。
+  String get turnCompletedLabel;
+
+  /// 整轮控件:用户停止/宿主崩溃孤儿(不可折叠)。
+  String get turnStoppedLabel;
+
+  /// 整轮控件:结构化失败(不可折叠)。
+  String get turnFailedLabel;
+
+  /// 整轮控件耗时文案([seconds] = 秒;时>0 才带时,总秒≥60 才带分,
+  /// 秒恒显、不补零 —— web formatRunDuration 同规)。
+  String turnDuration(int seconds);
+
   // ── 工具卡 ──────────────────────────────────────────────────
 
   /// 工具卡展开详情的错误行,带宿主回传错误原文。
@@ -685,6 +712,32 @@ abstract class ChatL10n {
   /// 外开失败复制降级提示。
   String get linkCopiedFallback;
 
+  // ── 文件查看器(file_viewer_page) ───────────────────────────
+
+  /// 文件加载失败(内联错误态正文,带底层异常原文;重试按钮复用 retryAction)。
+  String fileLoadFailed(Object error);
+
+  /// 空文件占位。
+  String get fileEmptyLabel;
+
+  /// 复制已加载内容(tooltip)。
+  String get fileCopyTooltip;
+
+  /// 复制成功 toast。
+  String get fileCopiedToast;
+
+  /// 刷新(tooltip)。
+  String get fileReloadTooltip;
+
+  /// 顶部「加载更早」按钮(锚点行之前的内容)。
+  String get fileLoadEarlier;
+
+  /// 底部「加载更多」按钮。
+  String get fileLoadMore;
+
+  /// 已到文件末尾提示。
+  String get fileEofLabel;
+
   // ── 图片拾取(image_intake) ──────────────────────────────────
 
   /// 系统图片选择器拉起失败的包装异常消息,带平台异常原文。
@@ -708,4 +761,49 @@ abstract class ChatL10n {
 
   /// 「加载更早」失败横幅(区别于首屏装载失败;按钮恢复可点即重试入口)。
   String loadOlderFailed(Object error);
+
+  // ── 多选复制(消息气泡多选 → 复制文本,message_selection) ──────
+
+  /// 会话工具栏「多选」入口 tooltip / 菜单项文案。
+  String get selectMessagesTooltip;
+
+  /// 多选操作条计数:「已选 {count} 条」。
+  String selectedCount(int count);
+
+  /// 多选操作条「复制」tooltip。
+  String get copySelectedTooltip;
+
+  /// 复制成功 SnackBar:「已复制 {count} 条」。
+  String copySelectedDone(int count);
+
+  /// 无任何可复制内容时的提示。
+  String get copySelectedEmpty;
+
+  /// 多选操作条「取消」tooltip(退出多选)。
+  String get cancelSelectionTooltip;
+
+  // ── 会话标题栏(preset + 上下文环 + 动作簇折叠) ─────────────
+
+  /// 折叠后标题栏动作入口 tooltip(「更多」)。
+  String get sessionActionsTooltip;
+
+  // ── 上下文占用环(context_meter;宿主 contextPressure 投影) ────
+
+  /// 环语义/tooltip:「上下文已用 {percent}%」。
+  String contextUsedSemantics(int percent);
+
+  /// 明细面板标题「上下文占用」。
+  String get contextDetailTitle;
+
+  /// 明细面板分组:系统提示。
+  String get contextSystemLabel;
+
+  /// 明细面板分组:工具。
+  String get contextToolsLabel;
+
+  /// 明细面板分组:对话。
+  String get contextMessagesLabel;
+
+  /// 明细面板用量行:已用 / 上限(值已预格式化)。
+  String contextFigures(String used, String total);
 }

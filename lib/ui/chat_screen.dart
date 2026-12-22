@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
@@ -20,6 +21,7 @@ import 'package:singleman/sessions/settings_store.dart';
 import 'package:singleman/sessions/subagent_store.dart';
 import 'package:singleman/sessions/workspace_store.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
+import 'package:singleman/sessions/workspace_file_reader.dart';
 import 'package:singleman/sessions/agent_preset_store.dart';
 import 'package:singleman/sessions/command_store.dart';
 import 'package:singleman/sessions/cordis_store.dart';
@@ -27,6 +29,7 @@ import 'package:singleman/sessions/directory_store.dart';
 import 'package:singleman/sessions/draft_store.dart';
 import 'package:singleman/sessions/goal_store.dart';
 import 'package:singleman/sessions/team_store.dart';
+import 'package:singleman/sessions/ui_prefs_store.dart';
 import 'package:singleman/ui/chat_view_model.dart';
 import 'package:singleman/ui/goal_skill_widgets.dart';
 import 'package:singleman/ui/image_intake.dart';
@@ -34,8 +37,12 @@ import 'package:singleman/ui/retry_toast.dart';
 import 'package:singleman/ui/stats_bar.dart';
 import 'package:singleman/ui/command_menu_sheet.dart';
 import 'package:singleman/ui/composer_pro.dart';
+import 'package:singleman/ui/connection_notice.dart';
+import 'package:singleman/ui/context_meter.dart';
 import 'package:singleman/ui/directory_browse_sheet.dart';
+import 'package:singleman/ui/file_viewer_page.dart';
 import 'package:singleman/ui/link_launcher.dart';
+import 'package:singleman/ui/message_selection.dart';
 import 'package:singleman/ui/node_widgets.dart';
 import 'package:singleman/sessions/theme_store.dart';
 import 'package:singleman/ui/session_attention_dialog.dart';
@@ -51,6 +58,7 @@ import 'package:singleman/ui/settings_screen.dart';
 import 'package:singleman/ui/subagent_catalog.dart';
 import 'package:singleman/ui/todo_panel.dart';
 import 'package:singleman/ui/workspace_browser.dart';
+import 'package:singleman/ui/worktree_sheet.dart';
 
 /// 当前选中会话所属工作区 id(无选中/未分组为 null)。
 /// web workspaces.startSession() 无参时的继承语义由此实现。
@@ -84,7 +92,7 @@ class SessionActions {
   final void Function(String sessionId)? onExport;
 }
 
-class ChatScreen extends StatelessWidget {
+class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
     required this.vm,
@@ -99,6 +107,7 @@ class ChatScreen extends StatelessWidget {
     this.agentPresets,
     this.directory,
     this.attachments,
+    this.fileReader,
     this.draftStore,
     this.theme,
     this.onCancelSession,
@@ -117,8 +126,13 @@ class ChatScreen extends StatelessWidget {
     this.onSessionSearch,
     this.imageIntake,
     this.imageLimits,
+    this.selection,
   });
   final ChatViewModel vm;
+
+  /// 多选控制器(R4):null = 由本 widget 自持一个兜底实例
+  /// (main.dart 不注入也能用;注入方负责自己的生命周期)。
+  final MessageSelectionController? selection;
 
   /// 会话草稿域(顶层全局单例注入,null = 功能关闭保持旧行为)。
   final DraftStore? draftStore;
@@ -162,6 +176,10 @@ class ChatScreen extends StatelessWidget {
   final DirectoryBrowserView? directory;
   final AttachmentFetchView? attachments;
 
+  /// 文件查看器下行(0.2.1 workspaceFiles/read;null = markdown 文件
+  /// 链接与产出文件 chip 不进查看器,保持旧渲染行为)。
+  final WorkspaceFileReadView? fileReader;
+
   // W3 域注入。
   final ThemeStoreView? theme;
   final void Function(String sessionId)? onCancelSession;
@@ -183,6 +201,86 @@ class ChatScreen extends StatelessWidget {
   final Future<void> Function(String hostId)? onRemoveHost;
   final VoidCallback? onReconnect;
 
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> {
+  /// 多选控制器兜底(main.dart 不注入时自持一份;注入方自理生命周期)。
+  MessageSelectionController? _ownSelection;
+
+  /// 生效的多选控制器:注入优先,否则用自持兜底。
+  MessageSelectionController? get _selection =>
+      widget.selection ?? _ownSelection;
+
+  /// 最近一次驱动过入口热身的会话(见 [_syncEntryFocus])。
+  String? _entryFocusSid;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selection == null) {
+      // 辅助内容开关走设备级全局单例(设置页改动即时生效)。
+      _ownSelection = MessageSelectionController(prefs: uiPrefsStore);
+    }
+    widget.vm.addListener(_onVmChanged);
+    _syncEntryFocus();
+  }
+
+  @override
+  void dispose() {
+    widget.vm.removeListener(_onVmChanged);
+    // 只释放自己 new 的那份;注入方负责自己的实例。
+    _ownSelection?.dispose();
+    super.dispose();
+  }
+
+  void _onVmChanged() => _syncEntryFocus();
+
+  /// 会话切换 → 驱动「更多」弹层各行的证据来源:
+  /// - team.setFocus:解析团队 root 并触发能力探测(原先由常驻的
+  ///   TeamEntryButton.initState 驱动);
+  /// - subagents.listChildren:子代理目录首拉(原先由常驻的
+  ///   SubagentEntryButton.initState 驱动)。
+  /// 入口收进弹层后这两步热身没有别的触发点,缺了会让团队/子代理行
+  /// 永远等不到证据。两者在 store 内幂等,重复调用无副作用。
+  void _syncEntryFocus() {
+    final sid = widget.vm.selectedId;
+    if (sid == _entryFocusSid) return;
+    _entryFocusSid = sid;
+    widget.team?.setFocus(sid);
+    final subs = widget.subagents;
+    if (subs == null || sid == null) return;
+    unawaited(
+      subs.listChildren(sid).then<void>(
+        (_) {},
+        // 入口热身失败不阻塞页头:弹层行仍可凭摘要流后代数出现,
+        // 目录页里也有错误态与重试。
+        onError: (Object e) => debugPrint('subagent list failed: $e'),
+      ),
+    );
+  }
+
+  /// 文件链接 / 产出文件 chip → 应用内文件查看器(2026-10-27)。
+  /// [path] 相对当前会话工作区根(宿主按 workspaceFileScopeId 解析)
+  /// 或绝对路径;[line] 为 #L 锚起始行。无选中会话/无查看器下行域时
+  /// 静默忽略(入口本就不会出现:回调构造已带 reader 门控)。
+  void _openSessionFile(String path, int? line) {
+    final sid = widget.vm.selectedId;
+    final reader = widget.fileReader;
+    if (sid == null || reader == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FileViewerPage(
+          reader: reader,
+          sessionId: sid,
+          path: path,
+          initialLine: line,
+        ),
+      ),
+    );
+  }
+
   // 完整侧栏需要 292dp；在中等宽度强塞双栏会把对话区压到不足
   // 460dp。760dp 以下沿用抽屉，让分屏、小平板和大字号保持可用。
   static const _kWideBreakpoint = 760.0;
@@ -190,32 +288,60 @@ class ChatScreen extends StatelessWidget {
   /// 统一构造侧栏(宽屏注入 onCollapse;窄屏抽屉 closeOnSelect)。
   _Sidebar _sidebar({VoidCallback? onCollapse, bool closeOnSelect = false}) {
     return _Sidebar(
-      vm: vm,
-      onNewSession: onNewSession,
-      actions: actions,
-      workspaces: workspaces,
-      settings: settings,
-      scope: scope,
-      directory: directory,
-      theme: theme,
-      cordis: cordis,
-      subagents: subagents,
-      onOpenPairing: onOpenPairing,
-      hostStatus: hostStatus,
-      deviceName: deviceName,
-      onSetDeviceName: onSetDeviceName,
-      hosts: hosts,
-      onSwitchHost: onSwitchHost,
-      onRemoveHost: onRemoveHost,
-      onReconnect: onReconnect,
+      vm: widget.vm,
+      onNewSession: widget.onNewSession,
+      actions: widget.actions,
+      workspaces: widget.workspaces,
+      settings: widget.settings,
+      scope: widget.scope,
+      directory: widget.directory,
+      theme: widget.theme,
+      cordis: widget.cordis,
+      subagents: widget.subagents,
+      onOpenPairing: widget.onOpenPairing,
+      hostStatus: widget.hostStatus,
+      deviceName: widget.deviceName,
+      onSetDeviceName: widget.onSetDeviceName,
+      hosts: widget.hosts,
+      onSwitchHost: widget.onSwitchHost,
+      onRemoveHost: widget.onRemoveHost,
+      onReconnect: widget.onReconnect,
       onCollapse: onCollapse,
       closeOnSelect: closeOnSelect,
-      onSessionSearch: onSessionSearch,
+      onSessionSearch: widget.onSessionSearch,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    // State 化后的本地别名:build 主体沿用既有「裸字段名」写法。
+    final vm = widget.vm;
+    final onNewSession = widget.onNewSession;
+    final workspaces = widget.workspaces;
+    final directory = widget.directory;
+    final settings = widget.settings;
+    final scope = widget.scope;
+    final cordis = widget.cordis;
+    final theme = widget.theme;
+    final actions = widget.actions;
+    final onOpenPairing = widget.onOpenPairing;
+    final hostStatus = widget.hostStatus;
+    final deviceName = widget.deviceName;
+    final onSetDeviceName = widget.onSetDeviceName;
+    final attentionVibrator = widget.attentionVibrator;
+    final jobs = widget.jobs;
+    final subagents = widget.subagents;
+    final team = widget.team;
+    final commands = widget.commands;
+    final agentPresets = widget.agentPresets;
+    final attachments = widget.attachments;
+    final draftStore = widget.draftStore;
+    final imageIntake = widget.imageIntake;
+    final imageLimits = widget.imageLimits;
+    final goals = widget.goals;
+    final onCancelSession = widget.onCancelSession;
+    final onReconnect = widget.onReconnect;
+    final selection = _selection;
     return AnimatedBuilder(
       animation: vm,
       builder: (context, _) {
@@ -224,10 +350,13 @@ class ChatScreen extends StatelessWidget {
         // (用户实报:顶部出现两根标题栏,只留带菜单/新建 icon 那根)。
         Widget paneFor(bool showTitleRow) => _MessagePane(
           vm: vm,
+          selection: selection,
           jobs: jobs,
           subagents: subagents,
           commands: commands,
           attachments: attachments,
+          // 文件查看器回调(reader 缺席 = 入口保持旧行为)。
+          onOpenFile: widget.fileReader == null ? null : _openSessionFile,
           imageIntake: imageIntake,
           imageLimits: imageLimits,
           draftStore: draftStore,
@@ -358,17 +487,17 @@ class ChatScreen extends StatelessWidget {
                             // (web rail New Session 继承语义)。
                             onNewSession: onNewSession == null
                                 ? null
-                                : () => onNewSession!(
+                                : () => onNewSession(
                                     _currentWorkspaceIdOf(vm, workspaces),
                                   ),
                             onNewWorkspace:
                                 workspaces != null && directory != null
                                 ? () => showDirectoryBrowseSheet(
                                     railContext,
-                                    store: directory!,
+                                    store: directory,
                                     onConfirm: (path) async {
                                       Future<void> run() =>
-                                          workspaces!.create(path);
+                                          workspaces.create(path);
                                       try {
                                         await run();
                                       } on Object catch (e) {
@@ -389,7 +518,7 @@ class ChatScreen extends StatelessWidget {
                                 : null,
                             cordisEntry: cordis == null
                                 ? null
-                                : CordisRailButton(store: cordis!),
+                                : CordisRailButton(store: cordis),
                             settingsEntry: settings != null && scope != null
                                 ? IconButton(
                                     tooltip: tr.chat.settingsTooltip,
@@ -399,8 +528,8 @@ class ChatScreen extends StatelessWidget {
                                     ),
                                     onPressed: () => showSettingsHub(
                                       context,
-                                      store: settings!,
-                                      scope: scope!,
+                                      store: settings,
+                                      scope: scope,
                                       onPickModel: actions?.onPickModel == null
                                           ? null
                                           : () {
@@ -444,17 +573,15 @@ class ChatScreen extends StatelessWidget {
               vibrator: attentionVibrator,
               child: Scaffold(
                 appBar: AppBar(
-                  // 标题栏显示当前会话标题(用户诉求:替代品牌名 + 连接徽标;
-                  // 连接状态仍在抽屉侧栏头部可察)。
-                  title: Text(
-                    _selectedSessionTitle(vm),
-                    key: const ValueKey('pane-title'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  // 标题栏 = 会话标题 + preset + 上下文占用环(用户诉求:
+                  // 替代品牌名;连接状态仍在抽屉侧栏头部可察)。
+                  title: SessionHeaderTitle(
+                    title: _selectedSessionTitle(vm),
+                    vm: vm,
+                    presets: agentPresets,
                   ),
                   actions: [
-                    // 标题栏动作簇与宽屏标题行同源(轨迹等;命令入口在
-                    // composer 工具行 terminal 按钮)。
+                    // R6:动作簇收进单个「更多」入口(弹层内按证据列行)。
                     ..._sessionTitleActions(
                       context,
                       vm: vm,
@@ -462,12 +589,13 @@ class ChatScreen extends StatelessWidget {
                       jobs: jobs,
                       subagents: subagents,
                       team: team,
+                      selection: selection,
                     ),
                     if (onNewSession != null)
                       IconButton(
                         tooltip: tr.chat.newSessionTooltip,
                         // AppBar「+」同样继承当前选中会话的工作区(web 语义)。
-                        onPressed: () => onNewSession!(
+                        onPressed: () => onNewSession(
                           _currentWorkspaceIdOf(vm, workspaces),
                         ),
                         icon: const Icon(Icons.add),
@@ -1814,71 +1942,8 @@ class _PhaseBadge extends StatelessWidget {
   }
 }
 
-/// 对话区内可见的连接提示。输入始终可编辑，状态条只解释为何暂时不能发送，
-/// 避免移动端必须先打开抽屉才能发现断线。
-class _ConnectionNotice extends StatelessWidget {
-  const _ConnectionNotice({required this.vm, this.onReconnect});
-
-  final ChatViewModel vm;
-  final VoidCallback? onReconnect;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final down = vm.phase == ConnectionPhase.down;
-    final foreground = down
-        ? colors.onErrorContainer
-        : colors.onSecondaryContainer;
-    final background = down ? colors.errorContainer : colors.secondaryContainer;
-    final message = down
-        ? tr.chat.connectionDownNotice
-        : tr.chat.connectionConnectingNotice;
-    return Semantics(
-      liveRegion: true,
-      label: message,
-      child: Container(
-        key: const ValueKey('conversation-connection-notice'),
-        margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-        padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
-        decoration: BoxDecoration(
-          color: background.withValues(alpha: .8),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            if (down)
-              Icon(Icons.cloud_off_rounded, size: 18, color: foreground)
-            else
-              SizedBox.square(
-                dimension: 17,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: foreground,
-                ),
-              ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            if (down && onReconnect != null)
-              TextButton(
-                onPressed: onReconnect,
-                style: TextButton.styleFrom(foregroundColor: foreground),
-                child: Text(tr.chat.reconnectNow),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+/// 对话区连接提示已抽至 ui/connection_notice.dart(ConnectionNoticeBar,
+/// 含 connecting 宽限期)。
 
 /// 折叠指示「⟨⟨|」:双箭头 + 左缘竖条(web IconPanelLeftOutline 语义;
 /// Flutter 图标库无同名面板图标,按用户要求以 <| 形拼出,箭头取双份
@@ -2108,11 +2173,14 @@ String _selectedSessionTitle(ChatViewModel vm) {
   return 'DshAPP';
 }
 
-/// 会话区标题栏动作簇(窄屏 AppBar actions 与宽屏标题行共用一份):
-/// subagent 目录 / 后台任务 / 轨迹。
-/// 命令与技能入口已按用户诉求移到 composer 工具行 terminal 按钮(全 app
-/// 唯一入口),标题栏不再承载。
-/// [sid] 为空(未选会话)时动作全部让位 —— 它们都是按会话寻址的。
+/// 会话区标题栏动作入口(R6):右侧只留一个「更多」图标,点击弹出底部弹层
+/// 按需展开 —— 团队 / 子代理 / 后台任务 / 工作树 / 轨迹 / 多选。
+///
+/// 证据驱动的行(团队/子代理/后台任务/工作树)在弹层构建时按 store 快照判定,与
+/// 各自入口 widget 的可见性规则同源(teamEntryVisible /
+/// subagentEntryEvidence / jobsEntryVisible / worktreeEntryVisible);无证据
+/// 即整行不出现。
+/// [sid] 为空(未选会话)时返回空列表 —— 这些动作都是按会话寻址的。
 List<Widget> _sessionTitleActions(
   BuildContext context, {
   required ChatViewModel vm,
@@ -2120,36 +2188,196 @@ List<Widget> _sessionTitleActions(
   JobStoreView? jobs,
   SubagentStore? subagents,
   TeamStoreView? team,
+  MessageSelectionController? selection,
 }) {
   if (sid == null) return const <Widget>[];
   return <Widget>[
-    // Agent Teams 入口(证据驱动:store 探测 ready 才渲染)。
-    if (team != null)
-      TeamEntryButton(store: team, sessionId: sid, subagents: subagents),
-    if (subagents != null)
-      SubagentEntryButton(store: subagents, parentSessionId: sid),
-    if (jobs != null) JobsTrigger(store: jobs, sessionId: sid),
-    // W3:轨迹视图入口(整页推入;零新 RPC,纯 SessionLog 视图)。
     IconButton(
-      tooltip: tr.chat.trajectoryTooltip,
-      icon: const Icon(Icons.timeline),
-      onPressed: () {
-        final log = vm.logForSelected;
-        if (log == null) return;
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => TrajectoryPage(
-              sessionId: sid,
-              events: log.events,
-              eventStream: log.eventStream,
-              onLoadOlder: () => vm.loadOlderSelected(),
-              hasOlder: vm.hasOlderSelected,
-            ),
-          ),
-        );
-      },
+      key: const ValueKey('session-actions-more'),
+      tooltip: tr.chat.sessionActionsTooltip,
+      icon: const Icon(Icons.more_vert),
+      onPressed: () => showSessionActionsSheet(
+        context,
+        vm: vm,
+        sid: sid,
+        jobs: jobs,
+        subagents: subagents,
+        team: team,
+        selection: selection,
+      ),
     ),
   ];
+}
+
+/// 轨迹页入口(整页推入;零新 RPC,纯 SessionLog 视图)。
+void _openTrajectory(BuildContext context, ChatViewModel vm, String sid) {
+  final log = vm.logForSelected;
+  if (log == null) return;
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => TrajectoryPage(
+        sessionId: sid,
+        events: log.events,
+        eventStream: log.eventStream,
+        onLoadOlder: () => vm.loadOlderSelected(),
+        hasOlder: vm.hasOlderSelected,
+      ),
+    ),
+  );
+}
+
+/// 「更多」弹层的一行(图标 + 名称 + 徽标)。
+class _SessionActionSpec {
+  const _SessionActionSpec({
+    required this.actionKey,
+    required this.icon,
+    required this.label,
+    required this.run,
+    this.badge,
+  });
+
+  final Key actionKey;
+  final IconData icon;
+  final String label;
+  final String? badge;
+  final VoidCallback run;
+}
+
+/// pop 弹层后执行目标动作:同一帧 pop + push 两层会互相打断,延迟到下一帧。
+void _runAfterSheet(BuildContext context, VoidCallback action) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted) return;
+    action();
+  });
+}
+
+/// 标题栏「更多」弹层(R6):行 = 图标 + 名称 + 徽标;点击先 pop 再打开目标
+/// 面。多选行点击 = 进入多选模式(controller.enter())。
+Future<void> showSessionActionsSheet(
+  BuildContext context, {
+  required ChatViewModel vm,
+  required String sid,
+  JobStoreView? jobs,
+  SubagentStore? subagents,
+  TeamStoreView? team,
+  MessageSelectionController? selection,
+}) {
+  final outer = context;
+  final specs = <_SessionActionSpec>[];
+
+  // 1) 团队(证据驱动;徽标 = 运行中成员数)。
+  final teamStore = team;
+  if (teamStore != null && teamEntryVisible(teamStore, sid)) {
+    final running = teamStore.snapshot.runningCount;
+    specs.add(_SessionActionSpec(
+      actionKey: const ValueKey('session-action-team'),
+      icon: Icons.groups_outlined,
+      label: tr.team.teamTitle,
+      badge: running > 0 ? running.toString() : null,
+      run: () => showTeamPanelSheet(
+        outer,
+        store: teamStore,
+        sessionId: sid,
+        subagents: subagents,
+      ),
+    ));
+  }
+
+  // 2) 子代理(证据驱动;徽标 = 运行中后代数)。
+  final subagentStore = subagents;
+  if (subagentStore != null) {
+    final evidence = subagentEntryEvidence(
+      subagentStore.catalogFor(sid),
+      subagentStore.currentDescendants[sid] ??
+          const SubagentDescendants(count: 0, runningCount: 0),
+    );
+    if (evidence.visible) {
+      specs.add(_SessionActionSpec(
+        actionKey: const ValueKey('session-action-subagents'),
+        icon: Icons.account_tree_outlined,
+        label: evidence.running > 0
+            ? tr.cordis.subagentsRunning(evidence.count, evidence.running)
+            : tr.cordis.subagentsTotal(evidence.count),
+        badge: evidence.running > 0 ? evidence.running.toString() : null,
+        run: () => showSubagentSheet(
+          outer,
+          store: subagentStore,
+          parentSessionId: sid,
+        ),
+      ));
+    }
+  }
+
+  // 3) 后台任务(仅有任务时;徽标 = running+stopping)。
+  final jobStore = jobs;
+  if (jobStore != null && jobsEntryVisible(jobStore.jobsFor(sid))) {
+    final badge = jobStore.badgeFor(sid);
+    specs.add(_SessionActionSpec(
+      actionKey: const ValueKey('session-action-jobs'),
+      icon: Icons.work_outline,
+      label: tr.workspace.jobsTitle,
+      badge: badge > 0 ? badge.toString() : null,
+      run: () => showJobsSheet(outer, store: jobStore, sessionId: sid),
+    ));
+  }
+
+  // 3.5) 工作树(证据驱动:有检出记录或已知当前目录;零新 RPC,读会话
+  // 投影 worktree/workingDirectory/forgeWorktree —— dsh 0.3.0 experimental
+  // worktree 插件的检出状态)。
+  if (vm.selectedId == sid && worktreeEntryVisible(vm.logForSelected)) {
+    specs.add(_SessionActionSpec(
+      actionKey: const ValueKey('session-action-worktree'),
+      icon: Icons.fork_right,
+      label: tr.worktree.title,
+      run: () => showWorktreeSheet(outer, log: vm.logForSelected),
+    ));
+  }
+
+  // 4) 轨迹(零新 RPC,纯 SessionLog 视图)。
+  specs.add(_SessionActionSpec(
+    actionKey: const ValueKey('session-action-trajectory'),
+    icon: Icons.timeline,
+    label: tr.chat.trajectoryTooltip,
+    run: () => _openTrajectory(outer, vm, sid),
+  ));
+
+  // 5) 多选(R4 入口;控制器缺席即不提供)。
+  final sel = selection;
+  if (sel != null) {
+    specs.add(_SessionActionSpec(
+      actionKey: const ValueKey('session-action-select'),
+      icon: Icons.checklist_rounded,
+      label: tr.chat.selectMessagesTooltip,
+      run: sel.enter,
+    ));
+  }
+
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final spec in specs)
+            ListTile(
+              key: spec.actionKey,
+              leading: Icon(spec.icon),
+              title: Text(spec.label),
+              trailing: spec.badge == null
+                  ? null
+                  : Badge(label: Text(spec.badge!)),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _runAfterSheet(outer, spec.run);
+              },
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// 打开命令与技能菜单的分发决策表(对齐 web ui-commands service.dispatch +
@@ -2673,6 +2901,7 @@ class _GoalDockState extends State<_GoalDock> {
 class _MessagePane extends StatefulWidget {
   const _MessagePane({
     required this.vm,
+    this.selection,
     this.onApproval,
     this.onQuestion,
     this.onQueueRemove,
@@ -2681,6 +2910,7 @@ class _MessagePane extends StatefulWidget {
     this.subagents,
     this.commands,
     this.attachments,
+    this.onOpenFile,
     this.imageIntake,
     this.imageLimits,
     this.draftStore,
@@ -2696,10 +2926,18 @@ class _MessagePane extends StatefulWidget {
     this.showTitleRow = true,
   });
   final ChatViewModel vm;
+
+  /// 多选控制器(R4):null = 列表零行为变化(不挂多选手势、不显操作条)。
+  final MessageSelectionController? selection;
+
   final JobStoreView? jobs;
   final SubagentStore? subagents;
   final CommandStoreView? commands;
   final AttachmentFetchView? attachments;
+
+  /// 文件链接/产出文件 chip → 查看器回调(_ChatScreenState 注入;
+  /// reader 缺席为 null = 两类入口保持旧渲染行为)。
+  final OpenFileLink? onOpenFile;
 
   /// composer 图片拾取器与限额提供者(透传;null = 按钮不渲染)。
   final ImageIntakeView? imageIntake;
@@ -2792,6 +3030,9 @@ class _MessagePaneState extends State<_MessagePane> {
     final sid = widget.vm.selectedId;
     if (sid == _loadedForSid) return;
     _loadedForSid = sid;
+    // 选中会话 → attach 该会话的 job/list 流(0.1.7-alpha.2 起 jobs 快照
+    // 不再随 control 帧下发;store 侧幂等,重连自重开)。
+    if (sid != null) widget.jobs?.attach(sid);
     _presetNames = const <String, String>{};
     _defaultPresetId = null;
     _modelName = null;
@@ -2952,6 +3193,28 @@ class _MessagePaneState extends State<_MessagePane> {
     }
   }
 
+  /// 多选操作条「复制」:按节点顺序拼接所选文本 → 剪贴板 → SnackBar。
+  /// 空串(全部不可复制/未选中)只提示不写剪贴板;复制成功后自动退出
+  /// 多选 —— 选择已完成使命,留在多选态容易误触再复制一份。
+  Future<void> _copySelection() async {
+    final sel = widget.selection;
+    if (sel == null) return;
+    final text = composeSelectionText(
+      widget.vm.nodes,
+      sel.selectedKeys,
+      includeAuxiliary: sel.includeAuxiliary,
+    );
+    if (text.trim().isEmpty) {
+      if (mounted) _toast(context, tr.chat.copySelectedEmpty);
+      return;
+    }
+    final count = sel.count;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    _toast(context, tr.chat.copySelectedDone(count));
+    sel.exit();
+  }
+
   /// 工作模式 chip 文案:选中预设名 → 默认预设名 → 内置映射 → 兜底。
   String _workModeLabel() {
     final vm = widget.vm;
@@ -2982,7 +3245,8 @@ class _MessagePaneState extends State<_MessagePane> {
                 widget.subagents != null ||
                 widget.commands != null))
           Container(
-            height: 52,
+            // 两行标题(标题 + preset/环)比旧单行高 → 52 → 60dp。
+            height: 60,
             padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: BoxDecoration(
               color: colors.surface.withValues(alpha: .78),
@@ -2995,11 +3259,10 @@ class _MessagePaneState extends State<_MessagePane> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    _selectedSessionTitle(vm),
-                    key: const ValueKey('pane-title'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: SessionHeaderTitle(
+                    title: _selectedSessionTitle(vm),
+                    vm: vm,
+                    presets: widget.agentPresets,
                   ),
                 ),
                 ..._sessionTitleActions(
@@ -3009,6 +3272,7 @@ class _MessagePaneState extends State<_MessagePane> {
                   jobs: widget.jobs,
                   subagents: widget.subagents,
                   team: widget.team,
+                  selection: widget.selection,
                 ),
               ],
             ),
@@ -3031,6 +3295,8 @@ class _MessagePaneState extends State<_MessagePane> {
                       nodes: vm.nodes,
                       sessionId: vm.selectedId,
                       attachmentFetcher: widget.attachments,
+                      // 文件链接 / 产出文件 chip → 应用内查看器。
+                      onOpenFile: widget.onOpenFile,
                       // 消息操作区「分叉」:fork 当前会话 → 切换到子会话
                       //(对齐 web sessions.fork → open(childId))。
                       onFork: (seq) => vm.forkSelectedAt(seq),
@@ -3039,6 +3305,8 @@ class _MessagePaneState extends State<_MessagePane> {
                       hasOlder: vm.hasOlderSelected,
                       loadingOlder: vm.loadingOlderSelected,
                       onLoadOlder: () => vm.loadOlderSelected(),
+                      // R4:气泡多选(长按进入 / 点按切换;渲染由列表自理)。
+                      selection: widget.selection,
                     )
                   : (vm.bubbles.isEmpty
                         ? (vm.historyLoading && !vm.selectedBlank
@@ -3099,9 +3367,14 @@ class _MessagePaneState extends State<_MessagePane> {
                                   child: b.role == 'assistant'
                                       ? MarkdownBody(
                                           data: b.text,
-                                          // 链接外开同 node 路径(白名单+降级)。
+                                          // 链接分发同 node 路径:文件
+                                          // destination 进查看器,其余外开。
                                           onTapLink: (_, href, __) =>
-                                              openMarkdownLink(context, href),
+                                              openMarkdownLink(
+                                                context,
+                                                href,
+                                                openFile: widget.onOpenFile,
+                                              ),
                                           styleSheet:
                                               MarkdownStyleSheet.fromTheme(
                                                 Theme.of(context),
@@ -3141,8 +3414,10 @@ class _MessagePaneState extends State<_MessagePane> {
         SessionStatsBar(stats: vm.stats),
         // 连接提示条:断线/连接中都要可见 —— 不依赖已选会话(冷启动
         // 断网 + 无会话时,对话区是唯一能解释「为什么发不了」的位置)。
+        // connecting 有 1.5s 宽限(见 ConnectionNoticeBar),瞬时重连
+        // 不闪横幅;down 立即可见。
         if (vm.phase != ConnectionPhase.ready)
-          _ConnectionNotice(vm: vm, onReconnect: widget.onReconnect),
+          ConnectionNoticeBar(phase: vm.phase, onReconnect: widget.onReconnect),
         if (vm.lastError != null && !vm.canRetryLastError)
           Semantics(
             liveRegion: true,
@@ -3178,6 +3453,22 @@ class _MessagePaneState extends State<_MessagePane> {
                 ],
               ),
             ),
+          ),
+        // R4 多选操作条:挂在 composer 正上方(不遮挡输入区;底部
+        // safe area 仍由下方 composer 自己的 SafeArea 消费)。
+        if (widget.selection != null)
+          AnimatedBuilder(
+            animation: widget.selection!,
+            builder: (context, _) {
+              final sel = widget.selection!;
+              if (!sel.active) return const SizedBox.shrink();
+              return _SelectionBar(
+                key: const ValueKey('selection-bar'),
+                count: sel.count,
+                onCopy: _copySelection,
+                onCancel: sel.exit,
+              );
+            },
           ),
         SafeArea(
           child: Padding(
@@ -3331,6 +3622,61 @@ class _MessagePaneState extends State<_MessagePane> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 多选操作条(R4):已选 N 条 + 复制 + 取消;仅 selection.active 时渲染。
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    super.key,
+    required this.count,
+    required this.onCopy,
+    required this.onCancel,
+  });
+
+  final int count;
+  final VoidCallback onCopy;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: colors.secondaryContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                tr.chat.selectedCount(count),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: colors.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('selection-copy'),
+            tooltip: tr.chat.copySelectedTooltip,
+            onPressed: onCopy,
+            icon: const Icon(Icons.copy_rounded, size: 20),
+          ),
+          IconButton(
+            key: const ValueKey('selection-cancel'),
+            tooltip: tr.chat.cancelSelectionTooltip,
+            onPressed: onCancel,
+            icon: const Icon(Icons.close_rounded, size: 20),
+          ),
+        ],
+      ),
     );
   }
 }

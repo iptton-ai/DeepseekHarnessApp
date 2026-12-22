@@ -198,8 +198,7 @@ class CordisZh implements CordisL10n {
   String get searchAllHint => '搜索命令、技能或插件';
 
   @override
-  String loadFailedMessage(String? detail) =>
-      '加载失败: ${detail ?? '未知错误'}';
+  String loadFailedMessage(String? detail) => '加载失败: ${detail ?? '未知错误'}';
 
   @override
   String get groupCommandsHeader => '命令';
@@ -268,5 +267,4 @@ class CordisZh implements CordisL10n {
   String get previewNonTextMessage => '(非文本消息)';
   @override
   String get degradedSkills => '技能目录加载失败，仅显示命令';
-
 }

@@ -1,0 +1,505 @@
+{
+  "module": "mcp-manager",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "mcpManager/probe:name": {
+      "type": "string"
+    },
+    "McpManagerProbeArgs": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "McpProbeResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": true
+            },
+            "serverInfo": {
+              "description": "Server-reported identity from `initialize`, when the SDK captured one.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "version"
+              ],
+              "additionalProperties": false
+            },
+            "toolNames": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Advertised raw tool names, capped at the resolved `maxToolNames`."
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "Whether the advertised list was longer than the returned `toolNames`."
+            },
+            "durationMs": {
+              "type": "number",
+              "description": "Wall-clock duration of negotiation and listing, excluding cleanup, in milliseconds."
+            },
+            "closeConfirmed": {
+              "type": "boolean",
+              "description": "Transport closure is confirmed, or no transport was created; unfinished negotiation remains unconfirmed."
+            },
+            "cleanupError": {
+              "description": "Cleanup failed or exceeded its budget, including after confirmed transport closure.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "toolNames",
+            "truncated",
+            "durationMs",
+            "closeConfirmed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "const": false
+            },
+            "stage": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "connect"
+                },
+                {
+                  "type": "string",
+                  "const": "list"
+                }
+              ]
+            },
+            "message": {
+              "type": "string",
+              "description": "Diagnostic text of the failure."
+            },
+            "durationMs": {
+              "type": "number",
+              "description": "Wall-clock duration until the failure in milliseconds."
+            },
+            "closeConfirmed": {
+              "type": "boolean",
+              "description": "Transport closure is confirmed, or no transport was created; unfinished negotiation remains unconfirmed."
+            },
+            "cleanupError": {
+              "description": "Cleanup failed or exceeded its budget, including after confirmed transport closure.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "stage",
+            "message",
+            "durationMs",
+            "closeConfirmed"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "mcpManager/restart:name": {
+      "type": "string"
+    },
+    "McpManagerRestartArgs": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "mcpManager/restart:result": {},
+    "mcpManager/watch:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "authorization": {
+            "description": "The latest explicit authorization attempt for an OAuth entry, until its owner is retired.",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Identity that cancels this attempt."
+              },
+              "phase": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "starting"
+                  },
+                  {
+                    "type": "string",
+                    "const": "cancelled"
+                  },
+                  {
+                    "type": "string",
+                    "const": "waiting-browser"
+                  },
+                  {
+                    "type": "string",
+                    "const": "exchanging"
+                  },
+                  {
+                    "type": "string",
+                    "const": "committing"
+                  },
+                  {
+                    "type": "string",
+                    "const": "authorized"
+                  }
+                ],
+                "description": "`starting` discovers the authorization server and reuses or registers its client; `waiting-browser` waits for the browser callback; `exchanging` trades the code for tokens; `committing` saves the grant. `authorized`, `cancelled`, and `failed` are final."
+              },
+              "authorizationUrl": {
+                "description": "The authorization page to open in a browser on the Host; present only while `waiting-browser`.",
+                "type": "string"
+              },
+              "lastError": {
+                "description": "Redacted failure description; present only when `failed`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "phase"
+            ],
+            "additionalProperties": false
+          },
+          "name": {
+            "type": "string",
+            "description": "The configured `servers` key or registered name; also the instance's `serverName` tool namespace."
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "Whether a configured or registered entry still exists; false for retained cleanup failures after removal."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "closed"
+                  },
+                  "result": {
+                    "type": "object",
+                    "properties": {
+                      "closeConfirmed": {
+                        "type": "boolean",
+                        "description": "Transport closure is confirmed, or no transport was created; unfinished negotiation remains unconfirmed."
+                      },
+                      "cleanupError": {
+                        "description": "Cleanup failed or exceeded its budget, including after confirmed transport closure.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "closeConfirmed"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "state",
+                  "result"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "waiting-credentials",
+                    "description": "A credential template names a missing value; the connection retries when a credential record changes."
+                  },
+                  "lastError": {
+                    "type": "string",
+                    "description": "The resolution failure, as diagnostic text."
+                  }
+                },
+                "required": [
+                  "state",
+                  "lastError"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "waiting-authorization",
+                    "description": "An OAuth connection has no usable grant and waits for explicit authorization."
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "expired"
+                      },
+                      {
+                        "type": "string",
+                        "const": "missing"
+                      },
+                      {
+                        "type": "string",
+                        "const": "rejected"
+                      },
+                      {
+                        "type": "string",
+                        "const": "binding"
+                      },
+                      {
+                        "type": "string",
+                        "const": "scope"
+                      }
+                    ],
+                    "description": "Why the saved grant cannot be used."
+                  },
+                  "lastError": {
+                    "type": "string",
+                    "description": "The authorization failure, as diagnostic text."
+                  }
+                },
+                "required": [
+                  "state",
+                  "reason",
+                  "lastError"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "connecting",
+                    "description": "A connection attempt is in flight."
+                  },
+                  "attempt": {
+                    "type": "number",
+                    "description": "Consecutive failed attempts in the current outage before this one; `0` on the first-ever attempt."
+                  }
+                },
+                "required": [
+                  "state",
+                  "attempt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "connected",
+                    "description": "Connected with the current tool generation registered."
+                  },
+                  "toolCount": {
+                    "type": "number",
+                    "description": "Registered tools in the live generation."
+                  },
+                  "connectedAt": {
+                    "type": "number",
+                    "description": "Epoch milliseconds when connect plus initial tool sync completed."
+                  }
+                },
+                "required": [
+                  "state",
+                  "toolCount",
+                  "connectedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "reconnecting",
+                    "description": "Waiting out the backoff delay before the next reconnect attempt."
+                  },
+                  "attempt": {
+                    "type": "number",
+                    "description": "Consecutive failed attempts in the current outage."
+                  },
+                  "maxAttempts": {
+                    "type": "number",
+                    "description": "Attempt budget per outage from the resolved reconnect policy."
+                  },
+                  "nextRetryAtMs": {
+                    "type": "number",
+                    "description": "Epoch milliseconds when the next attempt fires."
+                  },
+                  "lastError": {
+                    "type": "string",
+                    "description": "Most recent connection failure, as diagnostic text."
+                  }
+                },
+                "required": [
+                  "state",
+                  "attempt",
+                  "maxAttempts",
+                  "nextRetryAtMs",
+                  "lastError"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "failed",
+                    "description": "The supervisor stopped automatic attempts. `gave-up` exhausted the per-outage attempt budget and unregistered the tools; `reconnect-disabled` lost (or never made) the connection with reconnect off; `unclosed-generation` blocks replacement because transport closure or local cleanup is incomplete."
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "gave-up"
+                      },
+                      {
+                        "type": "string",
+                        "const": "reconnect-disabled"
+                      },
+                      {
+                        "type": "string",
+                        "const": "unclosed-generation"
+                      }
+                    ],
+                    "description": "Which supervisor stop produced this terminal state."
+                  },
+                  "lastError": {
+                    "description": "Most recent connection failure, when one was observed.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "disabled"
+                  }
+                },
+                "required": [
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "const": "load"
+                  },
+                  "lastError": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state",
+                  "reason",
+                  "lastError"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "const": "cleanup"
+                  },
+                  "result": {
+                    "type": "object",
+                    "properties": {
+                      "closeConfirmed": {
+                        "type": "boolean",
+                        "description": "Transport closure is confirmed, or no transport was created; unfinished negotiation remains unconfirmed."
+                      },
+                      "cleanupError": {
+                        "description": "Cleanup failed or exceeded its budget, including after confirmed transport closure.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "closeConfirmed"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "state",
+                  "reason",
+                  "result"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Current runtime status."
+          }
+        },
+        "required": [
+          "name",
+          "configured",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

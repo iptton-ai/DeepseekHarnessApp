@@ -40,7 +40,7 @@ void main() {
       final res = req.response;
       res.headers.contentType = ContentType.json;
       final rpcId = body['rpcId'] as String;
-      if (req.uri.path == '/api/session/modelCatalog') {
+      if (req.uri.path == '/api/models/catalog') {
         res.write(jsonEncode(_ok(rpcId, <String, dynamic>{
           'default': <String, dynamic>{'provider': 'p', 'model': 'm'},
           'routableProviders': <String>['p'],

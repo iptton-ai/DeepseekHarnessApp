@@ -57,8 +57,7 @@ class ConnectionIt implements ConnectionL10n {
   String get fetchTimedOut => "Timeout del recupero";
 
   @override
-  String transportFailed(String detail) =>
-      "Trasporto non riuscito: $detail";
+  String transportFailed(String detail) => "Trasporto non riuscito: $detail";
 
   @override
   String get presetStandardName => "Modalità standard";
@@ -66,8 +65,8 @@ class ConnectionIt implements ConnectionL10n {
   @override
   String get presetStandardDescription =>
       "Agente di sviluppo completo, con modifica dei file, shell, ricerca in "
-          "file e web, skill, pianificazione, obiettivi, sottoagenti e flussi "
-          "di lavoro.";
+      "file e web, skill, pianificazione, obiettivi, sottoagenti e flussi "
+      "di lavoro.";
 
   @override
   String get presetCodeName => "Modalità PTC";
@@ -75,8 +74,8 @@ class ConnectionIt implements ConnectionL10n {
   @override
   String get presetCodeDescription =>
       "Tutte le capacità della modalità standard, con gli strumenti esposti "
-          "tramite il Code Mode SDK così che il modello possa combinare "
-          "operazioni multi-passo in un unico programma TypeScript.";
+      "tramite il Code Mode SDK così che il modello possa combinare "
+      "operazioni multi-passo in un unico programma TypeScript.";
 
   @override
   String get presetMinimalName => "Modalità minimale";
@@ -84,7 +83,7 @@ class ConnectionIt implements ConnectionL10n {
   @override
   String get presetMinimalDescription =>
       "Agente di sviluppo con soli due strumenti: bash persistente e "
-          "str_replace_editor.";
+      "str_replace_editor.";
 
   @override
   String get presetCordisName => "Modalità Creator";
@@ -92,8 +91,8 @@ class ConnectionIt implements ConnectionL10n {
   @override
   String get presetCordisDescription =>
       "Pensato per creare preset personalizzati dell'agente, con tutte le "
-          "capacità della modalità standard più ispezione del runtime, "
-          "sperimentazione dei plugin e guida alla scrittura dei preset.";
+      "capacità della modalità standard più ispezione del runtime, "
+      "sperimentazione dei plugin e guida alla scrittura dei preset.";
 
   @override
   String get presetErrInvalid =>
@@ -102,22 +101,22 @@ class ConnectionIt implements ConnectionL10n {
   @override
   String get presetErrLocked =>
       "Sessione già avviata; la modalità di lavoro è bloccata "
-          "(agent-preset-locked)";
+      "(agent-preset-locked)";
 
   @override
   String get presetErrNotFound =>
       "Questa modalità non esiste; il catalogo potrebbe essere cambiato "
-          "(agent-preset-not-found)";
+      "(agent-preset-not-found)";
 
   @override
   String get presetErrConflict =>
       "La sessione è vincolata a un'altra modalità di lavoro "
-          "(agent-preset-conflict)";
+      "(agent-preset-conflict)";
 
   @override
   String get presetErrReadOnly =>
       "Questa modalità non supporta questa operazione "
-          "(agent-preset-read-only)";
+      "(agent-preset-read-only)";
 
   @override
   String get presetErrBusy =>
@@ -131,22 +130,20 @@ class ConnectionIt implements ConnectionL10n {
   String get presetSwitchFailedFallback => "Cambio non riuscito";
 
   @override
-  String presetSwitchFailedCode(String code) =>
-      "Cambio non riuscito ($code)";
+  String presetSwitchFailedCode(String code) => "Cambio non riuscito ($code)";
 
   @override
   String get presetStaleMountHint =>
       "Il file di composizione di questa modalità è cambiato mentre l'host era "
-          "in esecuzione (spesso dopo un aggiornamento di dsh senza riavvio); le "
-          "versioni nuova e vecchia vanno in conflitto e riprovare non serve — "
-          "riavvia l'host dsh per risolvere";
+      "in esecuzione (spesso dopo un aggiornamento di dsh senza riavvio); le "
+      "versioni nuova e vecchia vanno in conflitto e riprovare non serve — "
+      "riavvia l'host dsh per risolvere";
 
   @override
   String hostUnreachable(String reason) => "Host irraggiungibile: $reason";
 
   @override
-  String get dirListTimeout =>
-      "Timeout durante il caricamento della directory";
+  String get dirListTimeout => "Timeout durante il caricamento della directory";
 
   @override
   String get dirListFailedFallback =>
@@ -159,7 +156,7 @@ class ConnectionIt implements ConnectionL10n {
   @override
   String get pickerModeBrowse =>
       "L'host usa il suo selettore nativo; la navigazione remota delle "
-          "directory non è disponibile";
+      "directory non è disponibile";
 
   @override
   String get pathInvalidFallback => "Percorso non valido";
@@ -169,28 +166,24 @@ class ConnectionIt implements ConnectionL10n {
       "Impossibile leggere « $path »: $base";
 
   @override
-  String get dirExistsFallback =>
-      "Esiste già una cartella con questo nome";
+  String get dirExistsFallback => "Esiste già una cartella con questo nome";
 
   @override
-  String get dirCreateFailedFallback =>
-      "Creazione della cartella non riuscita";
+  String get dirCreateFailedFallback => "Creazione della cartella non riuscita";
 
   @override
   String get pickerModeOperate =>
       "L'host usa il suo selettore nativo; le operazioni remote sulle "
-          "directory non sono disponibili";
+      "directory non sono disponibili";
 
   @override
   String get folderNameInvalidFallback => "Nome cartella non valido";
 
   @override
-  String subagentDiagnosticTitle(String reason) =>
-      "Diagnostica ($reason)";
+  String subagentDiagnosticTitle(String reason) => "Diagnostica ($reason)";
 
   @override
-  String get subagentNotFound =>
-      "Il sottoagente non esiste o è scaduto";
+  String get subagentNotFound => "Il sottoagente non esiste o è scaduto";
 
   @override
   String get subagentParentUnavailable =>
@@ -201,66 +194,41 @@ class ConnectionIt implements ConnectionL10n {
       "Questo sottoagente non può essere ripreso (una tantum o già concluso)";
 
   @override
-  String get subagentUnauthorized =>
-      "Nessun accesso a questo sottoagente";
+  String get subagentUnauthorized => "Nessun accesso a questo sottoagente";
 
   @override
   String get subagentDeliveryUnavailable =>
       "Consegna dei messaggi al sottoagente temporaneamente non disponibile; "
-          "riprova tra poco";
+      "riprova tra poco";
 
   @override
   String get subagentCatalogDiagnostic =>
       "Il catalogo dei sottoagenti presenta problemi di diagnostica; alcune "
-          "righe non sono utilizzabili";
+      "righe non sono utilizzabili";
 
   @override
-  String opFailedTyped(String type) =>
-      "Operazione non riuscita ($type)";
+  String opFailedTyped(String type) => "Operazione non riuscita ($type)";
 
   @override
   String requestTimeoutDetail(String detail) =>
       "Timeout della richiesta: $detail";
 
   @override
-  String opFailedDetail(String detail) =>
-      "Operazione non riuscita: $detail";
+  String opFailedDetail(String detail) => "Operazione non riuscita: $detail";
 
   @override
   String unreachable(String authority, String detail) =>
       "Impossibile connettersi a $authority: $detail";
 
   @override
-  String connectionInterrupted(String detail) =>
-      "Connessione interrotta: $detail";
-
-  @override
   String tlsHandshakeFailed(String detail) =>
       "Handshake TLS non riuscito: $detail";
 
   @override
-  String get gatewayResponseNotJson =>
-      "La risposta del gateway non è JSON";
+  String get gatewayResponseNotJson => "La risposta del gateway non è JSON";
 
   @override
-  String get gatewayMissingToken =>
-      "Nella risposta del gateway manca un token";
-
-  @override
-  String get wrongPassword => "Password non corretta";
-
-  @override
-  String get passwordLoginDisabled =>
-      "L'accesso con password è disattivato su questo gateway; usa "
-          "l'abbinamento";
-
-  @override
-  String get tooManyAttempts =>
-      "Troppi tentativi; riprova più tardi";
-
-  @override
-  String gatewayHttpError(int status) =>
-      "Errore del gateway (HTTP $status)";
+  String get gatewayMissingToken => "Nella risposta del gateway manca un token";
 
   @override
   String get gatewayNotJsonObject =>
@@ -282,24 +250,20 @@ class ConnectionIt implements ConnectionL10n {
       "Esecuzione del comando non riuscita: $detail";
 
   @override
-  String get commandExecuteTimeout =>
-      "Timeout nell'esecuzione del comando";
+  String get commandExecuteTimeout => "Timeout nell'esecuzione del comando";
 
   @override
-  String get ratingStale =>
-      "La valutazione non è aggiornata; riprova";
+  String get ratingStale => "La valutazione non è aggiornata; riprova";
 
   @override
   String noteTooLarge(int maxBytes) =>
       "Nota troppo lunga (limite $maxBytes caratteri)";
 
   @override
-  String get feedbackReadTimeout =>
-      "Timeout durante la lettura del feedback";
+  String get feedbackReadTimeout => "Timeout durante la lettura del feedback";
 
   @override
-  String get ratingSubmitTimeout =>
-      "Timeout durante l'invio della valutazione";
+  String get ratingSubmitTimeout => "Timeout durante l'invio della valutazione";
 
   @override
   String get ratingWithdrawTimeout =>

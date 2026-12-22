@@ -5,7 +5,7 @@ class TeamEs implements TeamL10n {
   const TeamEs();
 
   @override
-  String get teamTitle => 'Equipo de agentes';
+  String get teamTitle => 'Trabajo en equipo de agentes';
 
   @override
   String get refreshTooltip => 'Actualizar equipo';
@@ -24,13 +24,13 @@ class TeamEs implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'En curso',
-        'idle' => 'Libre',
-        'inactive' => 'Inactivo',
-        'provisioning' => 'Preparando',
-        'failed' => 'Fallido',
-        _ => status,
-      };
+    'running' => 'En curso',
+    'idle' => 'Libre',
+    'inactive' => 'Inactivo',
+    'provisioning' => 'Preparando',
+    'failed' => 'Fallido',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Abrir conversación del compañero';
@@ -58,11 +58,11 @@ class TeamEs implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Pendiente',
-        'in_progress' => 'En curso',
-        'completed' => 'Completada',
-        _ => 'Completada',
-      };
+    'pending' => 'Pendiente',
+    'in_progress' => 'En curso',
+    'completed' => 'Completada',
+    _ => 'Completada',
+  };
 
   @override
   String get newTaskAction => 'Nueva tarea';
@@ -128,8 +128,50 @@ class TeamEs implements TeamL10n {
   String deleteTaskBody(String subject) => '¿Eliminar «$subject»?';
 
   @override
-  String get conflictToast => 'La tarea fue actualizada por otra persona; recargada';
+  String get conflictToast =>
+      'La tarea fue actualizada por otra persona; recargada';
 
   @override
   String get rejectedFallback => 'Acción rechazada';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Activar el trabajo en equipo de agentes';
+
+  @override
+  String get modeDescription =>
+      'Coordina el trabajo y el progreso de varios agentes mediante un tablero de tareas compartido para obtener mejores resultados en tareas complejas, con un coste de tokens proporcionalmente mayor.';
+
+  @override
+  String get modeOn => 'Activado';
+
+  @override
+  String get modeOff => 'Desactivado';
+
+  @override
+  String get disableTitle => '¿Desactivar el trabajo en equipo de agentes?';
+
+  @override
+  String get disableDescription =>
+      'Desactivar el trabajo en equipo de agentes durante una conversación detiene el uso de herramientas de tareas compartidas y las instrucciones de coordinación del equipo.';
+
+  @override
+  String get disableWarning =>
+      'Desactivarlo puede afectar a la reutilización de la caché, aumentar el uso y el coste de tokens posteriores y afectar a la colaboración en la tarea actual.';
+
+  @override
+  String get disableConfirm => 'Desactivar';
+
+  @override
+  String get disabledHint =>
+      'El trabajo en equipo de agentes está desactivado. Al activarlo, los agentes coordinan el trabajo y el progreso mediante un tablero de tareas compartido.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'No se pudo confirmar que el ajuste de trabajo en equipo de agentes se guardara. Reinténtalo: $message';
+
+  @override
+  String failureLine(String message) =>
+      'Registro de tarea persistido no válido: $message';
 }

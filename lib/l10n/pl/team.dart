@@ -5,7 +5,7 @@ class TeamPl implements TeamL10n {
   const TeamPl();
 
   @override
-  String get teamTitle => 'Zespół agentów';
+  String get teamTitle => 'Współpraca agentów';
 
   @override
   String get refreshTooltip => 'Odśwież zespół';
@@ -24,13 +24,13 @@ class TeamPl implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'Działa',
-        'idle' => 'Wolny',
-        'inactive' => 'Nieaktywny',
-        'provisioning' => 'Uruchamianie',
-        'failed' => 'Niepowodzenie',
-        _ => status,
-      };
+    'running' => 'Działa',
+    'idle' => 'Wolny',
+    'inactive' => 'Nieaktywny',
+    'provisioning' => 'Uruchamianie',
+    'failed' => 'Niepowodzenie',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Otwórz rozmowę członka';
@@ -58,11 +58,11 @@ class TeamPl implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Oczekuje',
-        'in_progress' => 'W toku',
-        'completed' => 'Zakończone',
-        _ => 'Zakończone',
-      };
+    'pending' => 'Oczekuje',
+    'in_progress' => 'W toku',
+    'completed' => 'Zakończone',
+    _ => 'Zakończone',
+  };
 
   @override
   String get newTaskAction => 'Nowe zadanie';
@@ -128,8 +128,50 @@ class TeamPl implements TeamL10n {
   String deleteTaskBody(String subject) => 'Usunąć „$subject”?';
 
   @override
-  String get conflictToast => 'Zadanie zostało zaktualizowane przez kogoś innego; wczytano ponownie';
+  String get conflictToast =>
+      'Zadanie zostało zaktualizowane przez kogoś innego; wczytano ponownie';
 
   @override
   String get rejectedFallback => 'Działanie odrzucone';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Włącz współpracę agentów';
+
+  @override
+  String get modeDescription =>
+      'Koordynuj pracę i postęp wielu agentów przez wspólną tablicę zadań, aby uzyskać lepsze wyniki w złożonych zadaniach, przy odpowiednio wyższych kosztach tokenów.';
+
+  @override
+  String get modeOn => 'Włączone';
+
+  @override
+  String get modeOff => 'Wyłączone';
+
+  @override
+  String get disableTitle => 'Wyłączyć współpracę agentów?';
+
+  @override
+  String get disableDescription =>
+      'Wyłączenie współpracy agentów podczas rozmowy zatrzymuje używanie wspólnych narzędzi zadań i instrukcji koordynacji zespołu.';
+
+  @override
+  String get disableWarning =>
+      'Wyłączenie może wpłynąć na ponowne użycie pamięci podręcznej, zwiększyć późniejsze zużycie i koszty tokenów oraz wpłynąć na współpracę przy bieżącym zadaniu.';
+
+  @override
+  String get disableConfirm => 'Wyłącz';
+
+  @override
+  String get disabledHint =>
+      'Współpraca agentów jest wyłączona. Po włączeniu agenci koordynują pracę i postęp przez wspólną tablicę zadań.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'Nie udało się potwierdzić zapisania ustawienia współpracy agentów. Spróbuj ponownie: $message';
+
+  @override
+  String failureLine(String message) =>
+      'Nieprawidłowy zapisany rekord zadania: $message';
 }

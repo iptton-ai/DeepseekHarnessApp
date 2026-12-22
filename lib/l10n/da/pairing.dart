@@ -17,12 +17,10 @@ class PairingDa implements PairingL10n {
       'Forbind til en computer, der kører DSH — vælg en af metoderne';
 
   @override
-  String get scanPairRecommended =>
-      'Scan QR-kode (anbefalet)';
+  String get scanPairRecommended => 'Scan QR-kode (anbefalet)';
 
   @override
-  String get pasteInviteRecommended =>
-      'Indsæt invitation (anbefalet)';
+  String get pasteInviteRecommended => 'Indsæt invitation (anbefalet)';
 
   @override
   String get scanInviteHint =>
@@ -69,18 +67,25 @@ class PairingDa implements PairingL10n {
   String get clipboardOrigin => 'Udklipsholderindhold';
 
   @override
+  String get directConnectTitle => "Direkte";
+
+  @override
+  String directConnectHint(String label) =>
+      'Direkte til $label (samme LAN / Tailscale, uden relægateway)';
+
+  @override
+  String get directConnectAction => "Direkte forbindelse";
+
+  @override
+  String directConnectFailed(String detail) =>
+      'Direkte forbindelse mislykkedes: $detail';
+
+  @override
   String get badAddressFormat =>
       'Ugyldigt adresseformat — kun http:// eller https:// understøttes';
 
   @override
-  String get enterPassword => 'Indtast adgangskoden';
-
-  @override
-  String pairStartFailed(String detail) =>
-      'Kunne ikke starte parring: $detail';
-
-  @override
-  String loginFailed(String detail) => 'Login mislykkedes: $detail';
+  String pairStartFailed(String detail) => 'Kunne ikke starte parring: $detail';
 
   @override
   String pollFailed(String message) => 'Polling mislykkedes: $message';
@@ -90,12 +95,18 @@ class PairingDa implements PairingL10n {
       'Denne parringskode er allerede brugt. Start forfra';
 
   @override
-  String get codeExpired =>
-      'Parringskoden er udløbet. Start forfra';
+  String tokenExpiredNotice(String date) =>
+      'Dit parringstoken er udløbet $date. Par igen ved at scanne QR-koden';
 
   @override
-  String confirmFailed(String detail) =>
-      'Kunne ikke bekræfte parring: $detail';
+  String get tokenRejectedNotice =>
+      'Denne parring er ikke længere gyldig (token afvist af gatewayen). Par igen';
+
+  @override
+  String get codeExpired => 'Parringskoden er udløbet. Start forfra';
+
+  @override
+  String confirmFailed(String detail) => 'Kunne ikke bekræfte parring: $detail';
 
   @override
   String selfCode(String code) => 'Din kode $code';
@@ -114,8 +125,7 @@ class PairingDa implements PairingL10n {
   String get codeValidDuration => 'Gyldig i 10 minutter';
 
   @override
-  String get waitingForHost =>
-      'Venter på, at computeren accepterer…';
+  String get waitingForHost => 'Venter på, at computeren accepterer…';
 
   @override
   String get cancelAction => 'Annuller';
@@ -156,27 +166,10 @@ class PairingDa implements PairingL10n {
   String get confirming => 'Bekræfter parring…';
 
   @override
-  String get orPasswordLogin =>
-      'Eller log ind med adgangskode';
+  String get switchPairedHost => 'Skift til en tilknyttet vært';
 
   @override
-  String get passwordLabel => 'Adgangskode';
-
-  @override
-  String get passwordHelper =>
-      'Adgangskode, der er opsat af gateway-administratoren';
-
-  @override
-  String get passwordLoginFallback =>
-      'Log ind med adgangskode (reserveløsning)';
-
-  @override
-  String get switchPairedHost =>
-      'Skift til en tilknyttet vært';
-
-  @override
-  String get tapToSwitchHost =>
-      'Tryk for at skifte til denne vært';
+  String get tapToSwitchHost => 'Tryk for at skifte til denne vært';
 
   @override
   String get generatePairingCode => 'Generér parringskode';
@@ -282,8 +275,7 @@ class PairingDa implements PairingL10n {
   String get declineAndExit => 'Afvis og afslut';
 
   @override
-  String fullPolicyLine(String url) =>
-      'Fuld fortrolighedspolitik: $url';
+  String fullPolicyLine(String url) => 'Fuld fortrolighedspolitik: $url';
 
   @override
   String get declineAction => 'Afvis';

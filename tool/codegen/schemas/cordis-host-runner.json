@@ -1,6 +1,6 @@
 {
   "module": "cordis-host-runner",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -35,19 +35,24 @@
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "description": "Browser JavaScript body."
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "Package label."
         },
         "pluginId": {
-          "type": "string"
+          "type": "string",
+          "description": "Stable plugin instance."
         },
         "packageId": {
-          "type": "string"
+          "type": "string",
+          "description": "Immutable source version."
         },
         "pluginRunId": {
-          "type": "string"
+          "type": "string",
+          "description": "Exact activation the source belongs to."
         }
       },
       "required": [
@@ -65,10 +70,12 @@
         "type": "object",
         "properties": {
           "pluginId": {
-            "type": "string"
+            "type": "string",
+            "description": "Stable plugin instance."
           },
           "agentId": {
-            "type": "string"
+            "type": "string",
+            "description": "Session that owns this plugin."
           },
           "packages": {
             "type": "array",
@@ -76,19 +83,24 @@
               "type": "object",
               "properties": {
                 "packageId": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Immutable package version."
                 },
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Package label."
                 },
                 "purpose": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "User-facing purpose."
                 },
                 "hasHostHalf": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "description": "Whether this version contains Host code."
                 },
                 "hasClientHalf": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "description": "Whether this version contains Client code."
                 }
               },
               "required": [
@@ -99,15 +111,19 @@
                 "hasClientHalf"
               ],
               "additionalProperties": false
-            }
+            },
+            "description": "Immutable versions in define order."
           },
           "currentPackageId": {
+            "description": "Last package that completed activation successfully.",
             "type": "string"
           },
           "nextPackageId": {
+            "description": "Package selected for a failed or in-progress transition.",
             "type": "string"
           },
           "activeRun": {
+            "description": "Current activation, absent while stopped.",
             "type": "object",
             "properties": {
               "pluginRunId": {
@@ -124,13 +140,16 @@
             "additionalProperties": false
           },
           "latestRun": {
+            "description": "Latest activation attempt, including pending approval and diagnostics.",
             "type": "object",
             "properties": {
               "pluginRunId": {
-                "type": "string"
+                "type": "string",
+                "description": "Exact attempt identity."
               },
               "packageId": {
-                "type": "string"
+                "type": "string",
+                "description": "Target Package."
               },
               "mode": {
                 "anyOf": [
@@ -142,7 +161,8 @@
                     "type": "string",
                     "const": "update"
                   }
-                ]
+                ],
+                "description": "Explicit run/update intent."
               },
               "status": {
                 "anyOf": [
@@ -156,15 +176,19 @@
                   },
                   {
                     "type": "string",
+                    "const": "cancelled"
+                  },
+                  {
+                    "type": "string",
+                    "const": "stopped"
+                  },
+                  {
+                    "type": "string",
                     "const": "rejected"
                   },
                   {
                     "type": "string",
                     "const": "awaiting-approval"
-                  },
-                  {
-                    "type": "string",
-                    "const": "cancelled"
                   },
                   {
                     "type": "string",
@@ -177,17 +201,16 @@
                   {
                     "type": "string",
                     "const": "waiting"
-                  },
-                  {
-                    "type": "string",
-                    "const": "stopped"
                   }
-                ]
+                ],
+                "description": "Current attempt state."
               },
               "approvalRequestId": {
+                "description": "Pending Client activation request; it represents approval only when `requiresApproval` is true.",
                 "type": "string"
               },
               "requiresApproval": {
+                "description": "Whether the pending Client activation requires a user decision.",
                 "type": "boolean"
               },
               "host": {
@@ -197,10 +220,6 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "const": "pending"
-                      },
-                      {
-                        "type": "string",
                         "const": "running"
                       },
                       {
@@ -209,7 +228,7 @@
                       },
                       {
                         "type": "string",
-                        "const": "waiting"
+                        "const": "pending"
                       },
                       {
                         "type": "string",
@@ -217,17 +236,24 @@
                       },
                       {
                         "type": "string",
+                        "const": "waiting"
+                      },
+                      {
+                        "type": "string",
                         "const": "absent"
                       }
-                    ]
+                    ],
+                    "description": "Lifecycle state of this half."
                   },
                   "waitingFor": {
                     "type": "array",
                     "items": {
                       "type": "string"
-                    }
+                    },
+                    "description": "Services still needed by a successfully created Fiber."
                   },
                   "error": {
+                    "description": "Failure text for this half.",
                     "type": "string"
                   }
                 },
@@ -235,7 +261,8 @@
                   "status",
                   "waitingFor"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "Host-half state."
               },
               "client": {
                 "type": "object",
@@ -244,10 +271,6 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "const": "pending"
-                      },
-                      {
-                        "type": "string",
                         "const": "running"
                       },
                       {
@@ -256,7 +279,7 @@
                       },
                       {
                         "type": "string",
-                        "const": "waiting"
+                        "const": "pending"
                       },
                       {
                         "type": "string",
@@ -264,17 +287,24 @@
                       },
                       {
                         "type": "string",
+                        "const": "waiting"
+                      },
+                      {
+                        "type": "string",
                         "const": "absent"
                       }
-                    ]
+                    ],
+                    "description": "Lifecycle state of this half."
                   },
                   "waitingFor": {
                     "type": "array",
                     "items": {
                       "type": "string"
-                    }
+                    },
+                    "description": "Services still needed by a successfully created Fiber."
                   },
                   "error": {
+                    "description": "Failure text for this half.",
                     "type": "string"
                   }
                 },
@@ -282,9 +312,11 @@
                   "status",
                   "waitingFor"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "Client-half state."
               },
               "error": {
+                "description": "Most recent failure.",
                 "type": "object",
                 "properties": {
                   "phase": {
@@ -313,22 +345,28 @@
                         "type": "string",
                         "const": "client-render"
                       }
-                    ]
+                    ],
+                    "description": "Stage that failed."
                   },
                   "message": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Original failure text."
                   },
                   "stack": {
+                    "description": "Original failure stack when available.",
                     "type": "string"
                   },
                   "pluginId": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Stable Plugin identity."
                   },
                   "packageId": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Immutable Package identity."
                   },
                   "pluginRunId": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Exact attempt identity."
                   }
                 },
                 "required": [
@@ -366,94 +404,27 @@
     "JsonValue": {
       "anyOf": [
         {
-          "type": "null"
-        },
-        {
           "type": "string"
         },
         {
           "type": "number"
         },
         {
-          "type": "boolean",
-          "const": false
+          "type": "boolean"
         },
         {
-          "type": "boolean",
-          "const": true
+          "type": "null"
         },
         {
           "type": "array",
-          "items": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean",
-                "const": false
-              },
-              {
-                "type": "boolean",
-                "const": true
-              },
-              {
-                "type": "array",
-                "items": {}
-              },
-              {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {}
-              }
-            ]
-          }
+          "items": {}
         },
         {
           "type": "object",
           "propertyNames": {
             "type": "string"
           },
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean",
-                "const": false
-              },
-              {
-                "type": "boolean",
-                "const": true
-              },
-              {
-                "type": "array",
-                "items": {}
-              },
-              {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {}
-              }
-            ]
-          }
+          "additionalProperties": {}
         }
       ]
     },
@@ -472,94 +443,27 @@
         "args": {
           "anyOf": [
             {
-              "type": "null"
-            },
-            {
               "type": "string"
             },
             {
               "type": "number"
             },
             {
-              "type": "boolean",
-              "const": false
+              "type": "boolean"
             },
             {
-              "type": "boolean",
-              "const": true
+              "type": "null"
             },
             {
               "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "boolean",
-                    "const": false
-                  },
-                  {
-                    "type": "boolean",
-                    "const": true
-                  },
-                  {
-                    "type": "array",
-                    "items": {}
-                  },
-                  {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "additionalProperties": {}
-                  }
-                ]
-              }
+              "items": {}
             },
             {
               "type": "object",
               "propertyNames": {
                 "type": "string"
               },
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "boolean",
-                    "const": false
-                  },
-                  {
-                    "type": "boolean",
-                    "const": true
-                  },
-                  {
-                    "type": "array",
-                    "items": {}
-                  },
-                  {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "additionalProperties": {}
-                  }
-                ]
-              }
+              "additionalProperties": {}
             }
           ]
         }
@@ -584,94 +488,27 @@
             "value": {
               "anyOf": [
                 {
-                  "type": "null"
-                },
-                {
                   "type": "string"
                 },
                 {
                   "type": "number"
                 },
                 {
-                  "type": "boolean",
-                  "const": false
+                  "type": "boolean"
                 },
                 {
-                  "type": "boolean",
-                  "const": true
+                  "type": "null"
                 },
                 {
                   "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean",
-                        "const": false
-                      },
-                      {
-                        "type": "boolean",
-                        "const": true
-                      },
-                      {
-                        "type": "array",
-                        "items": {}
-                      },
-                      {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string"
-                        },
-                        "additionalProperties": {}
-                      }
-                    ]
-                  }
+                  "items": {}
                 },
                 {
                   "type": "object",
                   "propertyNames": {
                     "type": "string"
                   },
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean",
-                        "const": false
-                      },
-                      {
-                        "type": "boolean",
-                        "const": true
-                      },
-                      {
-                        "type": "array",
-                        "items": {}
-                      },
-                      {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string"
-                        },
-                        "additionalProperties": {}
-                      }
-                    ]
-                  }
+                  "additionalProperties": {}
                 }
               ]
             }
@@ -710,9 +547,11 @@
               ]
             },
             "message": {
-              "type": "string"
+              "type": "string",
+              "description": "Original error message."
             },
             "stack": {
+              "description": "Original stack when the thrown value supplied one.",
               "type": "string"
             }
           },
@@ -729,9 +568,11 @@
       "type": "object",
       "properties": {
         "message": {
-          "type": "string"
+          "type": "string",
+          "description": "Original error message."
         },
         "stack": {
+          "description": "Original stack when the thrown value supplied one.",
           "type": "string"
         }
       },
@@ -756,9 +597,11 @@
           "type": "object",
           "properties": {
             "message": {
-              "type": "string"
+              "type": "string",
+              "description": "Original error message."
             },
             "stack": {
+              "description": "Original stack when the thrown value supplied one.",
               "type": "string"
             }
           },
@@ -783,16 +626,20 @@
       "type": "object",
       "properties": {
         "slot": {
-          "type": "string"
+          "type": "string",
+          "description": "Slot whose component failed."
         },
         "message": {
-          "type": "string"
+          "type": "string",
+          "description": "Render failure text."
         },
         "stack": {
+          "description": "Original render failure stack when available.",
           "type": "string"
         },
         "abdicated": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the failing contribution relinquished its slot."
         }
       },
       "required": [
@@ -818,16 +665,20 @@
           "type": "object",
           "properties": {
             "slot": {
-              "type": "string"
+              "type": "string",
+              "description": "Slot whose component failed."
             },
             "message": {
-              "type": "string"
+              "type": "string",
+              "description": "Render failure text."
             },
             "stack": {
+              "description": "Original render failure stack when available.",
               "type": "string"
             },
             "abdicated": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Whether the failing contribution relinquished its slot."
             }
           },
           "required": [
@@ -864,94 +715,27 @@
             "data": {
               "anyOf": [
                 {
-                  "type": "null"
-                },
-                {
                   "type": "string"
                 },
                 {
                   "type": "number"
                 },
                 {
-                  "type": "boolean",
-                  "const": false
+                  "type": "boolean"
                 },
                 {
-                  "type": "boolean",
-                  "const": true
+                  "type": "null"
                 },
                 {
                   "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean",
-                        "const": false
-                      },
-                      {
-                        "type": "boolean",
-                        "const": true
-                      },
-                      {
-                        "type": "array",
-                        "items": {}
-                      },
-                      {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string"
-                        },
-                        "additionalProperties": {}
-                      }
-                    ]
-                  }
+                  "items": {}
                 },
                 {
                   "type": "object",
                   "propertyNames": {
                     "type": "string"
                   },
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean",
-                        "const": false
-                      },
-                      {
-                        "type": "boolean",
-                        "const": true
-                      },
-                      {
-                        "type": "array",
-                        "items": {}
-                      },
-                      {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string"
-                        },
-                        "additionalProperties": {}
-                      }
-                    ]
-                  }
+                  "additionalProperties": {}
                 }
               ]
             }
@@ -1027,94 +811,27 @@
                 "data": {
                   "anyOf": [
                     {
-                      "type": "null"
-                    },
-                    {
                       "type": "string"
                     },
                     {
                       "type": "number"
                     },
                     {
-                      "type": "boolean",
-                      "const": false
+                      "type": "boolean"
                     },
                     {
-                      "type": "boolean",
-                      "const": true
+                      "type": "null"
                     },
                     {
                       "type": "array",
-                      "items": {
-                        "anyOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean",
-                            "const": false
-                          },
-                          {
-                            "type": "boolean",
-                            "const": true
-                          },
-                          {
-                            "type": "array",
-                            "items": {}
-                          },
-                          {
-                            "type": "object",
-                            "propertyNames": {
-                              "type": "string"
-                            },
-                            "additionalProperties": {}
-                          }
-                        ]
-                      }
+                      "items": {}
                     },
                     {
                       "type": "object",
                       "propertyNames": {
                         "type": "string"
                       },
-                      "additionalProperties": {
-                        "anyOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean",
-                            "const": false
-                          },
-                          {
-                            "type": "boolean",
-                            "const": true
-                          },
-                          {
-                            "type": "array",
-                            "items": {}
-                          },
-                          {
-                            "type": "object",
-                            "propertyNames": {
-                              "type": "string"
-                            },
-                            "additionalProperties": {}
-                          }
-                        ]
-                      }
+                      "additionalProperties": {}
                     }
                   ]
                 }
@@ -1181,7 +898,8 @@
       "type": "object",
       "properties": {
         "accepted": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "True only for a valid success that settles the query; false for retained failures and unknown, timed out, cancelled, or late answers."
         }
       },
       "required": [
@@ -1241,9 +959,11 @@
               ]
             },
             "pluginRunId": {
+              "description": "Activation that failed; absent for a refusal before activation.",
               "type": "string"
             },
             "startedHere": {
+              "description": "Whether this page created the failed activation instead of attaching to it.",
               "type": "boolean"
             },
             "message": {
@@ -1316,9 +1036,11 @@
                   ]
                 },
                 "pluginRunId": {
+                  "description": "Activation that failed; absent for a refusal before activation.",
                   "type": "string"
                 },
                 "startedHere": {
+                  "description": "Whether this page created the failed activation instead of attaching to it.",
                   "type": "boolean"
                 },
                 "message": {
@@ -1347,7 +1069,8 @@
       "type": "object",
       "properties": {
         "accepted": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "False for late, unknown, or stale answers."
         }
       },
       "required": [
@@ -1456,7 +1179,8 @@
               }
             },
             "startedHere": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "False when a panel merely attaches this page to an already active run."
             }
           },
           "required": [
@@ -1477,9 +1201,11 @@
               "const": false
             },
             "message": {
-              "type": "string"
+              "type": "string",
+              "description": "Original error message."
             },
             "stack": {
+              "description": "Original stack when the thrown value supplied one.",
               "type": "string"
             }
           },
@@ -1549,9 +1275,11 @@
                   ]
                 },
                 "pluginRunId": {
+                  "description": "Activation that failed; absent for a refusal before activation.",
                   "type": "string"
                 },
                 "startedHere": {
+                  "description": "Whether this page created the failed activation instead of attaching to it.",
                   "type": "boolean"
                 },
                 "message": {
@@ -1594,13 +1322,14 @@
                 },
                 {
                   "type": "string",
-                  "const": "awaiting-approval"
+                  "const": "starting"
                 },
                 {
                   "type": "string",
-                  "const": "starting"
+                  "const": "awaiting-approval"
                 }
-              ]
+              ],
+              "description": "Whether activation completed synchronously, is starting in a Client, or awaits user approval."
             },
             "pluginId": {
               "type": "string"
@@ -1615,18 +1344,22 @@
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "description": "Missing Host services; a parked Fiber is a successful activation."
             },
             "clientWaitingFor": {
+              "description": "Missing Client services reported by the approving page.",
               "type": "array",
               "items": {
                 "type": "string"
               }
             },
             "currentPackageId": {
+              "description": "Last fully successful Package.",
               "type": "string"
             },
             "nextPackageId": {
+              "description": "Selected transition target.",
               "type": "string"
             },
             "mode": {
@@ -1639,7 +1372,8 @@
                   "type": "string",
                   "const": "update"
                 }
-              ]
+              ],
+              "description": "Explicit lifecycle intent."
             }
           },
           "required": [
@@ -1662,6 +1396,14 @@
             },
             "reason": {
               "anyOf": [
+                {
+                  "type": "string",
+                  "const": "not-running"
+                },
+                {
+                  "type": "string",
+                  "const": "cancelled"
+                },
                 {
                   "type": "string",
                   "const": "plugin-missing"
@@ -1689,14 +1431,6 @@
                 {
                   "type": "string",
                   "const": "transition-in-flight"
-                },
-                {
-                  "type": "string",
-                  "const": "cancelled"
-                },
-                {
-                  "type": "string",
-                  "const": "not-running"
                 }
               ]
             },
@@ -1704,6 +1438,7 @@
               "type": "string"
             },
             "stack": {
+              "description": "Original failure stack when available.",
               "type": "string"
             }
           },
@@ -1758,11 +1493,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "const": "plugin-missing"
+                  "const": "not-running"
                 },
                 {
                   "type": "string",
-                  "const": "not-running"
+                  "const": "plugin-missing"
                 }
               ]
             },
@@ -1785,10 +1520,12 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "Provider identity, unique within one platform."
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "description": "Capability described by this provider."
           },
           "methods": {
             "type": "array",
@@ -1796,16 +1533,15 @@
               "type": "object",
               "properties": {
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Method name, unique within its provider."
                 },
                 "description": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "What the query returns and when to use it."
                 },
                 "inputSchema": {
                   "anyOf": [
-                    {
-                      "type": "null"
-                    },
                     {
                       "type": "string"
                     },
@@ -1813,179 +1549,48 @@
                       "type": "number"
                     },
                     {
-                      "type": "boolean",
-                      "const": false
+                      "type": "boolean"
                     },
                     {
-                      "type": "boolean",
-                      "const": true
+                      "type": "null"
                     },
                     {
                       "type": "array",
-                      "items": {
-                        "anyOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean",
-                            "const": false
-                          },
-                          {
-                            "type": "boolean",
-                            "const": true
-                          },
-                          {
-                            "type": "array",
-                            "items": {}
-                          },
-                          {
-                            "type": "object",
-                            "propertyNames": {
-                              "type": "string"
-                            },
-                            "additionalProperties": {}
-                          }
-                        ]
-                      }
+                      "items": {}
                     },
                     {
                       "type": "object",
                       "propertyNames": {
                         "type": "string"
                       },
-                      "additionalProperties": {
-                        "anyOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean",
-                            "const": false
-                          },
-                          {
-                            "type": "boolean",
-                            "const": true
-                          },
-                          {
-                            "type": "array",
-                            "items": {}
-                          },
-                          {
-                            "type": "object",
-                            "propertyNames": {
-                              "type": "string"
-                            },
-                            "additionalProperties": {}
-                          }
-                        ]
-                      }
+                      "additionalProperties": {}
                     }
                   ]
                 },
                 "outputSchema": {
                   "anyOf": [
                     {
-                      "type": "null"
-                    },
-                    {
                       "type": "string"
                     },
                     {
                       "type": "number"
                     },
                     {
-                      "type": "boolean",
-                      "const": false
+                      "type": "boolean"
                     },
                     {
-                      "type": "boolean",
-                      "const": true
+                      "type": "null"
                     },
                     {
                       "type": "array",
-                      "items": {
-                        "anyOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean",
-                            "const": false
-                          },
-                          {
-                            "type": "boolean",
-                            "const": true
-                          },
-                          {
-                            "type": "array",
-                            "items": {}
-                          },
-                          {
-                            "type": "object",
-                            "propertyNames": {
-                              "type": "string"
-                            },
-                            "additionalProperties": {}
-                          }
-                        ]
-                      }
+                      "items": {}
                     },
                     {
                       "type": "object",
                       "propertyNames": {
                         "type": "string"
                       },
-                      "additionalProperties": {
-                        "anyOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean",
-                            "const": false
-                          },
-                          {
-                            "type": "boolean",
-                            "const": true
-                          },
-                          {
-                            "type": "array",
-                            "items": {}
-                          },
-                          {
-                            "type": "object",
-                            "propertyNames": {
-                              "type": "string"
-                            },
-                            "additionalProperties": {}
-                          }
-                        ]
-                      }
+                      "additionalProperties": {}
                     }
                   ]
                 }
@@ -1997,7 +1602,8 @@
                 "outputSchema"
               ],
               "additionalProperties": false
-            }
+            },
+            "description": "Explicit read-only queries."
           }
         },
         "required": [
@@ -2017,10 +1623,12 @@
             "type": "object",
             "properties": {
               "id": {
-                "type": "string"
+                "type": "string",
+                "description": "Provider identity, unique within one platform."
               },
               "description": {
-                "type": "string"
+                "type": "string",
+                "description": "Capability described by this provider."
               },
               "methods": {
                 "type": "array",
@@ -2028,16 +1636,15 @@
                   "type": "object",
                   "properties": {
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Method name, unique within its provider."
                     },
                     "description": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "What the query returns and when to use it."
                     },
                     "inputSchema": {
                       "anyOf": [
-                        {
-                          "type": "null"
-                        },
                         {
                           "type": "string"
                         },
@@ -2045,179 +1652,48 @@
                           "type": "number"
                         },
                         {
-                          "type": "boolean",
-                          "const": false
+                          "type": "boolean"
                         },
                         {
-                          "type": "boolean",
-                          "const": true
+                          "type": "null"
                         },
                         {
                           "type": "array",
-                          "items": {
-                            "anyOf": [
-                              {
-                                "type": "null"
-                              },
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean",
-                                "const": false
-                              },
-                              {
-                                "type": "boolean",
-                                "const": true
-                              },
-                              {
-                                "type": "array",
-                                "items": {}
-                              },
-                              {
-                                "type": "object",
-                                "propertyNames": {
-                                  "type": "string"
-                                },
-                                "additionalProperties": {}
-                              }
-                            ]
-                          }
+                          "items": {}
                         },
                         {
                           "type": "object",
                           "propertyNames": {
                             "type": "string"
                           },
-                          "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "null"
-                              },
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean",
-                                "const": false
-                              },
-                              {
-                                "type": "boolean",
-                                "const": true
-                              },
-                              {
-                                "type": "array",
-                                "items": {}
-                              },
-                              {
-                                "type": "object",
-                                "propertyNames": {
-                                  "type": "string"
-                                },
-                                "additionalProperties": {}
-                              }
-                            ]
-                          }
+                          "additionalProperties": {}
                         }
                       ]
                     },
                     "outputSchema": {
                       "anyOf": [
                         {
-                          "type": "null"
-                        },
-                        {
                           "type": "string"
                         },
                         {
                           "type": "number"
                         },
                         {
-                          "type": "boolean",
-                          "const": false
+                          "type": "boolean"
                         },
                         {
-                          "type": "boolean",
-                          "const": true
+                          "type": "null"
                         },
                         {
                           "type": "array",
-                          "items": {
-                            "anyOf": [
-                              {
-                                "type": "null"
-                              },
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean",
-                                "const": false
-                              },
-                              {
-                                "type": "boolean",
-                                "const": true
-                              },
-                              {
-                                "type": "array",
-                                "items": {}
-                              },
-                              {
-                                "type": "object",
-                                "propertyNames": {
-                                  "type": "string"
-                                },
-                                "additionalProperties": {}
-                              }
-                            ]
-                          }
+                          "items": {}
                         },
                         {
                           "type": "object",
                           "propertyNames": {
                             "type": "string"
                           },
-                          "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "null"
-                              },
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean",
-                                "const": false
-                              },
-                              {
-                                "type": "boolean",
-                                "const": true
-                              },
-                              {
-                                "type": "array",
-                                "items": {}
-                              },
-                              {
-                                "type": "object",
-                                "propertyNames": {
-                                  "type": "string"
-                                },
-                                "additionalProperties": {}
-                              }
-                            ]
-                          }
+                          "additionalProperties": {}
                         }
                       ]
                     }
@@ -2229,7 +1705,8 @@
                     "outputSchema"
                   ],
                   "additionalProperties": false
-                }
+                },
+                "description": "Explicit read-only queries."
               }
             },
             "required": [

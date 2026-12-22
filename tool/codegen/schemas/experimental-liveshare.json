@@ -1,0 +1,1436 @@
+{
+  "module": "experimental-liveshare",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "AddShareSessionsRequest": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        },
+        "sessionIds": {
+          "description": "Sessions to add; ids already served by the share are ignored.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "shareId",
+        "sessionIds"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesAddSessionsArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "shareId": {
+              "type": "string"
+            },
+            "sessionIds": {
+              "description": "Sessions to add; ids already served by the share are ignored.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "shareId",
+            "sessionIds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "ShareSessions": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        },
+        "sessionIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "shareId",
+        "sessionIds"
+      ],
+      "additionalProperties": false
+    },
+    "ShareAuditRequest": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "shareId"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesAuditArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "shareId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "shareId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "ShareAudit": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "actor": {
+                "type": "string"
+              },
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "array",
+                    "items": {}
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "action",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "events"
+      ],
+      "additionalProperties": false
+    },
+    "ShareCapabilityOffers": {
+      "type": "object",
+      "properties": {
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "plugin": {
+                "description": "Plugin namespace the methods belong to.",
+                "type": "string"
+              },
+              "package": {
+                "description": "npm package that registered the namespace, when the Host could resolve it.",
+                "type": "string"
+              },
+              "titles": {
+                "description": "Localized plugin titles from the package's locale files, keyed by language.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "endpoints": {
+                "description": "Remote endpoint names of that plugin, sorted.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "descriptions": {
+                "description": "One-line method descriptions keyed by endpoint, when the Host registers one.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plugin",
+              "endpoints"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "capabilities"
+      ],
+      "additionalProperties": false
+    },
+    "CreateShareRequest": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "shareIdPrefix": {
+          "description": "Prefix for the generated Share id. Absent keeps the unprefixed id; otherwise it is 1-32 characters from `A-Za-z0-9_-` followed by the generated random suffix.",
+          "type": "string"
+        },
+        "sessionTitle": {
+          "description": "Display title; the Session id is used when this is absent or empty.",
+          "type": "string"
+        },
+        "accessMode": {
+          "description": "Access mode to store with the share. Legacy and direct-API use only: the shipped Share dialog creates `open` shares and sends no access mode, while stored `selected` records and callers that invoke this Remote directly still set it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "open"
+            },
+            {
+              "type": "string",
+              "const": "selected"
+            }
+          ]
+        },
+        "ttlMinutes": {
+          "description": "Lifetime in minutes; absent means the share never expires.",
+          "type": "number"
+        },
+        "allowedSubjectIds": {
+          "description": "Viewers named on a `selected` share, stored beside the deployment's allowed subjects. Legacy and direct-API use only: the shipped Share dialog creates `open` shares and sends no subjects.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowsFork": {
+          "type": "boolean"
+        },
+        "sessionMode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "write"
+            },
+            {
+              "type": "string",
+              "const": "view"
+            }
+          ]
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesCreateArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "type": "string"
+            },
+            "shareIdPrefix": {
+              "description": "Prefix for the generated Share id. Absent keeps the unprefixed id; otherwise it is 1-32 characters from `A-Za-z0-9_-` followed by the generated random suffix.",
+              "type": "string"
+            },
+            "sessionTitle": {
+              "description": "Display title; the Session id is used when this is absent or empty.",
+              "type": "string"
+            },
+            "accessMode": {
+              "description": "Access mode to store with the share. Legacy and direct-API use only: the shipped Share dialog creates `open` shares and sends no access mode, while stored `selected` records and callers that invoke this Remote directly still set it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "open"
+                },
+                {
+                  "type": "string",
+                  "const": "selected"
+                }
+              ]
+            },
+            "ttlMinutes": {
+              "description": "Lifetime in minutes; absent means the share never expires.",
+              "type": "number"
+            },
+            "allowedSubjectIds": {
+              "description": "Viewers named on a `selected` share, stored beside the deployment's allowed subjects. Legacy and direct-API use only: the shipped Share dialog creates `open` shares and sends no subjects.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowsFork": {
+              "type": "boolean"
+            },
+            "sessionMode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "write"
+                },
+                {
+                  "type": "string",
+                  "const": "view"
+                }
+              ]
+            }
+          },
+          "required": [
+            "sessionId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "CreatedShare": {
+      "type": "object",
+      "properties": {
+        "link": {
+          "type": "string"
+        },
+        "shareId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "description": "Primary source Session, for callers that predate `sessionIds`; derived from its first entry.",
+          "type": "string"
+        },
+        "sessionIds": {
+          "description": "Every source Session this share serves, primary first; the authoritative list.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sessionMode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "write"
+            },
+            {
+              "type": "string",
+              "const": "view"
+            }
+          ]
+        },
+        "access": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "open"
+                },
+                {
+                  "type": "string",
+                  "const": "selected"
+                }
+              ]
+            },
+            "selected": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "providerId": {
+                    "type": "string"
+                  },
+                  "tenantId": {
+                    "type": "string"
+                  },
+                  "subjectId": {
+                    "type": "string"
+                  },
+                  "identityKey": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "providerId",
+                  "tenantId",
+                  "subjectId",
+                  "identityKey"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "deploymentAllowedSubjectIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "shareAllowedSubjectIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "broadenedByDeploymentSubjects": {
+              "type": "boolean"
+            },
+            "identityKeyAcl": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "mode",
+            "selected",
+            "deploymentAllowedSubjectIds",
+            "shareAllowedSubjectIds",
+            "broadenedByDeploymentSubjects",
+            "identityKeyAcl"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "link",
+        "shareId",
+        "sessionId",
+        "sessionIds",
+        "sessionMode",
+        "access"
+      ],
+      "additionalProperties": false
+    },
+    "OwnerIdentityRequest": {
+      "type": "object",
+      "properties": {
+        "relay": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "LiveshareSharesIdentityArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "relay": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "OwnerIdentityStatus": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "expired"
+            },
+            {
+              "type": "string",
+              "const": "verified"
+            },
+            {
+              "type": "string",
+              "const": "unverified"
+            },
+            {
+              "type": "string",
+              "const": "relay-unsupported"
+            }
+          ]
+        },
+        "relay": {
+          "description": "Relay base URL the credential is bound to. A host keeps one credential per Relay address and never presents it to another, so a viewer of this field compares it with the active address.",
+          "type": "string"
+        },
+        "displayName": {
+          "description": "Provider display name, when the credential carries one.",
+          "type": "string"
+        },
+        "subjectId": {
+          "description": "Verified subject id, which a client may show as the identity label.",
+          "type": "string"
+        },
+        "avatarUrl": {
+          "description": "Provider-issued avatar URL the credential carried, when it carried one.",
+          "type": "string"
+        },
+        "expiresAt": {
+          "description": "ISO expiry of the credential currently held.",
+          "type": "string"
+        },
+        "renewed": {
+          "description": "True when this report followed a renewal that pushed the expiry out.",
+          "type": "boolean"
+        },
+        "claim": {
+          "description": "Automatic claim result, present once this host has run a claim pass.",
+          "type": "object",
+          "properties": {
+            "claimed": {
+              "description": "Shares the Relay bound to this identity.",
+              "type": "number"
+            },
+            "skipped": {
+              "description": "Shares already bound to this identity, so the Relay left them untouched.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "claimed",
+            "skipped"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "state",
+        "relay"
+      ],
+      "additionalProperties": false
+    },
+    "OwnerShareList": {
+      "type": "object",
+      "properties": {
+        "shares": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "shareId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "description": "Primary source Session, for callers that predate `sessionIds`; derived from its first entry.",
+                "type": "string"
+              },
+              "sessionIds": {
+                "description": "Every source Session this share serves, primary first; the authoritative list.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sessionTitle": {
+                "type": "string"
+              },
+              "link": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "description": "ISO time after which the Relay denies viewers; absent means the share never expires.",
+                "type": "string"
+              },
+              "allowsFork": {
+                "type": "boolean"
+              },
+              "sessionMode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "write"
+                  },
+                  {
+                    "type": "string",
+                    "const": "view"
+                  }
+                ]
+              },
+              "viewerPluginAccess": {
+                "description": "Global switch over every installed plugin's methods; absent reads as none.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "custom"
+                  },
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "all"
+                  }
+                ]
+              },
+              "viewerPlugins": {
+                "description": "Per-plugin endpoint policies this share carries; an empty list means none.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "plugin": {
+                      "description": "Plugin namespace this policy applies to.",
+                      "type": "string"
+                    },
+                    "mode": {
+                      "description": "Whether the share exposes every offered endpoint, none, or the explicit subset.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "none"
+                        },
+                        {
+                          "type": "string",
+                          "const": "selected"
+                        },
+                        {
+                          "type": "string",
+                          "const": "all"
+                        }
+                      ]
+                    },
+                    "endpoints": {
+                      "description": "Subset for `selected`; absent or empty exposes nothing.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "mode"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "online": {
+                "type": "boolean"
+              },
+              "reconnectStopped": {
+                "description": "True when automatic reconnection has stopped for this offline share.",
+                "type": "boolean"
+              },
+              "access": {
+                "description": "Confirmed ACL scope, absent on records written before it was recorded.",
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "open"
+                      },
+                      {
+                        "type": "string",
+                        "const": "selected"
+                      }
+                    ]
+                  },
+                  "selected": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "providerId": {
+                          "type": "string"
+                        },
+                        "tenantId": {
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "type": "string"
+                        },
+                        "identityKey": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "providerId",
+                        "tenantId",
+                        "subjectId",
+                        "identityKey"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "deploymentAllowedSubjectIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "shareAllowedSubjectIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "broadenedByDeploymentSubjects": {
+                    "type": "boolean"
+                  },
+                  "identityKeyAcl": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "mode",
+                  "selected",
+                  "deploymentAllowedSubjectIds",
+                  "shareAllowedSubjectIds",
+                  "broadenedByDeploymentSubjects",
+                  "identityKeyAcl"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "shareId",
+              "sessionId",
+              "sessionIds",
+              "sessionTitle",
+              "link",
+              "createdAt",
+              "allowsFork",
+              "sessionMode",
+              "viewerPlugins",
+              "online"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "shares"
+      ],
+      "additionalProperties": false
+    },
+    "ReconnectShareRequest": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "shareId"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesReconnectArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "shareId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "shareId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "liveshareShares/reconnect:result": {},
+    "OwnerRelayState": {
+      "type": "object",
+      "properties": {
+        "configured": {
+          "description": "Address a deployment configures directly. Retained so an older Host that still reports one can be read; this build never sets it, because the owner's saved address is the only one in force.",
+          "type": "string"
+        },
+        "override": {
+          "description": "Address the owner saved.",
+          "type": "string"
+        },
+        "effective": {
+          "description": "Address new shares publish to; absent while no address is saved.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "RemoveShareSessionsRequest": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        },
+        "sessionIds": {
+          "description": "Sessions to remove; ids the share does not serve are ignored.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "shareId",
+        "sessionIds"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesRemoveSessionsArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "shareId": {
+              "type": "string"
+            },
+            "sessionIds": {
+              "description": "Sessions to remove; ids the share does not serve are ignored.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "shareId",
+            "sessionIds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "SetShareCapabilitiesRequest": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        },
+        "viewerPluginAccess": {
+          "description": "Global switch; absent keeps the stored value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "custom"
+            },
+            {
+              "type": "string",
+              "const": "none"
+            },
+            {
+              "type": "string",
+              "const": "all"
+            }
+          ]
+        },
+        "viewerPlugins": {
+          "description": "Per-plugin policies; absent keeps the stored value.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "plugin": {
+                "description": "Plugin namespace this policy applies to.",
+                "type": "string"
+              },
+              "mode": {
+                "description": "Whether the share exposes every offered endpoint, none, or the explicit subset.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "selected"
+                  },
+                  {
+                    "type": "string",
+                    "const": "all"
+                  }
+                ]
+              },
+              "endpoints": {
+                "description": "Subset for `selected`; absent or empty exposes nothing.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plugin",
+              "mode"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "shareId"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesSetCapabilitiesArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "shareId": {
+              "type": "string"
+            },
+            "viewerPluginAccess": {
+              "description": "Global switch; absent keeps the stored value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "custom"
+                },
+                {
+                  "type": "string",
+                  "const": "none"
+                },
+                {
+                  "type": "string",
+                  "const": "all"
+                }
+              ]
+            },
+            "viewerPlugins": {
+              "description": "Per-plugin policies; absent keeps the stored value.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "plugin": {
+                    "description": "Plugin namespace this policy applies to.",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "description": "Whether the share exposes every offered endpoint, none, or the explicit subset.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "none"
+                      },
+                      {
+                        "type": "string",
+                        "const": "selected"
+                      },
+                      {
+                        "type": "string",
+                        "const": "all"
+                      }
+                    ]
+                  },
+                  "endpoints": {
+                    "description": "Subset for `selected`; absent or empty exposes nothing.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "plugin",
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "shareId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "ShareCapabilities": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        },
+        "viewerPluginAccess": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "custom"
+            },
+            {
+              "type": "string",
+              "const": "none"
+            },
+            {
+              "type": "string",
+              "const": "all"
+            }
+          ]
+        },
+        "viewerPlugins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "plugin": {
+                "description": "Plugin namespace this policy applies to.",
+                "type": "string"
+              },
+              "mode": {
+                "description": "Whether the share exposes every offered endpoint, none, or the explicit subset.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "none"
+                  },
+                  {
+                    "type": "string",
+                    "const": "selected"
+                  },
+                  {
+                    "type": "string",
+                    "const": "all"
+                  }
+                ]
+              },
+              "endpoints": {
+                "description": "Subset for `selected`; absent or empty exposes nothing.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "plugin",
+              "mode"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "shareId",
+        "viewerPluginAccess",
+        "viewerPlugins"
+      ],
+      "additionalProperties": false
+    },
+    "SetSharePrimarySessionRequest": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "description": "Session the share already serves, to move to the front of its source list.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shareId",
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesSetPrimarySessionArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "shareId": {
+              "type": "string"
+            },
+            "sessionId": {
+              "description": "Session the share already serves, to move to the front of its source list.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "shareId",
+            "sessionId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "SetRelayRequest": {
+      "type": "object",
+      "properties": {
+        "relayUrl": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "relayUrl"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesSetRelayArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "relayUrl": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "relayUrl"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "StopShareRequest": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "shareId"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesStopArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "shareId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "shareId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "StopShareResult": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "const": true
+        },
+        "relay": {
+          "type": "string",
+          "const": "unreachable"
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "additionalProperties": false
+    },
+    "TestPublishRequest": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesTestPublishArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "sessionId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "RelayPublishView": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "blocking": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "blocking"
+      ],
+      "additionalProperties": false
+    },
+    "RelayConnectivityView": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "httpReachable": {
+          "description": "True when the address answered at all, including with a refusal an anonymous request gets.",
+          "type": "boolean"
+        },
+        "blocking": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "httpReachable",
+        "blocking"
+      ],
+      "additionalProperties": false
+    },
+    "UpdateSharePermissionsRequest": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        },
+        "sessionMode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "write"
+            },
+            {
+              "type": "string",
+              "const": "view"
+            }
+          ]
+        },
+        "allowsFork": {
+          "type": "boolean"
+        },
+        "ttlMinutes": {
+          "description": "New lifetime in minutes; null clears the deadline and means the share never expires.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "shareId"
+      ],
+      "additionalProperties": false
+    },
+    "LiveshareSharesUpdatePermissionsArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "shareId": {
+              "type": "string"
+            },
+            "sessionMode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "write"
+                },
+                {
+                  "type": "string",
+                  "const": "view"
+                }
+              ]
+            },
+            "allowsFork": {
+              "type": "boolean"
+            },
+            "ttlMinutes": {
+              "description": "New lifetime in minutes; null clears the deadline and means the share never expires.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "shareId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "SharePermissions": {
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string"
+        },
+        "sessionMode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "write"
+            },
+            {
+              "type": "string",
+              "const": "view"
+            }
+          ]
+        },
+        "allowsFork": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "description": "New deadline; absent means the share never expires.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shareId",
+        "sessionMode",
+        "allowsFork"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

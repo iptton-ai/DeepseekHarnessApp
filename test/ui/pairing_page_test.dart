@@ -1,5 +1,5 @@
 // 配对页 widget 测试(M6.1 + M6.2):亮码展示 → offers 列表 → 点选确认回调;
-// 409 场景客户端自动换码;密码登录区(注入 auth 渲染,未注入不渲染);
+// 409 场景客户端自动换码;密码登录区已拆除(回归:不再渲染);
 // 扫码邀请粘贴 → 锚定高亮。
 import 'dart:async';
 
@@ -104,50 +104,6 @@ class _DelayedPollPairing implements RemotePairing {
   }
 }
 
-/// 密码登录假件(与 RemoteAuthenticator 同形)。
-class _OkAuth implements RemoteAuthenticator {
-  @override
-  Future<RemoteLoginSuccess> login(
-    Uri baseUri,
-    String password, {
-    String device = 'dshapp',
-  }) async {
-    if (password != 'hunter2') {
-      throw const RemoteLoginFailure('密码不正确');
-    }
-    return RemoteLoginSuccess(
-      baseUri: baseUri,
-      token: 'tok-login',
-      hostLabel: '',
-    );
-  }
-}
-
-class _BadAuth implements RemoteAuthenticator {
-  @override
-  Future<RemoteLoginSuccess> login(
-    Uri baseUri,
-    String password, {
-    String device = 'dshapp',
-  }) async {
-    throw const RemoteLoginFailure('密码不正确');
-  }
-}
-
-class _CountingAuth implements RemoteAuthenticator {
-  _CountingAuth(this.onCall);
-  final void Function() onCall;
-  @override
-  Future<RemoteLoginSuccess> login(
-    Uri baseUri,
-    String password, {
-    String device = 'dshapp',
-  }) async {
-    onCall();
-    throw const RemoteLoginFailure('不该到这');
-  }
-}
-
 const _offerA = {
   'claim_id': 'cl-a',
   'host_code': 'ABC234',
@@ -171,7 +127,6 @@ Future<void> pumpPage(
   Future<void> Function(String hostId)? onSwitchHost,
   ValueListenable<String?>? deviceName,
   Future<bool> Function(String)? onSetDeviceName,
-  RemoteAuthenticator? auth,
 }) {
   return tester.pumpWidget(
     MaterialApp(
@@ -179,7 +134,6 @@ Future<void> pumpPage(
         pairing: pairing,
         onDone: onDone,
         initialUrl: 'https://dsh.example.com',
-        auth: auth,
         otherHosts: otherHosts,
         onSwitchHost: onSwitchHost,
         deviceName: deviceName,
@@ -368,7 +322,7 @@ void main() {
     expect(pairing.startCalls, 0);
   });
 
-  testWidgets('未注入 auth 时不渲染密码登录区(旧形态,配对是唯一通道)', (tester) async {
+  testWidgets('密码登录区已拆除(死 UI;配对是唯一鉴权通道)', (tester) async {
     await pumpPage(
       tester,
       pairing: _FakePairing(const [
@@ -378,63 +332,7 @@ void main() {
     );
     expect(find.text('或 使用密码登录'), findsNothing);
     expect(find.text('使用密码登录(兜底)'), findsNothing);
-  });
-
-  testWidgets('密码登录:成功回调 onDone(与配对同路)', (tester) async {
-    RemoteLoginSuccess? received;
-    await pumpPage(
-      tester,
-      pairing: _FakePairing(const [
-        PairPollResult(status: PairPollStatus.waiting, offers: []),
-      ]),
-      onDone: (s) async => received = s,
-      auth: _OkAuth(),
-    );
-    await tester.enterText(find.widgetWithText(TextField, '密码'), 'hunter2');
-    await tester.ensureVisible(find.text('使用密码登录(兜底)'));
-    await tester.tap(find.text('使用密码登录(兜底)'));
-    await tester.pumpAndSettle();
-    expect(received?.token, 'tok-login');
-  });
-
-  testWidgets('密码登录:密码错内联展示友好文案,不弹路由', (tester) async {
-    RemoteLoginSuccess? received;
-    await pumpPage(
-      tester,
-      pairing: _FakePairing(const [
-        PairPollResult(status: PairPollStatus.waiting, offers: []),
-      ]),
-      onDone: (s) async => received = s,
-      auth: _BadAuth(),
-    );
-    await tester.enterText(find.widgetWithText(TextField, '密码'), 'wrong');
-    await tester.ensureVisible(find.text('使用密码登录(兜底)'));
-    await tester.tap(find.text('使用密码登录(兜底)'));
-    await tester.pumpAndSettle();
-    expect(received, isNull);
-    expect(find.text('密码不正确'), findsOneWidget);
-    // 失败后按钮可用(可重试)。
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
-      isNotNull,
-    );
-  });
-
-  testWidgets('密码登录:空密码不发起请求,内联提示', (tester) async {
-    var calls = 0;
-    await pumpPage(
-      tester,
-      pairing: _FakePairing(const [
-        PairPollResult(status: PairPollStatus.waiting, offers: []),
-      ]),
-      onDone: (_) async {},
-      auth: _CountingAuth(() => calls++),
-    );
-    await tester.ensureVisible(find.text('使用密码登录(兜底)'));
-    await tester.tap(find.text('使用密码登录(兜底)'));
-    await tester.pump();
-    expect(calls, 0);
-    expect(find.text('请输入密码'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '密码'), findsNothing);
   });
 
   testWidgets('paste scan invite starts with invite code and anchors offers', (

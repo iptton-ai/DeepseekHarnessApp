@@ -39,8 +39,7 @@ class ConnectionDe implements ConnectionL10n {
       'Dieses Plugin hat keine ausführbare Version';
 
   @override
-  String get malformedActionResponse =>
-      'Unerwartetes Antwortformat';
+  String get malformedActionResponse => 'Unerwartetes Antwortformat';
 
   @override
   String get noRunningInstance => 'Keine laufende Instanz';
@@ -55,8 +54,7 @@ class ConnectionDe implements ConnectionL10n {
   String get actionTimedOut => 'Zeitüberschreitung bei der Aktion';
 
   @override
-  String get fetchTimedOut =>
-      'Zeitüberschreitung beim Abrufen';
+  String get fetchTimedOut => 'Zeitüberschreitung beim Abrufen';
 
   @override
   String transportFailed(String detail) =>
@@ -68,7 +66,7 @@ class ConnectionDe implements ConnectionL10n {
   @override
   String get presetStandardDescription =>
       'Vollwertiger Coding-Agent mit Dateibearbeitung, Shell, Datei- und '
-          'Websuche, Skills, Planung, Zielen, Subagenten und Workflows.';
+      'Websuche, Skills, Planung, Zielen, Subagenten und Workflows.';
 
   @override
   String get presetCodeName => 'PTC-Modus';
@@ -76,8 +74,8 @@ class ConnectionDe implements ConnectionL10n {
   @override
   String get presetCodeDescription =>
       'Alle Fähigkeiten des Standardmodus, wobei die Werkzeuge über das Code '
-          'Mode SDK bereitgestellt werden, damit das Modell mehrstufige Abläufe '
-          'in einem einzigen TypeScript-Programm kombinieren kann.';
+      'Mode SDK bereitgestellt werden, damit das Modell mehrstufige Abläufe '
+      'in einem einzigen TypeScript-Programm kombinieren kann.';
 
   @override
   String get presetMinimalName => 'Minimalmodus';
@@ -85,7 +83,7 @@ class ConnectionDe implements ConnectionL10n {
   @override
   String get presetMinimalDescription =>
       'Coding-Agent mit nur zwei Werkzeugen: persistentem Bash und '
-          'str_replace_editor.';
+      'str_replace_editor.';
 
   @override
   String get presetCordisName => 'Creator-Modus';
@@ -93,8 +91,8 @@ class ConnectionDe implements ConnectionL10n {
   @override
   String get presetCordisDescription =>
       'Für das Erstellen eigener Agent-Presets gedacht, mit allen Fähigkeiten '
-          'des Standardmodus plus Laufzeitinspektion, Plugin-Experimenten und '
-          'Anleitung zum Schreiben von Presets.';
+      'des Standardmodus plus Laufzeitinspektion, Plugin-Experimenten und '
+      'Anleitung zum Schreiben von Presets.';
 
   @override
   String get presetErrInvalid =>
@@ -103,27 +101,27 @@ class ConnectionDe implements ConnectionL10n {
   @override
   String get presetErrLocked =>
       'Sitzung bereits gestartet; der Arbeitsmodus ist festgelegt '
-          '(agent-preset-locked)';
+      '(agent-preset-locked)';
 
   @override
   String get presetErrNotFound =>
       'Dieser Modus existiert nicht; der Katalog hat sich möglicherweise '
-          'geändert (agent-preset-not-found)';
+      'geändert (agent-preset-not-found)';
 
   @override
   String get presetErrConflict =>
       'Die Sitzung ist an einen anderen Arbeitsmodus gebunden '
-          '(agent-preset-conflict)';
+      '(agent-preset-conflict)';
 
   @override
   String get presetErrReadOnly =>
       'Dieser Modus unterstützt diese Operation nicht '
-          '(agent-preset-read-only)';
+      '(agent-preset-read-only)';
 
   @override
   String get presetErrBusy =>
       'Die Sitzung ist beschäftigt; bitte gleich erneut versuchen '
-          '(agent-busy)';
+      '(agent-busy)';
 
   @override
   String get presetErrSessionNotFound =>
@@ -139,21 +137,19 @@ class ConnectionDe implements ConnectionL10n {
   @override
   String get presetStaleMountHint =>
       'Die Kompositionsdatei dieses Modus wurde bei laufendem Host geändert '
-          '(häufig nach einem dsh-Upgrade ohne Neustart); alte und neue Version '
-          'widersprechen sich, und erneute Versuche bleiben erfolglos — der '
-          'dsh-Host muss neu gestartet werden';
+      '(häufig nach einem dsh-Upgrade ohne Neustart); alte und neue Version '
+      'widersprechen sich, und erneute Versuche bleiben erfolglos — der '
+      'dsh-Host muss neu gestartet werden';
 
   @override
-  String hostUnreachable(String reason) =>
-      'Host nicht erreichbar: $reason';
+  String hostUnreachable(String reason) => 'Host nicht erreichbar: $reason';
 
   @override
   String get dirListTimeout =>
       'Zeitüberschreitung beim Laden des Verzeichnisses';
 
   @override
-  String get dirListFailedFallback =>
-      'Verzeichnis konnte nicht geladen werden';
+  String get dirListFailedFallback => 'Verzeichnis konnte nicht geladen werden';
 
   @override
   String get dirUnreadableFallback =>
@@ -162,7 +158,7 @@ class ConnectionDe implements ConnectionL10n {
   @override
   String get pickerModeBrowse =>
       'Der Host nutzt seinen nativen Auswahldialog; entferntes Durchsuchen von '
-          'Verzeichnissen ist nicht möglich';
+      'Verzeichnissen ist nicht möglich';
 
   @override
   String get pathInvalidFallback => 'Ungültiger Pfad';
@@ -176,108 +172,78 @@ class ConnectionDe implements ConnectionL10n {
       'Ein Ordner mit diesem Namen existiert bereits';
 
   @override
-  String get dirCreateFailedFallback =>
-      'Ordner konnte nicht erstellt werden';
+  String get dirCreateFailedFallback => 'Ordner konnte nicht erstellt werden';
 
   @override
   String get pickerModeOperate =>
       'Der Host nutzt seinen nativen Auswahldialog; entfernte '
-          'Verzeichnisoperationen sind nicht möglich';
+      'Verzeichnisoperationen sind nicht möglich';
 
   @override
   String get folderNameInvalidFallback => 'Ungültiger Ordnername';
 
   @override
-  String subagentDiagnosticTitle(String reason) =>
-      'Diagnose ($reason)';
+  String subagentDiagnosticTitle(String reason) => 'Diagnose ($reason)';
 
   @override
-  String get subagentNotFound =>
-      'Subagent existiert nicht oder ist abgelaufen';
+  String get subagentNotFound => 'Subagent existiert nicht oder ist abgelaufen';
 
   @override
   String get subagentParentUnavailable =>
       'Übergeordnete Sitzung nicht verfügbar; dieser Subagent lässt sich '
-          'nicht bedienen';
+      'nicht bedienen';
 
   @override
   String get subagentNotResumable =>
       'Dieser Subagent kann nicht fortgeführt werden (einmalig oder bereits '
-          'beendet)';
+      'beendet)';
 
   @override
-  String get subagentUnauthorized =>
-      'Kein Zugriff auf diesen Subagenten';
+  String get subagentUnauthorized => 'Kein Zugriff auf diesen Subagenten';
 
   @override
   String get subagentDeliveryUnavailable =>
       'Nachrichtenzustellung an Subagenten ist vorübergehend nicht möglich; '
-          'bitte gleich erneut versuchen';
+      'bitte gleich erneut versuchen';
 
   @override
   String get subagentCatalogDiagnostic =>
       'Der Subagent-Katalog hat Diagnoseprobleme; einige Einträge sind '
-          'unbrauchbar';
+      'unbrauchbar';
 
   @override
-  String opFailedTyped(String type) =>
-      'Operation fehlgeschlagen ($type)';
+  String opFailedTyped(String type) => 'Operation fehlgeschlagen ($type)';
 
   @override
   String requestTimeoutDetail(String detail) =>
       'Zeitüberschreitung bei der Anfrage: $detail';
 
   @override
-  String opFailedDetail(String detail) =>
-      'Operation fehlgeschlagen: $detail';
+  String opFailedDetail(String detail) => 'Operation fehlgeschlagen: $detail';
 
   @override
   String unreachable(String authority, String detail) =>
       'Verbindung zu $authority nicht möglich: $detail';
 
   @override
-  String connectionInterrupted(String detail) =>
-      'Verbindung unterbrochen: $detail';
-
-  @override
   String tlsHandshakeFailed(String detail) =>
       'TLS-Handshake fehlgeschlagen: $detail';
 
   @override
-  String get gatewayResponseNotJson =>
-      'Die Gateway-Antwort ist kein JSON';
+  String get gatewayResponseNotJson => 'Die Gateway-Antwort ist kein JSON';
 
   @override
-  String get gatewayMissingToken =>
-      'In der Gateway-Antwort fehlt ein Token';
+  String get gatewayMissingToken => 'In der Gateway-Antwort fehlt ein Token';
 
   @override
-  String get wrongPassword => 'Falsches Passwort';
-
-  @override
-  String get passwordLoginDisabled =>
-      'Passwort-Login ist an diesem Gateway deaktiviert; bitte Kopplung '
-          'verwenden';
-
-  @override
-  String get tooManyAttempts =>
-      'Zu viele Versuche; bitte später erneut versuchen';
-
-  @override
-  String gatewayHttpError(int status) =>
-      'Gateway-Fehler (HTTP $status)';
-
-  @override
-  String get gatewayNotJsonObject =>
-      'Die Gateway-Antwort ist kein JSON-Objekt';
+  String get gatewayNotJsonObject => 'Die Gateway-Antwort ist kein JSON-Objekt';
 
   @override
   String get pairCodeConflictRetry =>
       'Konflikt beim Erzeugen des Kopplungscodes; bitte erneut versuchen';
 
   @override
-  String unknownCommandName(String name) =>
-      'Unbekannter Befehl /$name';
+  String unknownCommandName(String name) => 'Unbekannter Befehl /$name';
 
   @override
   String commandDirectoryNotReady(String name) =>
@@ -292,8 +258,7 @@ class ConnectionDe implements ConnectionL10n {
       'Zeitüberschreitung bei der Befehlsausführung';
 
   @override
-  String get ratingStale =>
-      'Bewertung ist veraltet; bitte erneut versuchen';
+  String get ratingStale => 'Bewertung ist veraltet; bitte erneut versuchen';
 
   @override
   String noteTooLarge(int maxBytes) =>

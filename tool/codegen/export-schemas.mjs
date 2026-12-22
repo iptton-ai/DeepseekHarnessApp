@@ -70,11 +70,15 @@ function clean(node) {
 // (4.4.3 did not). The Dart emitter is $ref-free by design, so inline every
 // ref against its $defs target; def-level re-entry (reuse cycles) degrades to
 // open schemas so expansion stays finite.
+// dsh 0.2.1 additionally redefined JsonValue onto zod 4.6's native z.json(),
+// which emits root self-references as `{'$ref':'#'}` — degrade those to open
+// schemas too (same finite-expansion posture as def-level re-entry).
 function resolveRefs(node, defs, active = new Set(), depth = 0) {
   if (depth > 64) return {};
   if (Array.isArray(node)) return node.map((n) => resolveRefs(n, defs, active, depth + 1));
   if (!node || typeof node !== 'object') return node;
   const ref = node.$ref;
+  if (ref === '#') return {};
   if (typeof ref === 'string' && ref.startsWith('#/$defs/')) {
     const name = ref.slice('#/$defs/'.length);
     const target = defs[name];

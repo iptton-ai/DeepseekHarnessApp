@@ -3,10 +3,15 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- M6.2:配对页扫 dsh web 的二维码(mobile_scanner) -->
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- 小窗/自由窗口门槛声明:各家 ROM(小米/OPPO/vivo/华为)的小窗入口
+         都以 resizeableActivity 为准入;显式声明防插件 manifest 合并翻转
+         (targetSdk>=24 默认 true,但库清单可覆盖)。布局由 LayoutBuilder
+         760dp 断点随窗口尺寸实时重排,无需锁方向。 -->
     <application
         android:label="DshAPP"
         android:name="${applicationName}"
         android:allowBackup="false"
+        android:resizeableActivity="true"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

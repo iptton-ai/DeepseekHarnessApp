@@ -6,7 +6,10 @@
 // - 移动硬性:行/按钮触控区 ≥44dp;菜单、重命名、删除确认一律
 //   showModalBottomSheet(宽屏行为可后调);hover 语义降级为常显按钮
 // - origin=='subagent' 的会话行隐藏;归档会话从分组视图过滤
-// - 每组默认收 [initialExpandedCount] 条(默认 5),「展开其余」临时展开
+// - 工作区分组(目录)初始收起,点组头展开;未分组桶不是目录,默认展开
+//   (无工作区时它就是整个列表,收起会让侧栏看起来空)
+// - 每组默认收 [initialExpandedCount] 条(默认 5),「展开其余」临时展开;
+//   搜索态分组强制展开(命中行不能藏在收起的组里)
 // - 视图模式(web WorkspaceViewStore 复刻):groupMode 按工作区分组/单列表,
 //   orderMode 最近更新(默认,updatedAt 倒序)/手动排序(注册表顺序);
 //   单列表模式无组头、无每组 5 条折叠(web flat 模式同款)
@@ -245,8 +248,11 @@ class SidebarViewMemory {
   /// 已「展开其余」的分组键(未分组桶用空串)。
   final Set<String> expanded = <String>{};
 
-  /// 整组被收起的分组键(默认展开)。
-  final Set<String> collapsed = <String>{};
+  /// 用户点开的工作区分组键(目录默认收起)。
+  final Set<String> open = <String>{};
+
+  /// 未分组桶是否被用户收起(默认展开 —— 未分组不是目录)。
+  bool ungroupedCollapsed = false;
 
   /// 分组方式(工作区分组/单列表)。
   WorkspaceGroupMode groupMode = WorkspaceGroupMode.workspace;
@@ -279,8 +285,12 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
   /// 已「展开其余」的分组键(未分组桶用空串)。
   final Set<String> _expanded = <String>{};
 
-  /// 整个分组的折叠状态;默认展开,仅在用户主动点击标题时改变。
-  final Set<String> _collapsed = <String>{};
+  /// 用户点开的工作区分组键;目录默认收起(未分组桶走
+  /// [_ungroupedCollapsed],默认展开)。
+  final Set<String> _open = <String>{};
+
+  /// 未分组桶的折叠状态(默认展开,仅在用户主动点击标题时改变)。
+  bool _ungroupedCollapsed = false;
 
   /// 手动排序的客户端覆叠(accountKey → 顺序,web sessionOrderByAccount
   /// 同构):真实工作区账号在 insertSessionBefore 成功后由 store 广播
@@ -315,7 +325,8 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     // 分组展开/收起状态种回:首帧即按上次状态布局,滚动恢复的
     // maxScrollExtent 才是真实值。
     _expanded.addAll(_scrollMemory.expanded);
-    _collapsed.addAll(_scrollMemory.collapsed);
+    _open.addAll(_scrollMemory.open);
+    _ungroupedCollapsed = _scrollMemory.ungroupedCollapsed;
     _workspaces = widget.store.currentWorkspaces;
     _archived = widget.store.currentArchivedSessionIds.toSet();
     _sessions = widget.initialSessions;
@@ -410,13 +421,13 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     final entries = <_WsEntry>[
       for (final ws in _workspaces) ...[
         _WsEntry.header(ws.workspaceId),
-        if (!_collapsed.contains(ws.workspaceId))
+        if (!_groupCollapsed(ws.workspaceId))
           ..._groupRowEntries(ws.workspaceId, _sessionsOf(ws)),
       ],
       // 未分组桶:有未分组会话时展示;无任何工作区时兜底新建会话入口。
       if (ungrouped.isNotEmpty || _workspaces.isEmpty) ...[
         const _WsEntry.header(''),
-        if (!_collapsed.contains('')) ..._groupRowEntries('', ungrouped),
+        if (!_groupCollapsed('')) ..._groupRowEntries('', ungrouped),
       ],
       // 远端内容搜索补充行:本地匹配之后追加(web deriveSearchResults
       // 本地在前、远端补充在后同构)。
@@ -815,6 +826,13 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     );
   }
 
+  /// 分组当前是否收起(显示层):目录默认收起、未分组默认展开;
+  /// 搜索态强制展开 —— 命中行不能藏在收起的组里。
+  bool _groupCollapsed(String groupKey) {
+    if (widget.query.trim().isNotEmpty) return false;
+    return groupKey.isEmpty ? _ungroupedCollapsed : !_open.contains(groupKey);
+  }
+
   Widget _headerRow({
     required IconData icon,
     required String title,
@@ -824,7 +842,7 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
     required List<_SheetAction> actions,
   }) {
     final colors = Theme.of(context).colorScheme;
-    final collapsed = _collapsed.contains(groupKey);
+    final collapsed = _groupCollapsed(groupKey);
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.fromLTRB(12, 2, 8, 2),
@@ -848,12 +866,15 @@ class _WorkspaceBrowserState extends State<WorkspaceBrowser> {
         style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
       ),
       onTap: () => setState(() {
-        if (collapsed) {
-          _collapsed.remove(groupKey);
-          _scrollMemory.collapsed.remove(groupKey);
+        if (groupKey.isEmpty) {
+          _ungroupedCollapsed = !_ungroupedCollapsed;
+          _scrollMemory.ungroupedCollapsed = _ungroupedCollapsed;
+        } else if (_open.contains(groupKey)) {
+          _open.remove(groupKey);
+          _scrollMemory.open.remove(groupKey);
         } else {
-          _collapsed.add(groupKey);
-          _scrollMemory.collapsed.add(groupKey);
+          _open.add(groupKey);
+          _scrollMemory.open.add(groupKey);
         }
       }),
       trailing: Row(

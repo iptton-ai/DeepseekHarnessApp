@@ -117,17 +117,28 @@ final class AlphaControlJobs extends AlphaControlFrame {
   final List<Map<String, dynamic>> jobs;
 }
 
+/// 投影帧里的单个键值(dsh 0.2.2-alpha.2 起 `changes` 数组的元素)。
+class AlphaProjectionChange {
+  const AlphaProjectionChange({required this.key, required this.value});
+  final String key;
+  final Object? value;
+}
+
+/// 投影变更帧。dsh 0.2.2-alpha.2 起一个已提交事件改了几个键,一帧就带
+/// 几个键:`{type:'projection', sessionId, seq, changes:[{key, val}]}`
+/// (此前是「一帧一键」的 `{…, key, value, seq}`,同 seq 多帧)。seq 是这些
+/// 值所反映到的**日志水位**(0.2.3-alpha.4:批追加只发末成员一帧),不是
+/// 「本帧对应一条事件」的序号 —— 消费方按键整值收敛即可,勿拿 seq 去
+/// 配对单条事件。
 final class AlphaControlProjection extends AlphaControlFrame {
   AlphaControlProjection({
     required this.sessionId,
-    required this.key,
-    required this.value,
     required this.seq,
+    required this.changes,
   });
   final String sessionId;
-  final String key;
-  final Object? value;
   final int seq;
+  final List<AlphaProjectionChange> changes;
 }
 
 AlphaControlFrame? decodeAlphaControl(Object? value) {
@@ -167,12 +178,27 @@ AlphaControlFrame? decodeAlphaControl(Object? value) {
       final sessionId = value['sessionId'];
       final key = value['key'];
       final seq = value['seq'];
-      if (sessionId is String && key is String && seq is num) {
+      if (sessionId is! String || seq is! num) return null;
+      final changes = value['changes'];
+      if (changes is List) {
+        // 0.3.0 wire:changes = [{key, val}](同一事件改动的全部键,键不重复;
+        // 缺席的键 = 未变)。畸形条目跳过;空数组 = 合法 no-op 帧。
         return AlphaControlProjection(
           sessionId: sessionId,
-          key: key,
-          value: value['value'],
           seq: seq.toInt(),
+          changes: <AlphaProjectionChange>[
+            for (final c in changes)
+              if (c is Map<String, dynamic> && c['key'] is String)
+                AlphaProjectionChange(key: c['key'] as String, value: c['val']),
+          ],
+        );
+      }
+      // 0.2.1 及以前的单键形状(key/value):折成单元素 changes,下游同路径。
+      if (key is String) {
+        return AlphaControlProjection(
+          sessionId: sessionId,
+          seq: seq.toInt(),
+          changes: [AlphaProjectionChange(key: key, value: value['value'])],
         );
       }
       return null;
@@ -279,6 +305,11 @@ AlphaWorkspaceFrame? decodeAlphaWorkspace(Object? value) {
   if (value is! Map<String, dynamic>) return null;
   switch (value['type']) {
     case 'baseline':
+    // dsh 0.2.1:新增 type:'replace' 变体 = 全量替换(value 与 baseline
+    // 同形:items + archivedSessionIds + pinnedSessionIds 全必填)——语义
+    // 与 baseline 等价(权威整表重放),折成 baseline 帧走 WorkspaceStore
+    // 既有全量刷新路径。
+    case 'replace':
       final v = value['value'];
       if (v is Map<String, dynamic>) {
         final items = v['items'];

@@ -5,7 +5,7 @@ class TeamSv implements TeamL10n {
   const TeamSv();
 
   @override
-  String get teamTitle => 'Agentteam';
+  String get teamTitle => 'Agentsamarbete';
 
   @override
   String get refreshTooltip => 'Uppdatera team';
@@ -24,13 +24,13 @@ class TeamSv implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'Körs',
-        'idle' => 'Ledig',
-        'inactive' => 'Inte lädd',
-        'provisioning' => 'Startar',
-        'failed' => 'Misslyckades',
-        _ => status,
-      };
+    'running' => 'Körs',
+    'idle' => 'Ledig',
+    'inactive' => 'Inte lädd',
+    'provisioning' => 'Startar',
+    'failed' => 'Misslyckades',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Öppna teammedlemmens konversation';
@@ -58,11 +58,11 @@ class TeamSv implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Väntar',
-        'in_progress' => 'Pågår',
-        'completed' => 'Avklarad',
-        _ => 'Avklarad',
-      };
+    'pending' => 'Väntar',
+    'in_progress' => 'Pågår',
+    'completed' => 'Avklarad',
+    _ => 'Avklarad',
+  };
 
   @override
   String get newTaskAction => 'Ny uppgift';
@@ -128,8 +128,49 @@ class TeamSv implements TeamL10n {
   String deleteTaskBody(String subject) => 'Ta bort ”$subject”?';
 
   @override
-  String get conflictToast => 'Uppgiften uppdaterades av någon annan; lästes in igen';
+  String get conflictToast =>
+      'Uppgiften uppdaterades av någon annan; lästes in igen';
 
   @override
   String get rejectedFallback => 'Åtgärden nekades';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Aktivera agentsamarbete';
+
+  @override
+  String get modeDescription =>
+      'Samordnar arbete och framsteg mellan flera agenter via en gemensam uppgiftstavla för bättre resultat i komplexa uppgifter, med motsvarande högre tokenkostnader.';
+
+  @override
+  String get modeOn => 'På';
+
+  @override
+  String get modeOff => 'Av';
+
+  @override
+  String get disableTitle => 'Inaktivera agentsamarbete?';
+
+  @override
+  String get disableDescription =>
+      'Om du inaktiverar agentsamarbete under en konversation slutar gemensamma uppgiftsverktyg och teamkoordineringsinstruktioner att användas.';
+
+  @override
+  String get disableWarning =>
+      'Inaktivering kan påverka cacheåteranvändning, öka efterföljande tokenanvändning och kostnader samt påverka samarbetet kring den aktuella uppgiften.';
+
+  @override
+  String get disableConfirm => 'Inaktivera';
+
+  @override
+  String get disabledHint =>
+      'Agentsamarbetet är av. När det är på samordnar agenterna arbete och framsteg via en gemensam uppgiftstavla.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'Det gick inte att bekräfta att inställningen för agentsamarbete sparades. Försök igen: $message';
+
+  @override
+  String failureLine(String message) => 'Ogiltig sparad uppgiftspost: $message';
 }

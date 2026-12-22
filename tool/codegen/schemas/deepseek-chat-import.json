@@ -1,0 +1,29 @@
+{
+  "module": "deepseek-chat-import",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "DeepseekChatImportLimits": {
+      "type": "object",
+      "properties": {
+        "maxUploadBytes": {
+          "type": "number",
+          "description": "Largest export archive, in bytes, one upload or account download may carry."
+        },
+        "maxSessions": {
+          "type": "number",
+          "description": "Most Sessions one import writes, choosing the conversations updated most recently."
+        },
+        "account": {
+          "type": "boolean",
+          "description": "Whether the Host has the DeepSeek account service, which the account import asks for the export."
+        }
+      },
+      "required": [
+        "maxUploadBytes",
+        "maxSessions",
+        "account"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

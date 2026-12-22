@@ -57,8 +57,7 @@ class CordisDa implements CordisL10n {
   String sessionOwnerLine(String shortId) => 'Session $shortId';
 
   @override
-  String get emptyInventory =>
-      'Ingen dynamiske plugins på denne vært';
+  String get emptyInventory => 'Ingen dynamiske plugins på denne vært';
 
   @override
   String get runAction => 'Kør';
@@ -86,8 +85,7 @@ class CordisDa implements CordisL10n {
   String get cancelAction => 'Annuller';
 
   @override
-  String approvalToast(String name) =>
-      'Pluginnet ”$name” beder om godkendelse';
+  String approvalToast(String name) => 'Pluginnet ”$name” beder om godkendelse';
 
   @override
   String get viewAction => 'Vis';
@@ -123,8 +121,7 @@ class CordisDa implements CordisL10n {
   String diagnosticLine(Object reason) => 'Diagnose ($reason)';
 
   @override
-  String get diagnosticUnavailableSubtitle =>
-      'Underagenten er utilgængelig';
+  String get diagnosticUnavailableSubtitle => 'Underagenten er utilgængelig';
 
   @override
   String get modeContinuable => 'Kan fortsættes';
@@ -155,8 +152,7 @@ class CordisDa implements CordisL10n {
       'Nogle hændelser blev ikke indlæst: $error';
 
   @override
-  String get noEventsYet =>
-      'Underagenten har ingen hændelser endnu';
+  String get noEventsYet => 'Underagenten har ingen hændelser endnu';
 
   @override
   String get viewRawEventsButton => 'Vis rå hændelser';
@@ -171,8 +167,7 @@ class CordisDa implements CordisL10n {
   String get emptyEventText => '(ingen tekstindhold)';
 
   @override
-  String truncatedEventText(int total) =>
-      '…($total tegn i alt, forkortet)';
+  String truncatedEventText(int total) => '…($total tegn i alt, forkortet)';
 
   @override
   String get roleUser => 'Bruger';
@@ -205,20 +200,16 @@ class CordisDa implements CordisL10n {
   String get sendAction => 'Send';
 
   @override
-  String get menuTitleCommandsSkills =>
-      'Kommandoer og færdigheder';
+  String get menuTitleCommandsSkills => 'Kommandoer og færdigheder';
 
   @override
-  String get menuTitleAll =>
-      'Kommandoer, færdigheder og plugins';
+  String get menuTitleAll => 'Kommandoer, færdigheder og plugins';
 
   @override
-  String get searchCommandsSkillsHint =>
-      'Søg i kommandoer eller færdigheder';
+  String get searchCommandsSkillsHint => 'Søg i kommandoer eller færdigheder';
 
   @override
-  String get searchAllHint =>
-      'Søg i kommandoer, færdigheder eller plugins';
+  String get searchAllHint => 'Søg i kommandoer, færdigheder eller plugins';
 
   @override
   String loadFailedMessage(String? detail) =>
@@ -248,8 +239,7 @@ class CordisDa implements CordisL10n {
       'Sessionen tilbyder ingen kommandoer (underagentsession)';
 
   @override
-  String get degradedCatalogPrefix =>
-      'Kommandokataloget kunne ikke indlæses';
+  String get degradedCatalogPrefix => 'Kommandokataloget kunne ikke indlæses';
 
   @override
   String get approvalRespondFailed =>
@@ -274,8 +264,7 @@ class CordisDa implements CordisL10n {
   String get submitAction => 'Send';
 
   @override
-  String get customAnswerHint =>
-      'Tilføj et eget svar (valgfrit)';
+  String get customAnswerHint => 'Tilføj et eget svar (valgfrit)';
 
   @override
   String queueDockTitle(int count) => 'Beskeder i kø ($count)';
@@ -287,8 +276,7 @@ class CordisDa implements CordisL10n {
   String get steerTooltip => 'Send som indspark';
 
   @override
-  String get steerDisabledTooltip =>
-      'Indspark kan kun sendes, mens den kører';
+  String get steerDisabledTooltip => 'Indspark kan kun sendes, mens den kører';
 
   @override
   String get previewEmptyMessage => '(tom beskedtekst)';
@@ -296,6 +284,6 @@ class CordisDa implements CordisL10n {
   @override
   String get previewNonTextMessage => '(ikke-tekstbesked)';
   @override
-  String get degradedSkills => 'Kunne ikke indlæse færdighedskataloget; kun kommandoer';
-
+  String get degradedSkills =>
+      'Kunne ikke indlæse færdighedskataloget; kun kommandoer';
 }

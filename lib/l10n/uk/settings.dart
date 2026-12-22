@@ -50,8 +50,7 @@ class SettingsUk implements SettingsL10n {
   String reloadFailed(String detail) => 'Не вдалося оновити: $detail';
 
   @override
-  String operationFailed(String detail) =>
-      'Операцію не виконано: $detail';
+  String operationFailed(String detail) => 'Операцію не виконано: $detail';
 
   @override
   String get conflictReloaded =>
@@ -103,8 +102,7 @@ class SettingsUk implements SettingsL10n {
   String get disconnected => "Немає з'єднання";
 
   @override
-  String disconnectedWith(String machine) =>
-      "$machine · немає з'єднання";
+  String disconnectedWith(String machine) => "$machine · немає з'єднання";
 
   @override
   String get reconnectingLost =>
@@ -125,12 +123,12 @@ class SettingsUk implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Буде видалено облікові дані спарювання «$name»; поточне з\'єднання '
-          'перейде до іншого спарованого хоста. Цю дію не можна скасувати.';
+      'перейде до іншого спарованого хоста. Цю дію не можна скасувати.';
 
   @override
   String removeHostInactiveBody(String name) =>
       'Буде видалено облікові дані спарювання «$name». '
-          'Цю дію не можна скасувати.';
+      'Цю дію не можна скасувати.';
 
   @override
   String get delete => 'Видалити';
@@ -150,8 +148,7 @@ class SettingsUk implements SettingsL10n {
 
   // ---- 通用分区 ----
   @override
-  String get defaultPermissionPreset =>
-      'Профіль дозволів за замовчуванням';
+  String get defaultPermissionPreset => 'Профіль дозволів за замовчуванням';
 
   @override
   String permissionUpdatedTo(String preset) =>
@@ -160,21 +157,6 @@ class SettingsUk implements SettingsL10n {
   @override
   String get notSet => 'Не задано';
 
-  @override
-  String get openConfigFile => 'Відкрити файл конфігурації';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      "settings.yaml (відкриється в редакторі на комп'ютері)";
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'На цьому хості немає файла конфігурації для відкриття';
-
-  @override
-  String get openConfigRequested =>
-      'Надіслано запит на відкриття файла конфігурації';
-
   // ---- 风险确认 ----
   @override
   String get dangerConfirmTitle => 'Підтвердження ризику: повний доступ';
@@ -182,9 +164,9 @@ class SettingsUk implements SettingsL10n {
   @override
   String get dangerConfirmBody =>
       '«Повний доступ» (danger-full-access) дає інструментам необмежений '
-          'доступ до файлової системи та виконання команд і стосується всіх '
-          'сесій, створених далі. Підтвердьте, що ви розумієте та приймаєте '
-          'цей ризик.';
+      'доступ до файлової системи та виконання команд і стосується всіх '
+      'сесій, створених далі. Підтвердьте, що ви розумієте та приймаєте '
+      'цей ризик.';
 
   @override
   String get dangerConfirmAccept => 'Я розумію ризик, продовжити';
@@ -196,7 +178,7 @@ class SettingsUk implements SettingsL10n {
   @override
   String get credentialRefMissing =>
       "У цього постачальника немає прив'язаного посилання на облікові дані; "
-          'записати ключ не можна';
+      'записати ключ не можна';
 
   @override
   String get keySaved => 'Ключ збережено';
@@ -266,16 +248,14 @@ class SettingsUk implements SettingsL10n {
   String get discoverModelsAction => 'Отримати доступні моделі';
 
   @override
-  String discoverFailed(String detail) =>
-      'Не вдалося отримати: $detail';
+  String discoverFailed(String detail) => 'Не вдалося отримати: $detail';
 
   @override
   String get discoveredEmpty =>
       'Запит пройшов, але доступних моделей не знайдено';
 
   @override
-  String get availableModelsLabel =>
-      'Доступні моделі (позначте та застосуйте)';
+  String get availableModelsLabel => 'Доступні моделі (позначте та застосуйте)';
 
   @override
   String get applying => 'Застосування…';
@@ -305,13 +285,13 @@ class SettingsUk implements SettingsL10n {
   @override
   String get readOnlyNotice =>
       'Поточна конфігурація лише для читання; переглядати можна, '
-          'зберігати та видаляти не можна.';
+      'зберігати та видаляти не можна.';
 
   @override
   String get privilegeNote =>
       "Постачальники моделей і загальні налаштування доступні лише за "
-          "настільного локального (loopback) чи авторизованого віддаленого "
-          "з'єднання";
+      "настільного локального (loopback) чи авторизованого віддаленого "
+      "з'єднання";
 
   @override
   String get retry => 'Повторити';
@@ -338,7 +318,7 @@ class SettingsUk implements SettingsL10n {
   @override
   String get unroutableWarning =>
       'Поточний provider не маршрутизується: надсилання поверне '
-          'model-unavailable';
+      'model-unavailable';
 
   @override
   String get reasoningEffortLabel => 'Глибина міркувань';
@@ -390,21 +370,20 @@ class SettingsUk implements SettingsL10n {
   @override
   String get welcomeBody =>
       'DshAPP — клієнт Flutter для настільного GUI dsh у двох варіантах: '
-          'настільному та мобільному. Настільний дає повноцінні робочі області '
-          'та налаштування; мобільний оптимізовано під дотики — щоденні дії '
-          'одним торканням; обидва варіанти використовують ті самі сесії '
-          'та конфігурацію.';
+      'настільному та мобільному. Настільний дає повноцінні робочі області '
+      'та налаштування; мобільний оптимізовано під дотики — щоденні дії '
+      'одним торканням; обидва варіанти використовують ті самі сесії '
+      'та конфігурацію.';
 
   @override
   List<String> get welcomeTags => const <String>[
-        'Настільний + мобільний',
-        'Синхронізація сесій',
-        'Оптимізація під дотики',
-      ];
+    'Настільний + мобільний',
+    'Синхронізація сесій',
+    'Оптимізація під дотики',
+  ];
 
   @override
-  String get connectStepEyebrow =>
-      "З'єднання: зрозуміло й під контролем";
+  String get connectStepEyebrow => "З'єднання: зрозуміло й під контролем";
 
   @override
   String get connectStepTitle => "Варіанти з'єднання";
@@ -412,17 +391,17 @@ class SettingsUk implements SettingsL10n {
   @override
   String get connectStepBody =>
       "Локальне (loopback) або авторизоване віддалене з'єднання відкриває "
-          'повні налаштування, облікові дані та конфігурацію моделей. '
-          "Неавторизоване з'єднання через LAN зберігає базові можливості чату, "
-          'схвалень і черги; привілейовані панелі ховаються автоматично. '
-          "Перед з'єднанням переконайтеся, що довіряєте хостові.";
+      'повні налаштування, облікові дані та конфігурацію моделей. '
+      "Неавторизоване з'єднання через LAN зберігає базові можливості чату, "
+      'схвалень і черги; привілейовані панелі ховаються автоматично. '
+      "Перед з'єднанням переконайтеся, що довіряєте хостові.";
 
   @override
   List<String> get connectStepTags => const <String>[
-        'Loopback · усі функції',
-        'Авторизований remote · усі функції',
-        'LAN · базові функції',
-      ];
+    'Loopback · усі функції',
+    'Авторизований remote · усі функції',
+    'LAN · базові функції',
+  ];
 
   @override
   String get readyEyebrow => 'Усе готово';
@@ -433,16 +412,16 @@ class SettingsUk implements SettingsL10n {
   @override
   String get readyBody =>
       'Створіть або виберіть сесію й починайте спілкування; робочі області '
-          "перемикаються в бічній панелі, а налаштування — зовнішній вигляд, "
-          "з'єднання та моделі — завжди доступні внизу бічної панелі. "
-          'Приємної роботи!';
+      "перемикаються в бічній панелі, а налаштування — зовнішній вигляд, "
+      "з'єднання та моделі — завжди доступні внизу бічної панелі. "
+      'Приємної роботи!';
 
   @override
   List<String> get readyTags => const <String>[
-        'Вибрати сесію',
-        'Змінити робочу область',
-        'Налаштовувати на ходу',
-      ];
+    'Вибрати сесію',
+    'Змінити робочу область',
+    'Налаштовувати на ходу',
+  ];
 
   @override
   String get onboardingBack => 'Назад';
@@ -492,7 +471,7 @@ class SettingsUk implements SettingsL10n {
   @override
   String statsTurnsSteps(int turns, int steps) =>
       '$turns ${_p(turns, 'хід', 'ходи', 'ходів')} · '
-          '$steps ${_p(steps, 'крок', 'кроки', 'кроків')}';
+      '$steps ${_p(steps, 'крок', 'кроки', 'кроків')}';
 
   @override
   String statsLlmDuration(String duration) => 'LLM $duration';
@@ -534,4 +513,30 @@ class SettingsUk implements SettingsL10n {
 
   @override
   String get directoryEmpty => 'Каталог порожній';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Враховувати роздуми та інструменти';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Якщо увімкнено, вибір охопить текст роздумів і викликів інструментів';
+
+  // ---- показ кроків роботи ----
+  @override
+  String get transcriptViewTitle => 'Відомості про роботу';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Виберіть, скільки деталей викликів інструментів показувати';
+
+  @override
+  String get transcriptModeCompact => 'Компактно';
+
+  @override
+  String get transcriptModeStandard => 'Стандартно';
+
+  @override
+  String get transcriptModeDetailed => 'Докладно';
+
+  @override
+  String get transcriptModeVerbose => 'Розгорнуто';
 }

@@ -66,7 +66,7 @@ class ConnectionPt implements ConnectionL10n {
   @override
   String get presetStandardDescription =>
       'Um agente de programação completo: edição de ficheiros, shell, obtenção de '
-          'ficheiros e web, competências, plano, objetivos, subagentes e fluxos de trabalho.';
+      'ficheiros e web, competências, plano, objetivos, subagentes e fluxos de trabalho.';
 
   @override
   String get presetCodeName => 'Modo PTC';
@@ -74,7 +74,7 @@ class ConnectionPt implements ConnectionL10n {
   @override
   String get presetCodeDescription =>
       'Tudo no modo padrão, com as ferramentas expostas através do Code Mode SDK, '
-          'para o modelo compor operações de vários passos num único programa TypeScript.';
+      'para o modelo compor operações de vários passos num único programa TypeScript.';
 
   @override
   String get presetMinimalName => 'Modo minimalista';
@@ -82,7 +82,7 @@ class ConnectionPt implements ConnectionL10n {
   @override
   String get presetMinimalDescription =>
       'Um agente de programação com apenas duas ferramentas: bash persistente e '
-          'str_replace_editor.';
+      'str_replace_editor.';
 
   @override
   String get presetCordisName => 'Modo criador';
@@ -90,8 +90,8 @@ class ConnectionPt implements ConnectionL10n {
   @override
   String get presetCordisDescription =>
       'Para criar predefinições de agente personalizadas: tudo no modo padrão, mais '
-          'inspeção do runtime, experimentação de plugins e orientação de autoria '
-          'de predefinições.';
+      'inspeção do runtime, experimentação de plugins e orientação de autoria '
+      'de predefinições.';
 
   @override
   String get presetErrInvalid =>
@@ -130,17 +130,16 @@ class ConnectionPt implements ConnectionL10n {
   @override
   String get presetStaleMountHint =>
       'O ficheiro de composição deste modo mudou com o anfitrião em execução '
-          '(frequentemente uma atualização do dsh sem reinício); as versões antiga e '
-          'nova entram em conflito e repetir não resolve — reinicie o anfitrião dsh '
-          'para recuperar';
+      '(frequentemente uma atualização do dsh sem reinício); as versões antiga e '
+      'nova entram em conflito e repetir não resolve — reinicie o anfitrião dsh '
+      'para recuperar';
 
   @override
   String hostUnreachable(String reason) =>
       'Não é possível ligar ao anfitrião: $reason';
 
   @override
-  String get dirListTimeout =>
-      'Tempo limite excedido ao carregar o diretório';
+  String get dirListTimeout => 'Tempo limite excedido ao carregar o diretório';
 
   @override
   String get dirListFailedFallback => 'Falha ao carregar o diretório';
@@ -193,12 +192,12 @@ class ConnectionPt implements ConnectionL10n {
   @override
   String get subagentDeliveryUnavailable =>
       'A entrega de mensagens do subagente está temporariamente indisponível; '
-          'tente novamente dentro de instantes';
+      'tente novamente dentro de instantes';
 
   @override
   String get subagentCatalogDiagnostic =>
       'O catálogo de subagentes tem problemas de diagnóstico; algumas linhas '
-          'ficaram inutilizáveis';
+      'ficaram inutilizáveis';
 
   @override
   String opFailedTyped(String type) => 'Falha na operação ($type)';
@@ -215,10 +214,6 @@ class ConnectionPt implements ConnectionL10n {
       'Não é possível ligar a $authority: $detail';
 
   @override
-  String connectionInterrupted(String detail) =>
-      'Ligação interrompida: $detail';
-
-  @override
   String tlsHandshakeFailed(String detail) =>
       'Falha na negociação TLS: $detail';
 
@@ -226,23 +221,7 @@ class ConnectionPt implements ConnectionL10n {
   String get gatewayResponseNotJson => 'A resposta do gateway não é JSON';
 
   @override
-  String get gatewayMissingToken =>
-      'A resposta do gateway não inclui token';
-
-  @override
-  String get wrongPassword => 'Palavra-passe incorreta';
-
-  @override
-  String get passwordLoginDisabled =>
-      'Este gateway tem o início de sessão por palavra-passe desativado; '
-          'utilize o emparelhamento';
-
-  @override
-  String get tooManyAttempts =>
-      'Demasiadas tentativas; tente novamente mais tarde';
-
-  @override
-  String gatewayHttpError(int status) => 'Erro do gateway (HTTP $status)';
+  String get gatewayMissingToken => 'A resposta do gateway não inclui token';
 
   @override
   String get gatewayNotJsonObject =>

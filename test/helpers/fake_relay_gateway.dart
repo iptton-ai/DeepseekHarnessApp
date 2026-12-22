@@ -69,6 +69,9 @@ class FakeRelayGateway {
     clientLeg?.add(jsonEncode(<String, dynamic>{'t': 'ready', 'rsid': rsids.isEmpty ? '' : rsids.last}));
   }
 
+  /// 网关侧心跳 ping(真网关每 20s 一次;看门狗「健康腿不触发」靶用)。
+  void sendPing() => clientLeg?.add(jsonEncode(<String, dynamic>{'t': 'ping'}));
+
   /// 宿主→手机方向推二进制帧。
   void sendToClient(List<int> bytes) => clientLeg?.add(bytes);
 

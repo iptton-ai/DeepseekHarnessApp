@@ -39,8 +39,7 @@ class ConnectionUk implements ConnectionL10n {
       'Цього запиту на схвалення більше немає серед тих, що очікують';
 
   @override
-  String get approvalAlreadyResolved =>
-      'Цей запит на схвалення вже оброблено';
+  String get approvalAlreadyResolved => 'Цей запит на схвалення вже оброблено';
 
   @override
   String get pluginMissingFromInventory =>
@@ -78,8 +77,8 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String get presetStandardDescription =>
       'Агент для програмування з повним набором можливостей: редагування '
-          'файлів, shell, пошук за файлами та в інтернеті, Skills, план, '
-          'цілі, субагенти та робочі процеси.';
+      'файлів, shell, пошук за файлами та в інтернеті, Skills, план, '
+      'цілі, субагенти та робочі процеси.';
 
   @override
   String get presetCodeName => 'PTC-режим';
@@ -87,8 +86,8 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String get presetCodeDescription =>
       'Усі можливості стандартного режиму, а інструменти подано через '
-          'Code Mode SDK, щоб модель поєднувала багатокрокові операції в '
-          'одній програмі на TypeScript.';
+      'Code Mode SDK, щоб модель поєднувала багатокрокові операції в '
+      'одній програмі на TypeScript.';
 
   @override
   String get presetMinimalName => 'Мінімальний режим';
@@ -96,7 +95,7 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String get presetMinimalDescription =>
       'Агент для програмування лише з двома інструментами: постійним bash '
-          'та str_replace_editor.';
+      'та str_replace_editor.';
 
   @override
   String get presetCordisName => 'Режим створення';
@@ -104,8 +103,8 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String get presetCordisDescription =>
       'Для створення власних Agent preset: усі можливості стандартного режиму '
-          'плюс перевірка стану під час виконання, експерименти з плагінами та '
-          'поради щодо написання preset.';
+      'плюс перевірка стану під час виконання, експерименти з плагінами та '
+      'поради щодо написання preset.';
 
   // ── 工作模式切换业务错误码 ──
   @override
@@ -129,8 +128,7 @@ class ConnectionUk implements ConnectionL10n {
       'Цей режим не підтримує таку операцію (agent-preset-read-only)';
 
   @override
-  String get presetErrBusy =>
-      'Сесія зайнята; спробуйте пізніше (agent-busy)';
+  String get presetErrBusy => 'Сесія зайнята; спробуйте пізніше (agent-busy)';
 
   @override
   String get presetErrSessionNotFound =>
@@ -146,9 +144,9 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String get presetStaleMountHint =>
       'Файл композиції цього режиму змінювався, поки хост працював '
-          '(зазвичай після оновлення dsh без перезапуску); стара й нова версії '
-          'конфліктують, і повтор не допоможе — перезапустіть хост із dsh, '
-          'щоб відновити роботу';
+      '(зазвичай після оновлення dsh без перезапуску); стара й нова версії '
+      'конфліктують, і повтор не допоможе — перезапустіть хост із dsh, '
+      'щоб відновити роботу';
 
   // ── 目录浏览 ──
   @override
@@ -169,7 +167,7 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String get pickerModeBrowse =>
       'На хості увімкнено режим системного вибору файлів; віддалений перегляд '
-          'каталогу недоступний';
+      'каталогу недоступний';
 
   @override
   String get pathInvalidFallback => 'Недійсний шлях';
@@ -187,7 +185,7 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String get pickerModeOperate =>
       'На хості увімкнено режим системного вибору файлів; віддалені операції '
-          'з каталогом недоступні';
+      'з каталогом недоступні';
 
   @override
   String get folderNameInvalidFallback => 'Недійсна назва папки';
@@ -206,7 +204,7 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String get subagentNotResumable =>
       'Із цим субагентом не можна продовжити спілкування (разовий запуск '
-          'або він завершений)';
+      'або він завершений)';
 
   @override
   String get subagentUnauthorized => 'Немає доступу до цього субагента';
@@ -235,10 +233,6 @@ class ConnectionUk implements ConnectionL10n {
       "Не вдається під'єднатися до $authority: $detail";
 
   @override
-  String connectionInterrupted(String detail) =>
-      "З'єднання перервано: $detail";
-
-  @override
   String tlsHandshakeFailed(String detail) =>
       'Помилка рукостискання TLS: $detail';
 
@@ -247,19 +241,6 @@ class ConnectionUk implements ConnectionL10n {
 
   @override
   String get gatewayMissingToken => 'У відповіді шлюзу немає токена';
-
-  @override
-  String get wrongPassword => 'Неправильний пароль';
-
-  @override
-  String get passwordLoginDisabled =>
-      'На цьому шлюзі вимкнено вхід за паролем; використайте спарювання';
-
-  @override
-  String get tooManyAttempts => 'Занадто багато спроб; повторіть пізніше';
-
-  @override
-  String gatewayHttpError(int status) => 'Помилка шлюзу (HTTP $status)';
 
   @override
   String get gatewayNotJsonObject => "Відповідь шлюзу — не об'єкт JSON";
@@ -281,8 +262,7 @@ class ConnectionUk implements ConnectionL10n {
       'Не вдалося виконати команду: $detail';
 
   @override
-  String get commandExecuteTimeout =>
-      'Перевищено час виконання команди';
+  String get commandExecuteTimeout => 'Перевищено час виконання команди';
 
   // ── 消息反馈 ──
   @override
@@ -291,11 +271,10 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String noteTooLarge(int maxBytes) =>
       'Примітка занадто довга (ліміт — $maxBytes '
-          '${_p(maxBytes, 'символ', 'символи', 'символів')})';
+      '${_p(maxBytes, 'символ', 'символи', 'символів')})';
 
   @override
-  String get feedbackReadTimeout =>
-      'Перевищено час очікування читання відгуку';
+  String get feedbackReadTimeout => 'Перевищено час очікування читання відгуку';
 
   @override
   String get ratingSubmitTimeout =>
@@ -317,7 +296,7 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String imageTooLarge(int bytes, int max) =>
       'Зображення завелике ($bytes > $max '
-          '${_p(bytes, 'байт', 'байти', 'байтів')})';
+      '${_p(bytes, 'байт', 'байти', 'байтів')})';
 
   @override
   String pixelsExceeded(int pixels, int max) =>
@@ -326,5 +305,5 @@ class ConnectionUk implements ConnectionL10n {
   @override
   String messageImageBytesExceeded(int total, int max) =>
       'Сумарний обсяг зображень повідомлення перевищив ліміт ($total > $max '
-          '${_p(total, 'байт', 'байти', 'байтів')})';
+      '${_p(total, 'байт', 'байти', 'байтів')})';
 }

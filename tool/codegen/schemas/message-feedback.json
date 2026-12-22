@@ -1,17 +1,20 @@
 {
   "module": "message-feedback",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "MessageFeedbackDeleteRequest": {
       "type": "object",
       "properties": {
         "sessionId": {
+          "description": "Session that owns the target message.",
           "type": "string"
         },
         "messageId": {
+          "description": "Message whose feedback should be absent after this operation.",
           "type": "string"
         },
         "ifVersion": {
+          "description": "Observed item version; ignored when the item is already absent.",
           "type": "string"
         }
       },
@@ -29,12 +32,15 @@
           "type": "object",
           "properties": {
             "sessionId": {
+              "description": "Session that owns the target message.",
               "type": "string"
             },
             "messageId": {
+              "description": "Message whose feedback should be absent after this operation.",
               "type": "string"
             },
             "ifVersion": {
+              "description": "Observed item version; ignored when the item is already absent.",
               "type": "string"
             }
           },
@@ -64,6 +70,7 @@
               "type": "object",
               "properties": {
                 "absent": {
+                  "description": "Stable postcondition shared by the first deletion and every retry.",
                   "type": "boolean",
                   "const": true
                 }
@@ -88,118 +95,105 @@
               "const": false
             },
             "error": {
-              "anyOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "const": "session-not-found"
-                    },
-                    "sessionId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "sessionId"
-                  ],
-                  "additionalProperties": false
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "const": "version-conflict"
                 },
-                {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "const": "version-conflict"
+                "current": {
+                  "description": "Authoritative current item, or `null` when it does not exist.",
+                  "anyOf": [
+                    {
+                      "type": "null"
                     },
-                    "current": {
-                      "anyOf": [
-                        {
-                          "type": "null"
+                    {
+                      "type": "object",
+                      "properties": {
+                        "messageId": {
+                          "description": "Stable identity of the assistant message inside the owning Session.",
+                          "type": "string"
                         },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "messageId": {
-                              "type": "string"
+                        "rating": {
+                          "description": "Overall positive or negative judgment.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "positive"
                             },
-                            "rating": {
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "const": "positive"
-                                },
-                                {
-                                  "type": "string",
-                                  "const": "negative"
-                                }
-                              ]
-                            },
-                            "note": {
-                              "type": "string"
-                            },
-                            "category": {
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "const": "other"
-                                },
-                                {
-                                  "type": "string",
-                                  "const": "task-result"
-                                },
-                                {
-                                  "type": "string",
-                                  "const": "instruction-following"
-                                },
-                                {
-                                  "type": "string",
-                                  "const": "product-interaction"
-                                },
-                                {
-                                  "type": "string",
-                                  "const": "service-stability"
-                                },
-                                {
-                                  "type": "string",
-                                  "const": "resource-cost"
-                                },
-                                {
-                                  "type": "string",
-                                  "const": "security-privacy-permission"
-                                }
-                              ]
-                            },
-                            "version": {
-                              "type": "string"
-                            },
-                            "createdAt": {
-                              "type": "number"
-                            },
-                            "updatedAt": {
-                              "type": "number"
+                            {
+                              "type": "string",
+                              "const": "negative"
                             }
-                          },
-                          "required": [
-                            "messageId",
-                            "rating",
-                            "version",
-                            "createdAt",
-                            "updatedAt"
-                          ],
-                          "additionalProperties": false
+                          ]
+                        },
+                        "note": {
+                          "description": "Optional explanation, preserved verbatim after validation.",
+                          "type": "string"
+                        },
+                        "category": {
+                          "description": "Category the human filed the judgment under.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "other"
+                            },
+                            {
+                              "type": "string",
+                              "const": "task-result"
+                            },
+                            {
+                              "type": "string",
+                              "const": "instruction-following"
+                            },
+                            {
+                              "type": "string",
+                              "const": "product-interaction"
+                            },
+                            {
+                              "type": "string",
+                              "const": "service-stability"
+                            },
+                            {
+                              "type": "string",
+                              "const": "resource-cost"
+                            },
+                            {
+                              "type": "string",
+                              "const": "security-privacy-permission"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "description": "Equality-only token replaced by every material create or update.",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "description": "Host-assigned creation time in Unix epoch milliseconds.",
+                          "type": "number"
+                        },
+                        "updatedAt": {
+                          "description": "Host-assigned time of the most recent material update.",
+                          "type": "number"
                         }
-                      ]
+                      },
+                      "required": [
+                        "messageId",
+                        "rating",
+                        "version",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": [
-                    "code",
-                    "current"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
-              ]
+              },
+              "required": [
+                "code",
+                "current"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -214,6 +208,7 @@
       "type": "object",
       "properties": {
         "sessionId": {
+          "description": "Session whose feedback to read.",
           "type": "string"
         }
       },
@@ -229,6 +224,7 @@
           "type": "object",
           "properties": {
             "sessionId": {
+              "description": "Session whose feedback to read.",
               "type": "string"
             }
           },
@@ -244,148 +240,124 @@
       "additionalProperties": false
     },
     "MessageFeedbackListResult": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "ok": {
-              "type": "boolean",
-              "const": true
-            },
-            "value": {
-              "type": "object",
-              "properties": {
-                "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "messageId": {
-                        "type": "string"
-                      },
-                      "rating": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "const": "positive"
-                          },
-                          {
-                            "type": "string",
-                            "const": "negative"
-                          }
-                        ]
-                      },
-                      "note": {
-                        "type": "string"
-                      },
-                      "category": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "const": "other"
-                          },
-                          {
-                            "type": "string",
-                            "const": "task-result"
-                          },
-                          {
-                            "type": "string",
-                            "const": "instruction-following"
-                          },
-                          {
-                            "type": "string",
-                            "const": "product-interaction"
-                          },
-                          {
-                            "type": "string",
-                            "const": "service-stability"
-                          },
-                          {
-                            "type": "string",
-                            "const": "resource-cost"
-                          },
-                          {
-                            "type": "string",
-                            "const": "security-privacy-permission"
-                          }
-                        ]
-                      },
-                      "version": {
-                        "type": "string"
-                      },
-                      "createdAt": {
-                        "type": "number"
-                      },
-                      "updatedAt": {
-                        "type": "number"
-                      }
-                    },
-                    "required": [
-                      "messageId",
-                      "rating",
-                      "version",
-                      "createdAt",
-                      "updatedAt"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              },
-              "required": [
-                "items"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "ok",
-            "value"
-          ],
-          "additionalProperties": false
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "const": true
         },
-        {
+        "value": {
           "type": "object",
           "properties": {
-            "ok": {
-              "type": "boolean",
-              "const": false
-            },
-            "error": {
-              "type": "object",
-              "properties": {
-                "code": {
-                  "type": "string",
-                  "const": "session-not-found"
+            "items": {
+              "description": "Fresh immutable item snapshots.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "messageId": {
+                    "description": "Stable identity of the assistant message inside the owning Session.",
+                    "type": "string"
+                  },
+                  "rating": {
+                    "description": "Overall positive or negative judgment.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "positive"
+                      },
+                      {
+                        "type": "string",
+                        "const": "negative"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "description": "Optional explanation, preserved verbatim after validation.",
+                    "type": "string"
+                  },
+                  "category": {
+                    "description": "Category the human filed the judgment under.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "other"
+                      },
+                      {
+                        "type": "string",
+                        "const": "task-result"
+                      },
+                      {
+                        "type": "string",
+                        "const": "instruction-following"
+                      },
+                      {
+                        "type": "string",
+                        "const": "product-interaction"
+                      },
+                      {
+                        "type": "string",
+                        "const": "service-stability"
+                      },
+                      {
+                        "type": "string",
+                        "const": "resource-cost"
+                      },
+                      {
+                        "type": "string",
+                        "const": "security-privacy-permission"
+                      }
+                    ]
+                  },
+                  "version": {
+                    "description": "Equality-only token replaced by every material create or update.",
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "description": "Host-assigned creation time in Unix epoch milliseconds.",
+                    "type": "number"
+                  },
+                  "updatedAt": {
+                    "description": "Host-assigned time of the most recent material update.",
+                    "type": "number"
+                  }
                 },
-                "sessionId": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "code",
-                "sessionId"
-              ],
-              "additionalProperties": false
+                "required": [
+                  "messageId",
+                  "rating",
+                  "version",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
-            "ok",
-            "error"
+            "items"
           ],
           "additionalProperties": false
         }
-      ]
+      },
+      "required": [
+        "ok",
+        "value"
+      ],
+      "additionalProperties": false
     },
     "MessageFeedbackPutRequest": {
       "type": "object",
       "properties": {
         "sessionId": {
+          "description": "Session that owns the target assistant message.",
           "type": "string"
         },
         "messageId": {
+          "description": "Target assistant-message identity.",
           "type": "string"
         },
         "rating": {
+          "description": "Desired overall judgment.",
           "anyOf": [
             {
               "type": "string",
@@ -398,9 +370,11 @@
           ]
         },
         "note": {
+          "description": "Optional non-blank explanation.",
           "type": "string"
         },
         "category": {
+          "description": "Optional category; absent keeps the item uncategorized.",
           "anyOf": [
             {
               "type": "string",
@@ -433,6 +407,7 @@
           ]
         },
         "ifVersion": {
+          "description": "Observed item version, or `null` to require that no item exists.",
           "anyOf": [
             {
               "type": "null"
@@ -458,12 +433,15 @@
           "type": "object",
           "properties": {
             "sessionId": {
+              "description": "Session that owns the target assistant message.",
               "type": "string"
             },
             "messageId": {
+              "description": "Target assistant-message identity.",
               "type": "string"
             },
             "rating": {
+              "description": "Desired overall judgment.",
               "anyOf": [
                 {
                   "type": "string",
@@ -476,9 +454,11 @@
               ]
             },
             "note": {
+              "description": "Optional non-blank explanation.",
               "type": "string"
             },
             "category": {
+              "description": "Optional category; absent keeps the item uncategorized.",
               "anyOf": [
                 {
                   "type": "string",
@@ -511,6 +491,7 @@
               ]
             },
             "ifVersion": {
+              "description": "Observed item version, or `null` to require that no item exists.",
               "anyOf": [
                 {
                   "type": "null"
@@ -548,9 +529,11 @@
               "type": "object",
               "properties": {
                 "messageId": {
+                  "description": "Stable identity of the assistant message inside the owning Session.",
                   "type": "string"
                 },
                 "rating": {
+                  "description": "Overall positive or negative judgment.",
                   "anyOf": [
                     {
                       "type": "string",
@@ -563,9 +546,11 @@
                   ]
                 },
                 "note": {
+                  "description": "Optional explanation, preserved verbatim after validation.",
                   "type": "string"
                 },
                 "category": {
+                  "description": "Category the human filed the judgment under.",
                   "anyOf": [
                     {
                       "type": "string",
@@ -598,12 +583,15 @@
                   ]
                 },
                 "version": {
+                  "description": "Equality-only token replaced by every material create or update.",
                   "type": "string"
                 },
                 "createdAt": {
+                  "description": "Host-assigned creation time in Unix epoch milliseconds.",
                   "type": "number"
                 },
                 "updatedAt": {
+                  "description": "Host-assigned time of the most recent material update.",
                   "type": "number"
                 }
               },
@@ -637,23 +625,6 @@
                   "properties": {
                     "code": {
                       "type": "string",
-                      "const": "session-not-found"
-                    },
-                    "sessionId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "sessionId"
-                  ],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
                       "const": "target-not-found"
                     },
                     "sessionId": {
@@ -678,6 +649,7 @@
                       "const": "version-conflict"
                     },
                     "current": {
+                      "description": "Authoritative current item, or `null` when it does not exist.",
                       "anyOf": [
                         {
                           "type": "null"
@@ -686,9 +658,11 @@
                           "type": "object",
                           "properties": {
                             "messageId": {
+                              "description": "Stable identity of the assistant message inside the owning Session.",
                               "type": "string"
                             },
                             "rating": {
+                              "description": "Overall positive or negative judgment.",
                               "anyOf": [
                                 {
                                   "type": "string",
@@ -701,9 +675,11 @@
                               ]
                             },
                             "note": {
+                              "description": "Optional explanation, preserved verbatim after validation.",
                               "type": "string"
                             },
                             "category": {
+                              "description": "Category the human filed the judgment under.",
                               "anyOf": [
                                 {
                                   "type": "string",
@@ -736,12 +712,15 @@
                               ]
                             },
                             "version": {
+                              "description": "Equality-only token replaced by every material create or update.",
                               "type": "string"
                             },
                             "createdAt": {
+                              "description": "Host-assigned creation time in Unix epoch milliseconds.",
                               "type": "number"
                             },
                             "updatedAt": {
+                              "description": "Host-assigned time of the most recent material update.",
                               "type": "number"
                             }
                           },

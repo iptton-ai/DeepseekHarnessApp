@@ -5,7 +5,7 @@ class TeamDa implements TeamL10n {
   const TeamDa();
 
   @override
-  String get teamTitle => 'Agentteam';
+  String get teamTitle => 'Agentsamarbejde';
 
   @override
   String get refreshTooltip => 'Opdater team';
@@ -24,13 +24,13 @@ class TeamDa implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'Kører',
-        'idle' => 'Ledig',
-        'inactive' => 'Ikke indlæst',
-        'provisioning' => 'Starter',
-        'failed' => 'Fejlede',
-        _ => status,
-      };
+    'running' => 'Kører',
+    'idle' => 'Ledig',
+    'inactive' => 'Ikke indlæst',
+    'provisioning' => 'Starter',
+    'failed' => 'Fejlede',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Åbn teammedlemmets samtale';
@@ -58,11 +58,11 @@ class TeamDa implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Venter',
-        'in_progress' => 'I gang',
-        'completed' => 'Afsluttet',
-        _ => 'Afsluttet',
-      };
+    'pending' => 'Venter',
+    'in_progress' => 'I gang',
+    'completed' => 'Afsluttet',
+    _ => 'Afsluttet',
+  };
 
   @override
   String get newTaskAction => 'Ny opgave';
@@ -128,8 +128,49 @@ class TeamDa implements TeamL10n {
   String deleteTaskBody(String subject) => 'Slet »$subject«?';
 
   @override
-  String get conflictToast => 'Opgaven blev opdateret af en anden; indlæst igen';
+  String get conflictToast =>
+      'Opgaven blev opdateret af en anden; indlæst igen';
 
   @override
   String get rejectedFallback => 'Handlingen blev afvist';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Aktivér agentsamarbejde';
+
+  @override
+  String get modeDescription =>
+      'Koordinerer arbejde og fremdrift på tværs af agenter via et delt opgavebræt med bedre resultater på komplekse opgaver og tilsvarende højere tokenomkostninger.';
+
+  @override
+  String get modeOn => 'Til';
+
+  @override
+  String get modeOff => 'Fra';
+
+  @override
+  String get disableTitle => 'Deaktivér agentsamarbejde?';
+
+  @override
+  String get disableDescription =>
+      'Hvis agentsamarbejde deaktiveres under en samtale, stoppes brugen af delte opgaveværktøjer og teamkoordinationsinstruktioner.';
+
+  @override
+  String get disableWarning =>
+      'Deaktivering kan påvirke genbrug af cache, øge det efterfølgende tokenforbrug og omkostninger og påvirke samarbejdet om den aktuelle opgave.';
+
+  @override
+  String get disableConfirm => 'Deaktivér';
+
+  @override
+  String get disabledHint =>
+      'Agentsamarbejdet er slået fra. Når det er slået til, koordinerer agenterne arbejde og fremdrift via et delt opgavebræt.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'Kunne ikke bekræfte, at indstillingen for agentsamarbejde blev gemt. Prøv igen: $message';
+
+  @override
+  String failureLine(String message) => 'Ugyldig gemt opgavepost: $message';
 }

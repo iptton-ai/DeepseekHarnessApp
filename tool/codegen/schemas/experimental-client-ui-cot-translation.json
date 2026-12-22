@@ -1,0 +1,187 @@
+{
+  "module": "experimental-client-ui-cot-translation",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "CotTranslationSnapshot": {
+      "type": "object",
+      "properties": {
+        "maxTextChars": {
+          "type": "number",
+          "description": "Maximum UTF-16 text length accepted by one translation request."
+        },
+        "preferences": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "google"
+                },
+                {
+                  "type": "string",
+                  "const": "bing"
+                },
+                {
+                  "type": "string",
+                  "const": "deepseek-account"
+                },
+                {
+                  "type": "string",
+                  "const": "deepseek-official"
+                }
+              ],
+              "description": "Explicit provider selection; requests never fall back to another provider."
+            },
+            "targetLanguage": {
+              "type": "string",
+              "description": "BCP 47 language code, or auto to follow the UI language."
+            }
+          },
+          "required": [
+            "provider",
+            "targetLanguage"
+          ],
+          "additionalProperties": false,
+          "description": "Current accepted provider and target-language preferences."
+        },
+        "availableProviders": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "google"
+              },
+              {
+                "type": "string",
+                "const": "bing"
+              },
+              {
+                "type": "string",
+                "const": "deepseek-account"
+              },
+              {
+                "type": "string",
+                "const": "deepseek-official"
+              }
+            ]
+          },
+          "description": "Anonymous endpoints and native paid routes currently eligible for translation."
+        }
+      },
+      "required": [
+        "maxTextChars",
+        "preferences",
+        "availableProviders"
+      ],
+      "additionalProperties": false
+    },
+    "TranslationRequest": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "Complete text submitted to the selected provider.",
+          "type": "string"
+        },
+        "targetLanguage": {
+          "description": "Destination language; common Chinese locale tags are normalized per provider.",
+          "type": "string"
+        },
+        "sourceLanguage": {
+          "description": "Source language; omission uses automatic detection.",
+          "type": "string"
+        },
+        "provider": {
+          "description": "Endpoint selection; omission uses the service's configured provider.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "google"
+            },
+            {
+              "type": "string",
+              "const": "bing"
+            },
+            {
+              "type": "string",
+              "const": "deepseek-account"
+            },
+            {
+              "type": "string",
+              "const": "deepseek-official"
+            }
+          ]
+        },
+        "sessionId": {
+          "description": "Existing Session for durable results; a cache miss requires it to be active. Omission keeps the call stateless.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "targetLanguage"
+      ],
+      "additionalProperties": false
+    },
+    "CotTranslationTranslateArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "Complete text submitted to the selected provider.",
+              "type": "string"
+            },
+            "targetLanguage": {
+              "description": "Destination language; common Chinese locale tags are normalized per provider.",
+              "type": "string"
+            },
+            "sourceLanguage": {
+              "description": "Source language; omission uses automatic detection.",
+              "type": "string"
+            },
+            "provider": {
+              "description": "Endpoint selection; omission uses the service's configured provider.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "google"
+                },
+                {
+                  "type": "string",
+                  "const": "bing"
+                },
+                {
+                  "type": "string",
+                  "const": "deepseek-account"
+                },
+                {
+                  "type": "string",
+                  "const": "deepseek-official"
+                }
+              ]
+            },
+            "sessionId": {
+              "description": "Existing Session for durable results; a cache miss requires it to be active. Omission keeps the call stateless.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text",
+            "targetLanguage"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "cotTranslation/translate:result": {
+      "type": "string"
+    }
+  }
+}

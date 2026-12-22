@@ -76,7 +76,7 @@ class FakeWorkspaceHost with AlphaMuxServer {
         <String, dynamic>{};
     final payload = (args['request'] as Map<String, dynamic>?) ?? args;
     switch (path) {
-      case '/api/session/modelCatalog':
+      case '/api/models/catalog':
         await handleProbe(req, rpcId: rpcId);
         return;
       case '/api/workspace/create':

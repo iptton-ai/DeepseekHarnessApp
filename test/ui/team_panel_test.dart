@@ -1,6 +1,6 @@
 // Agent Teams 面板 widget 测试:入口证据驱动可见性/徽标、弹层成员区
-// (Lead 徽标/状态 chip)、任务卡动作分发(claim/complete/reopen/edit/
-// reassign/delete)、新建表单校验、冲突回执不炸。
+// (Lead 徽标/状态 chip)、任务板只读渲染(0.1.7-alpha.2 起 Remote 仅
+// view,新建/claim/complete/reopen/edit/reassign/delete 全部退役)。
 // 纯 widget 层:fake TeamStoreView(手推快照),零网络。
 import 'dart:async';
 
@@ -17,12 +17,13 @@ class _FakeTeamStore implements TeamStoreView {
   TeamSnapshot _snapshot;
   String? focusedWith;
   final List<String> refreshed = <String>[];
-  final List<({String taskId, int revision, String action, String? owner})>
-      taskActions = <({String taskId, int revision, String action, String? owner})>[];
-  final List<Map<String, dynamic>> created = <Map<String, dynamic>>[];
 
-  /// 下一次任务动作/创建的回执(缺省成功)。
-  TeamActionResult nextResult = const TeamActionResult(ok: true);
+  /// setEnabled 调用记录 / 注入失败 / 成功后是否广播翻转后的快照。
+  final List<bool> setEnabledCalls = <bool>[];
+  Object? setEnabledError;
+  bool emitAfterSetEnabled = true;
+  @override
+  bool conversationStarted = false;
 
   void emit(TeamSnapshot snap) {
     _snapshot = snap;
@@ -47,39 +48,22 @@ class _FakeTeamStore implements TeamStoreView {
   }
 
   @override
-  Future<TeamActionResult> createTask({
-    required String subject,
-    String description = '',
-    List<String> blockedBy = const <String>[],
-    List<String> writeScopes = const <String>[],
-  }) async {
-    created.add({
-      'subject': subject,
-      'description': description,
-      'blockedBy': blockedBy,
-      'writeScopes': writeScopes,
-    });
-    return nextResult;
-  }
-
-  @override
-  Future<TeamActionResult> updateTask(
-    String taskId, {
-    required int expectedRevision,
-    required String action,
-    String? subject,
-    String? description,
-    List<String>? blockedBy,
-    List<String>? writeScopes,
-    String? owner,
-  }) async {
-    taskActions.add((
-      taskId: taskId,
-      revision: expectedRevision,
-      action: action,
-      owner: owner,
+  Future<void> setEnabled(bool enabled) async {
+    setEnabledCalls.add(enabled);
+    final error = setEnabledError;
+    if (error != null) throw error;
+    if (!emitAfterSetEnabled) return;
+    final s = _snapshot;
+    emit(TeamSnapshot(
+      phase: s.phase,
+      error: s.error,
+      members: s.members,
+      tasks: s.tasks,
+      rootSessionId: s.rootSessionId,
+      enabled: enabled,
+      failure: s.failure,
+      modeToggleAvailable: s.modeToggleAvailable,
     ));
-    return nextResult;
   }
 
   @override
@@ -110,12 +94,32 @@ const _tester = TeamMember(
 TeamSnapshot _readySnapshot({
   List<TeamMember> members = const [_lead, _coder, _tester],
   List<TeamTask> tasks = const [],
+  bool enabled = true,
+  bool modeToggleAvailable = false,
+  String? failure,
 }) =>
     TeamSnapshot(
       phase: TeamLoadPhase.ready,
       members: members,
       tasks: tasks,
       rootSessionId: 'root-a',
+      enabled: enabled,
+      modeToggleAvailable: modeToggleAvailable,
+      failure: failure,
+    );
+
+/// 0.3.0 形状快照:无 members、模式开关可用。
+TeamSnapshot _modeSnapshot({
+  bool enabled = true,
+  List<TeamTask> tasks = const [],
+  String? failure,
+}) =>
+    _readySnapshot(
+      members: const [],
+      tasks: tasks,
+      enabled: enabled,
+      modeToggleAvailable: true,
+      failure: failure,
     );
 
 Future<void> _pumpEntry(WidgetTester tester, _FakeTeamStore store) async {
@@ -166,8 +170,7 @@ void main() {
     expect(find.text('还没有共享任务'), findsOneWidget);
   });
 
-  testWidgets('任务卡:状态 chip/负责人/阻塞行 + 主动作分发(complete 带 revision)',
-      (tester) async {
+  testWidgets('任务板只读:任务卡渲染但无任何动作入口', (tester) async {
     final store = _FakeTeamStore(_readySnapshot(tasks: [
       const TeamTask(
         id: 'task-3',
@@ -179,113 +182,115 @@ void main() {
         writeScopes: [],
         ownerName: 'coder',
       ),
-    ]));
-    await _openPanel(tester, store);
-    expect(find.text('实现导出'), findsOneWidget);
-    expect(find.text('进行中'), findsOneWidget);
-    expect(find.text('负责人 coder'), findsOneWidget);
-    expect(find.text('被 2 个任务阻塞'), findsOneWidget);
-    await tester.ensureVisible(
-        find.byKey(const ValueKey('team-task-task-3-complete')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('team-task-task-3-complete')));
-    await tester.pump();
-    expect(store.taskActions.single.taskId, 'task-3');
-    expect(store.taskActions.single.revision, 5);
-    expect(store.taskActions.single.action, 'complete');
-  });
-
-  testWidgets('pending 未就绪任务:无领取按钮,依赖提示可见', (tester) async {
-    final store = _FakeTeamStore(_readySnapshot(tasks: [
-      const TeamTask(
-        id: 'task-9',
-        revision: 1,
-        subject: '被挡住的任务',
-        status: 'pending',
-        ready: false,
-      ),
-    ]));
-    await _openPanel(tester, store);
-    expect(find.text('依赖未满足'), findsOneWidget);
-    expect(find.byKey(const ValueKey('team-task-task-9-claim')), findsNothing);
-  });
-
-  testWidgets('ready 的 pending 任务:领取按钮分发 claim', (tester) async {
-    final store = _FakeTeamStore(_readySnapshot(tasks: [
-      const TeamTask(
-          id: 'task-4', revision: 2, subject: '待领取', description: '', status: 'pending'),
-    ]));
-    await _openPanel(tester, store);
-    final claim = find.byKey(const ValueKey('team-task-task-4-claim'));
-    await tester.ensureVisible(claim);
-    await tester.pumpAndSettle();
-    await tester.tap(claim);
-    await tester.pump();
-    expect(store.taskActions.single.action, 'claim');
-    expect(store.taskActions.single.revision, 2);
-  });
-
-  testWidgets('新建表单:空标题拦截;填标题后创建分发', (tester) async {
-    final store = _FakeTeamStore(_readySnapshot());
-    await _openPanel(tester, store);
-    await tester.tap(find.byKey(const ValueKey('team-new-task')));
-    await tester.pump();
-    // 空标题:拦截且不分发。
-    final submit = find.byKey(const ValueKey('team-create-submit'));
-    await tester.ensureVisible(submit);
-    await tester.pumpAndSettle();
-    await tester.tap(submit);
-    await tester.pump();
-    expect(store.created, isEmpty);
-    final subjectField = find.byKey(const ValueKey('team-create-subject'));
-    await tester.enterText(subjectField, '新任务甲');
-    await tester.ensureVisible(submit);
-    await tester.pumpAndSettle();
-    await tester.tap(submit);
-    await tester.pump();
-    expect(store.created.single['subject'], '新任务甲');
-  });
-
-  testWidgets('冲突回执:toast 提示且不炸', (tester) async {
-    final store = _FakeTeamStore(_readySnapshot(tasks: [
-      const TeamTask(
-          id: 'task-5', revision: 3, subject: '会被抢的任务', status: 'in_progress'),
-    ]));
-    store.nextResult = const TeamActionResult(
-      ok: false,
-      conflict: true,
-      message: '任务已被他人更新,已重新加载',
-    );
-    await _openPanel(tester, store);
-    final complete = find.byKey(const ValueKey('team-task-task-5-complete'));
-    await tester.ensureVisible(complete);
-    await tester.pumpAndSettle();
-    await tester.tap(complete);
-    await tester.pump();
-    expect(store.taskActions.single.action, 'complete');
-    expect(find.text('任务已被他人更新,已重新加载'), findsOneWidget);
-  });
-
-  testWidgets('completed 任务:重开主动作 + 溢出菜单含删除/改派/编辑', (tester) async {
-    final store = _FakeTeamStore(_readySnapshot(tasks: [
       const TeamTask(
           id: 'task-6', revision: 4, subject: '已完成任务', description: '', status: 'completed'),
     ]));
     await _openPanel(tester, store);
-    expect(find.byKey(const ValueKey('team-task-task-6-reopen')), findsOneWidget);
-    final menu = find.byKey(const ValueKey('team-task-menu-task-6'));
-    await tester.ensureVisible(menu);
+    // 只读信息仍渲染。
+    expect(find.text('实现导出'), findsOneWidget);
+    expect(find.text('进行中'), findsOneWidget);
+    expect(find.text('负责人 coder'), findsOneWidget);
+    expect(find.text('被 2 个任务阻塞'), findsOneWidget);
+    // 动作入口全部不存在(0.1.7-alpha.2 任务板只读)。
+    expect(find.byKey(const ValueKey('team-new-task')), findsNothing);
+    expect(find.byKey(const ValueKey('team-create-form')), findsNothing);
+    expect(find.byKey(const ValueKey('team-task-task-3-complete')), findsNothing);
+    expect(find.byKey(const ValueKey('team-task-task-6-reopen')), findsNothing);
+    expect(find.byKey(const ValueKey('team-task-task-9-claim')), findsNothing);
+    expect(find.byKey(const ValueKey('team-task-menu-task-3')), findsNothing);
+  });
+
+  // ── 0.3.0 模式开关(web client-ui-agent-team TeamModeToggle 对齐)──────
+
+  testWidgets('开启态:chip「开启」+ 开关行 + 说明 + 任务板;关闭直接调用(未开始对话)', (tester) async {
+    final store = _FakeTeamStore(_modeSnapshot(tasks: const [
+      TeamTask(id: 't1', revision: 1, subject: '共享任务一', status: 'pending'),
+    ]));
+    await _openPanel(tester, store);
+    expect(find.byKey(const ValueKey('team-mode-chip')), findsOneWidget);
+    expect(find.text('开启'), findsOneWidget);
+    expect(find.byKey(const ValueKey('team-mode-row')), findsOneWidget);
+    expect(find.text('开启智能体团队协作'), findsOneWidget);
+    expect(find.text('任务板'), findsOneWidget);
+    expect(find.text('共享任务一'), findsOneWidget);
+    // 0.3.0 无 members:计数只显任务数。
+    expect(find.text('1'), findsOneWidget);
+    final toggle = tester.widget<Switch>(
+        find.byKey(const ValueKey('team-mode-switch')));
+    expect(toggle.value, isTrue);
+    await tester.tap(find.byKey(const ValueKey('team-mode-switch')));
     await tester.pumpAndSettle();
-    await tester.tap(menu);
+    // 未开始对话 → 不弹确认,直接调用并翻转。
+    expect(find.byKey(const ValueKey('team-disable-confirm')), findsNothing);
+    expect(store.setEnabledCalls, <bool>[false]);
+    expect(find.text('关闭'), findsOneWidget);
+    expect(find.byKey(const ValueKey('team-disabled-hint')), findsOneWidget);
+    expect(find.text('任务板'), findsNothing, reason: '关闭即无团队活动');
+  });
+
+  testWidgets('关闭态:chip「关闭」+ 已关闭占位;开启直接调用并翻转', (tester) async {
+    final store = _FakeTeamStore(_modeSnapshot(enabled: false));
+    await _openPanel(tester, store);
+    expect(find.text('关闭'), findsOneWidget);
+    expect(find.byKey(const ValueKey('team-disabled-hint')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('team-mode-switch')));
     await tester.pumpAndSettle();
-    expect(find.text('编辑'), findsOneWidget);
-    expect(find.text('改派'), findsOneWidget);
-    expect(find.text('删除'), findsOneWidget);
-    await tester.tap(find.text('删除'));
+    expect(store.setEnabledCalls, <bool>[true]);
+    expect(find.text('开启'), findsOneWidget);
+    expect(find.byKey(const ValueKey('team-disabled-hint')), findsNothing);
+    expect(find.text('任务板'), findsOneWidget);
+  });
+
+  testWidgets('对话已开始时关闭:弹确认框;取消不调用,确认后调用', (tester) async {
+    final store = _FakeTeamStore(_modeSnapshot())
+      ..conversationStarted = true;
+    await _openPanel(tester, store);
+    await tester.tap(find.byKey(const ValueKey('team-mode-switch')));
     await tester.pumpAndSettle();
-    // 确认对话框 → 确认。
-    await tester.tap(find.byKey(const ValueKey('team-delete-confirm-task-6')));
-    await tester.pump();
-    expect(store.taskActions.single.action, 'delete');
+    expect(find.byKey(const ValueKey('team-disable-confirm')), findsOneWidget);
+    expect(find.text('关闭智能体团队协作？'), findsOneWidget);
+    expect(store.setEnabledCalls, isEmpty, reason: '确认前不写入');
+    await tester.tap(find.byKey(const ValueKey('team-disable-cancel')));
+    await tester.pumpAndSettle();
+    expect(store.setEnabledCalls, isEmpty);
+    expect(find.text('开启'), findsOneWidget, reason: '取消后状态不变');
+    // 再关一次并确认。
+    await tester.tap(find.byKey(const ValueKey('team-mode-switch')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('team-disable-ok')));
+    await tester.pumpAndSettle();
+    expect(store.setEnabledCalls, <bool>[false]);
+    expect(find.text('关闭'), findsOneWidget);
+  });
+
+  testWidgets('保存失败:内联报错(web mode.failed),开关仍在可重试', (tester) async {
+    final store = _FakeTeamStore(_modeSnapshot())
+      ..setEnabledError = Exception('boom');
+    await _openPanel(tester, store);
+    await tester.tap(find.byKey(const ValueKey('team-mode-switch')));
+    await tester.pumpAndSettle();
+    expect(store.setEnabledCalls, <bool>[false]);
+    expect(find.byKey(const ValueKey('team-mode-error')), findsOneWidget);
+    expect(find.textContaining('boom'), findsOneWidget);
+    // 不做乐观假翻;开关回到可用状态供重试。
+    final toggle = tester.widget<Switch>(
+        find.byKey(const ValueKey('team-mode-switch')));
+    expect(toggle.value, isTrue);
+    expect(toggle.onChanged, isNotNull);
+  });
+
+  testWidgets('failure(任务记录无效)以 attention 行呈现', (tester) async {
+    final store = _FakeTeamStore(_modeSnapshot(failure: 'tasks[3]: bad status'));
+    await _openPanel(tester, store);
+    expect(find.byKey(const ValueKey('team-failure')), findsOneWidget);
+    expect(find.text('任务记录无效：tasks[3]: bad status'), findsOneWidget);
+  });
+
+  testWidgets('无模式开关的快照(旧宿主/旧形状/子会话焦点):无 chip 无开关行', (tester) async {
+    final store = _FakeTeamStore(_readySnapshot());
+    await _openPanel(tester, store);
+    expect(find.byKey(const ValueKey('team-mode-chip')), findsNothing);
+    expect(find.byKey(const ValueKey('team-mode-row')), findsNothing);
+    expect(find.text('任务板'), findsOneWidget);
   });
 }

@@ -134,14 +134,18 @@ void main() {
 
 
   testWidgets('分组收起与「展开其余」状态跨卸载恢复', (tester) async {
-    tester.view.physicalSize = const Size(800, 900);
+    // 视口要够高:全展开(甲组 8 行 + 展开钮 + 三组头 + 未分组行)须
+    // 同时在视口内,ListView.builder 不构建屏幕外的条目。
+    tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    // 两组各 8 条,超过默认折叠线 5 条 → 有「展开其余」钮可点。
+    // 两组各 8 条,超过默认折叠线 5 条 → 展开后有「展开其余」钮可点;
+    // 另有一条未分组会话(未分组桶不是目录,默认展开)。
     final sessions = [
       for (var i = 0; i < 8; i++) _s('a$i'),
       for (var i = 0; i < 8; i++) _s('b$i'),
+      _s('u0'),
     ];
     final ctrl = StreamController<List<SessionSummary>>.broadcast();
     final ws = _FakeWsStore();
@@ -164,28 +168,40 @@ void main() {
       _ws('wb', '乙组', [for (var i = 0; i < 8; i++) 'b$i']),
     ]);
     await tester.pumpAndSettle();
-    expect(find.text('a0'), findsOneWidget); // 默认组内前 5 条可见
-    expect(find.text('a5'), findsNothing);
+    // 目录初始收起;未分组桶默认展开。
+    expect(find.text('a0'), findsNothing);
+    expect(find.text('b0'), findsNothing);
+    expect(find.text('u0'), findsOneWidget);
 
-    // 展开甲组其余 → a5 可见;收起乙组 → b0 不可见。
+    // 点开甲组 → 组内前 5 条可见;「展开其余」补全 a5。
+    await tester.tap(find.text('甲组'));
+    await tester.pumpAndSettle();
+    expect(find.text('a0'), findsOneWidget);
+    expect(find.text('a5'), findsNothing);
     await tester.tap(find.textContaining('展开其余').first);
     await tester.pumpAndSettle();
     expect(find.text('a5'), findsOneWidget);
-    await tester.tap(find.text('乙组'));
-    await tester.pumpAndSettle();
-    expect(find.text('b0'), findsNothing);
 
-    // 卸载(抽屉关闭)+ 重挂:两种状态都恢复。
+    // 收起未分组桶 → u0 不可见。
+    await tester.tap(find.text('未分组'));
+    await tester.pumpAndSettle();
+    expect(find.text('u0'), findsNothing);
+
+    // 卸载(抽屉关闭)+ 重挂:三种状态都恢复。
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox())));
     await tester.pump();
     await tester.pumpWidget(browser());
     await tester.pumpAndSettle();
     expect(find.text('a5'), findsOneWidget, reason: '「展开其余」须跨卸载保留');
-    expect(find.text('b0'), findsNothing, reason: '整组收起须跨卸载保留');
+    expect(find.text('b0'), findsNothing, reason: '目录默认收起须跨卸载保留');
+    expect(find.text('u0'), findsNothing, reason: '未分组收起须跨卸载保留');
 
-    // 再点乙组组头 → 重新展开(记忆同步写回,非单向)。
+    // 再点组头 → 重新展开(记忆同步写回,非单向)。
     await tester.tap(find.text('乙组'));
     await tester.pumpAndSettle();
     expect(find.text('b0'), findsOneWidget);
+    await tester.tap(find.text('未分组'));
+    await tester.pumpAndSettle();
+    expect(find.text('u0'), findsOneWidget);
   });
 }

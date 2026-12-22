@@ -1,0 +1,384 @@
+{
+  "module": "frame-forwarding",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "FrameForwardingEvent": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "snapshot"
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "rx": {
+                    "type": "string"
+                  },
+                  "sequence": {
+                    "description": "Increases with every state the Host publishes; within one subscription a higher number is newer.",
+                    "type": "number"
+                  },
+                  "channel": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "const": "idle"
+                          }
+                        },
+                        "required": [
+                          "state"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "const": "connected"
+                          },
+                          "connectionId": {
+                            "type": "number"
+                          },
+                          "viewportVersion": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "connectionId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "const": "closed"
+                          },
+                          "cause": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "const": "failed"
+                              },
+                              {
+                                "type": "string",
+                                "const": "closed"
+                              },
+                              {
+                                "type": "string",
+                                "const": "lost"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "cause",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "rx",
+                  "sequence",
+                  "channel"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "channels"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "state"
+            },
+            "rx": {
+              "type": "string"
+            },
+            "sequence": {
+              "description": "Increases with every state the Host publishes; within one subscription a higher number is newer.",
+              "type": "number"
+            },
+            "channel": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "idle"
+                    }
+                  },
+                  "required": [
+                    "state"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "connected"
+                    },
+                    "connectionId": {
+                      "type": "number"
+                    },
+                    "viewportVersion": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "connectionId"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "closed"
+                    },
+                    "cause": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "failed"
+                        },
+                        {
+                          "type": "string",
+                          "const": "closed"
+                        },
+                        {
+                          "type": "string",
+                          "const": "lost"
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "cause",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "rx",
+            "sequence",
+            "channel"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "error"
+            },
+            "rx": {
+              "type": "string"
+            },
+            "connectionId": {
+              "type": "number"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "presentation"
+                },
+                {
+                  "type": "string",
+                  "const": "producer"
+                }
+              ]
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "rx",
+            "connectionId",
+            "source",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "FrameRxId": {
+      "type": "string"
+    },
+    "FrameForwardingViewport": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "deviceScaleFactor": {
+          "type": "number"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "version",
+        "width",
+        "height",
+        "deviceScaleFactor",
+        "visible"
+      ],
+      "additionalProperties": false
+    },
+    "FrameForwardingViewportArgs": {
+      "type": "object",
+      "properties": {
+        "rx": {
+          "type": "string"
+        },
+        "viewport": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            },
+            "deviceScaleFactor": {
+              "type": "number"
+            },
+            "visible": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "version",
+            "width",
+            "height",
+            "deviceScaleFactor",
+            "visible"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "rx",
+        "viewport"
+      ],
+      "additionalProperties": false
+    },
+    "FrameViewportResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "applied": {
+              "type": "boolean",
+              "const": true
+            },
+            "connectionId": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "applied",
+            "connectionId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "applied": {
+              "type": "boolean",
+              "const": false
+            },
+            "reason": {
+              "type": "string",
+              "const": "no-producer"
+            }
+          },
+          "required": [
+            "applied",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "applied": {
+              "type": "boolean",
+              "const": false
+            },
+            "reason": {
+              "type": "string",
+              "const": "stale-viewport"
+            },
+            "currentVersion": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "applied",
+            "reason",
+            "currentVersion"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

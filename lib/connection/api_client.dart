@@ -77,7 +77,9 @@ const Map<String, String> _methodMap = <String, String>{
   RpcMethods.sessionSearch: 'session/search',
   RpcMethods.sessionSelectModel: 'session/selectModel',
   RpcMethods.sessionHistory: 'session/page',
-  RpcMethods.sessionModels: 'session/modelCatalog',
+  // dsh 0.2.3-alpha.3:模型目录自 session/modelCatalog 迁入 settings
+  // 控制器的 models 命名空间(值形状 ModelCatalog 逐键未变,归一照旧)。
+  RpcMethods.sessionModels: 'models/catalog',
   RpcMethods.workspaceCreate: 'workspace/create',
   RpcMethods.workspaceRename: 'workspace/rename',
   RpcMethods.workspaceDelete: 'workspace/delete',
@@ -97,7 +99,9 @@ const Map<String, String> _methodMap = <String, String>{
   RpcMethods.skillList: 'skills/list',
   RpcMethods.subagentList: 'subagents/list',
   RpcMethods.subagentPrompt: 'subagents/prompt',
-  RpcMethods.subagentInterrupt: 'subagents/interruptByParent',
+  // dsh 0.2.1-rc.2:interruptByParent(child,parent,mode) → interruptByUser
+  // (child);用户侧中断只寻址目标会话。
+  RpcMethods.subagentInterrupt: 'subagents/interruptByUser',
   RpcMethods.subagentHistory: 'session/page',
   RpcMethods.agentPresetList: 'agentPresets/list',
   RpcMethods.agentPresetRead: 'agentPresets/read',
@@ -114,8 +118,10 @@ const Map<String, String> _methodMap = <String, String>{
   RpcMethods.hostPickDirectory: 'directoryPicker/pick',
   RpcMethods.hostListDirectory: 'directoryPicker/list',
   RpcMethods.hostCreateDirectory: 'directoryPicker/createDirectory',
-  RpcMethods.hostOpenPath: 'session/openWorkspacePath',
-  RpcMethods.hostDescribe: 'session/modelCatalog',
+  // dsh 0.2.3-alpha.3:原生桌面文件操作整体迁至 desktopFiles 命名空间
+  // (参数与结果逐键不变:{path, action?:'reveal', application?})。
+  RpcMethods.hostOpenPath: 'desktopFiles/open',
+  RpcMethods.hostDescribe: 'models/catalog',
 };
 
 /// payload 包 {request:...} 的方法集。
@@ -170,11 +176,12 @@ Map<String, dynamic> alphaWireArgs(String method, Map<String, dynamic> payload) 
       return const <String, dynamic>{'args': <String, dynamic>{}};
     case RpcMethods.sessionHistory:
       // {sessionId,maxMessages,beforeSeq} + store 注入的 throughSeq → page。
+      // throughSeq 缺席即不上 wire(0.3.0 起可选;null 会被 zod number 拒)。
       return <String, dynamic>{
         'args': <String, dynamic>{
           'request': <String, dynamic>{
             'address': <String, dynamic>{'kind': 'session', 'sessionId': payload['sessionId']},
-            'throughSeq': payload['throughSeq'],
+            if (payload['throughSeq'] != null) 'throughSeq': payload['throughSeq'],
             if (payload['beforeSeq'] != null) 'beforeSeq': payload['beforeSeq'],
             if (payload['maxMessages'] != null) 'maxMessages': payload['maxMessages'],
           },
@@ -191,7 +198,7 @@ Map<String, dynamic> alphaWireArgs(String method, Map<String, dynamic> payload) 
               'childSessionId': payload['childSessionId'],
               'mode': payload['mode'],
             },
-            'throughSeq': payload['throughSeq'],
+            if (payload['throughSeq'] != null) 'throughSeq': payload['throughSeq'],
             if (payload['beforeSeq'] != null) 'beforeSeq': payload['beforeSeq'],
             if (payload['maxMessages'] != null) 'maxMessages': payload['maxMessages'],
           },
@@ -203,11 +210,10 @@ Map<String, dynamic> alphaWireArgs(String method, Map<String, dynamic> payload) 
       };
     case RpcMethods.subagentInterrupt:
       return <String, dynamic>{
-        'args': <String, dynamic>{
-          'childSessionId': payload['childSessionId'],
-          'parentSessionId': payload['parentSessionId'],
-          'mode': 'continuable',
-        },
+        // 0.2.1-rc.2 起 subagents/interruptByUser 只寻址目标会话:参数仅
+        // childSessionId(parentSessionId/mode 已从参数描述符删除,不再上
+        // wire);store 调用面签名未变(parent 仅是调用方上下文)。
+        'args': <String, dynamic>{'childSessionId': payload['childSessionId']},
       };
     case RpcMethods.agentPresetSelect:
       return <String, dynamic>{
@@ -288,6 +294,9 @@ const Set<String> _idempotentReads = <String>{
   // Agent Teams 快照读(dsh 0.1.5 experimental opt-in;无副作用,
   // 瞬态自愈同款)。
   'agentTeams/view',
+  // 会话工作区文本文件分页读(0.2.1 workspaceFiles/*;只读无副作用,
+  // 文件查看器的每一页都允许瞬态补发)。
+  'workspaceFiles/read',
 };
 
 /// 载波错误是否瞬态(可安全重试):socket 层失败(拔线/连接被重置)、
@@ -305,6 +314,32 @@ bool _isTransientCarrier(CarrierError e) {
 
 /// 幂等读瞬态重试的退避间隔。
 const Duration _kTransientRetryDelay = Duration(milliseconds: 350);
+
+/// 内置预设 id(与 agent_preset_store.builtinPresetCopy 的 keys 同源;
+/// code/ptc 两键并存 —— 0.1.2-alpha 起 shipped id 改名 ptc;connection 层
+/// 不反向 import sessions,改动需两处同步)。
+const Set<String> _kBuiltinPresetIds = {
+  'standard',
+  'code',
+  'ptc',
+  'minimal',
+  'cordis',
+};
+
+/// roster 条目 → 生成模型形状(0.1.7 兼容补形,见 alphaNormalizeValue):
+/// optional string 键 null 摘键;trust 缺失按 id 推内置 'system'/'user'。
+Map<String, dynamic> _presetEntryForModel(Map<String, dynamic> p) {
+  final out = <String, dynamic>{...p};
+  for (final k in const ['name', 'description', 'broken']) {
+    if (out[k] == null) out.remove(k);
+  }
+  if (out['trust'] == null) {
+    final id = out['id'];
+    out['trust'] =
+        id is String && _kBuiltinPresetIds.contains(id) ? 'system' : 'user';
+  }
+  return out;
+}
 
 /// 响应值归一:alpha 裸形状 → 生成模型 fromJson 同形。
 /// [method] 为**旧**方法名(store 调用面)。
@@ -339,11 +374,34 @@ dynamic alphaNormalizeValue(String method, dynamic value) {
       }
       return value;
     case RpcMethods.agentPresetList:
-      // alpha roster = {presets, authorable}(快照 AgentPresetRoster 佐证);
-      // 生成模型(rc.2)多要一个 hasDocument(App 无消费方,用 authorable
-      // 补形)。已含键直通。
-      if (value is Map<String, dynamic> && !value.containsKey('hasDocument')) {
-        return <String, dynamic>{...value, 'hasDocument': value['authorable'] == true};
+      // roster 形状三代:生成模型(rc.2)= {presets, authorable, hasDocument},
+      // 条目必填 trust(Object);0.1.6 宿主 = {presets, authorable,
+      // modeSelectionEnabled}(trust = 'system'|'user');0.1.7-rc.2 起 =
+      // {presets} 一键到底,条目 required 仅 id/isDefault —— trust/authorable
+      // 概念整体退役(快照 AgentPresetRoster,additionalProperties:false;
+      // 2026-10-01 活体:信任字段缺失时条目 trust 裸 Object 收 null,报
+      // 「预设目录加载失败: type 'Null' is not a subtype of 'Object'」)。
+      // 已含键直通(0.1.6 旧宿主/测试假主机);缺失补形:
+      // - 条目 trust → id 命中内置四件套给 'system'(presetDisplayName 的
+      //   内置文案判定 = trust=='system' 且 id 命中;与
+      //   agent_preset_store.builtinPresetCopy 同源,改动需两处同步),
+      //   否则 'user';
+      // - authorable/hasDocument → false(0.1.7 预设编辑面收窄,read/copy/
+      //   deletePreset 均退役;App 无消费方,仅为过模型必填);
+      // - 条目 optional string 键值为 null 时摘键 —— 模型 containsKey
+      //   守卫后直接 as String,null 值照炸。
+      if (value is Map<String, dynamic>) {
+        return <String, dynamic>{
+          ...value,
+          if (value['presets'] is List)
+            'presets': [
+              for (final p in value['presets'] as List)
+                if (p is Map<String, dynamic>) _presetEntryForModel(p) else p,
+            ],
+          if (!value.containsKey('authorable')) 'authorable': false,
+          if (!value.containsKey('hasDocument'))
+            'hasDocument': value['authorable'] == true,
+        };
       }
       return value;
     case RpcMethods.agentPresetSelect:
@@ -589,12 +647,17 @@ class ApiClient {
     }
     req.headers.contentType = ContentType.json;
     _applyAuth(req);
-    req.write(jsonEncode(<String, dynamic>{
+    // 显式 Content-Length:大 payload(带图 prompt,base64 MB 级)不设长度
+    // 会走 chunked 编码,宿主对大 chunked body 报 boundary validation
+    // (2026-09-21 活体:同 payload curl 带 Content-Length OK、chunked 炸)。
+    final bodyBytes = utf8.encode(jsonEncode(<String, dynamic>{
       'type': 'client-request',
       'rpcId': rpcId,
       'method': endpoint,
       'payload': wirePayload,
     }));
+    req.contentLength = bodyBytes.length;
+    req.add(bodyBytes);
     final res = await req.close();
     final body = await res.transform(utf8.decoder).join();
     if (res.statusCode != 200) {

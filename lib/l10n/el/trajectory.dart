@@ -22,19 +22,16 @@ class TrajectoryEl implements TrajectoryL10n {
   String get expandAll => 'Ανάπτυξη όλων';
 
   @override
-  String get searchHint =>
-      'Αναζήτηση (τύπος/περίληψη)';
+  String get searchHint => 'Αναζήτηση (τύπος/περίληψη)';
 
   @override
   String get clearFilter => 'Καθαρισμός';
 
   @override
-  String get emptyEvents =>
-      'Δεν υπάρχουν συμβάντα πορείας ακόμη';
+  String get emptyEvents => 'Δεν υπάρχουν συμβάντα πορείας ακόμη';
 
   @override
-  String get noMatchingEvents =>
-      'Κανένα συμβάν δεν ταιριάζει';
+  String get noMatchingEvents => 'Κανένα συμβάν δεν ταιριάζει';
 
   @override
   String get loadingOlder => 'Φόρτωση…';
@@ -55,13 +52,11 @@ class TrajectoryEl implements TrajectoryL10n {
   String get statusEnded => 'Ολοκληρώθηκε';
 
   @override
-  String rowCount(int rows) =>
-      rows == 1 ? '1 γραμμή' : '$rows γραμμές';
+  String rowCount(int rows) => rows == 1 ? '1 γραμμή' : '$rows γραμμές';
 
   @override
-  String betweenEvents(int count) => count == 1
-      ? 'Συμβάν εκτός γύρου (1)'
-      : 'Συμβάντα εκτός γύρων ($count)';
+  String betweenEvents(int count) =>
+      count == 1 ? 'Συμβάν εκτός γύρου (1)' : 'Συμβάντα εκτός γύρων ($count)';
 
   @override
   String jsonTruncated(int chars) =>
@@ -81,8 +76,7 @@ class TrajectoryEl implements TrajectoryL10n {
   String get rawJsonLabel => 'Ακατέργαστο JSON';
 
   @override
-  String get copiedFullJson =>
-      'Ολόκληρο το JSON αντιγράφηκε';
+  String get copiedFullJson => 'Ολόκληρο το JSON αντιγράφηκε';
 
   @override
   String get copyAllLabel => 'Αντιγραφή όλων';
@@ -112,43 +106,35 @@ class TrajectoryEl implements TrajectoryL10n {
   String get workflowMemberFallback => 'Μέλος';
 
   @override
-  String get turnAbortedTitle =>
-      'Ο γύρος σταμάτησε';
+  String get turnAbortedTitle => 'Ο γύρος σταμάτησε';
 
   @override
-  String get maxTokensTitle =>
-      'Η έξοδος έφτασε το όριο μήκους';
+  String get maxTokensTitle => 'Η έξοδος έφτασε το όριο μήκους';
 
   @override
-  String get sessionInterruptedTitle =>
-      'Η συνεδρία διακόπηκε απρόσμενα';
+  String get sessionInterruptedTitle => 'Η συνεδρία διακόπηκε απρόσμενα';
 
   @override
   String get hostCrashedDetail =>
       'Ο υπολογιστής τερματίστηκε ανώμαλα· ο γύρος δεν έκλεισε κανονικά';
 
   @override
-  String get abortedByUser =>
-      'Σταμάτησε από τον χρήστη';
+  String get abortedByUser => 'Σταμάτησε από τον χρήστη';
 
   @override
-  String get abortedByParent =>
-      'Σταμάτησε από τη γονική συνεδρία';
+  String get abortedByParent => 'Σταμάτησε από τη γονική συνεδρία';
 
   @override
   String get hookStopped => 'Σταμάτησε από hook';
 
   @override
-  String hookStoppedReason(String reason) =>
-      'Σταμάτησε από hook: $reason';
+  String hookStoppedReason(String reason) => 'Σταμάτησε από hook: $reason';
 
   @override
-  String get sessionDisposedDetail =>
-      'Η συνεδρία αποδεσμεύτηκε';
+  String get sessionDisposedDetail => 'Η συνεδρία αποδεσμεύτηκε';
 
   @override
-  String get turnFailedFallback =>
-      'Ο γύρος απέτυχε';
+  String get turnFailedFallback => 'Ο γύρος απέτυχε';
 
   @override
   String get untitledTodo => '(χωρίς τίτλο)';
@@ -192,23 +178,19 @@ class TrajectoryEl implements TrajectoryL10n {
       '(queue-item-not-found)';
 
   @override
-  String get errCancelled =>
-      'Η ενέργεια ακυρώθηκε (cancelled)';
+  String get errCancelled => 'Η ενέργεια ακυρώθηκε (cancelled)';
 
   @override
   String get errInternal =>
       'Εσωτερικό σφάλμα· δοκιμάστε ξανά αργότερα (internal)';
 
   @override
-  String get errSendFailedFallback =>
-      'Αποτυχία αποστολής';
+  String get errSendFailedFallback => 'Αποτυχία αποστολής';
 
   @override
-  String errSendFailedCode(String code) =>
-      'Αποτυχία αποστολής ($code)';
+  String errSendFailedCode(String code) => 'Αποτυχία αποστολής ($code)';
 
   static String _turns(int n) => n == 1 ? '1 γύρος' : '$n γύροι';
 
-  static String _between(int n) =>
-      n == 1 ? '1 εκτός γύρου' : '$n εκτός γύρων';
+  static String _between(int n) => n == 1 ? '1 εκτός γύρου' : '$n εκτός γύρων';
 }

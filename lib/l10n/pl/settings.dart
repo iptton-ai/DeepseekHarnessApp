@@ -47,12 +47,10 @@ class SettingsPl implements SettingsL10n {
   String get noProviders => 'Brak dostępnych dostawców';
 
   @override
-  String reloadFailed(String detail) =>
-      'Nie udało się odświeżyć: $detail';
+  String reloadFailed(String detail) => 'Nie udało się odświeżyć: $detail';
 
   @override
-  String operationFailed(String detail) =>
-      'Operacja nieudana: $detail';
+  String operationFailed(String detail) => 'Operacja nieudana: $detail';
 
   @override
   String get conflictReloaded =>
@@ -125,13 +123,13 @@ class SettingsPl implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Dane uwierzytelniające parowania „$name” zostaną usunięte; bieżące '
-          'połączenie przełączy się na innego sparowanego hosta. Tej operacji '
-          'nie można cofnąć.';
+      'połączenie przełączy się na innego sparowanego hosta. Tej operacji '
+      'nie można cofnąć.';
 
   @override
   String removeHostInactiveBody(String name) =>
       'Dane uwierzytelniające parowania „$name” zostaną usunięte. '
-          'Tej operacji nie można cofnąć.';
+      'Tej operacji nie można cofnąć.';
 
   @override
   String get delete => 'Usuń';
@@ -160,21 +158,6 @@ class SettingsPl implements SettingsL10n {
   @override
   String get notSet => 'Nie ustawiono';
 
-  @override
-  String get openConfigFile => 'Otwórz plik konfiguracji';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (otworzy się w edytorze na komputerze)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'Na tym hoście nie ma pliku konfiguracji do otwarcia';
-
-  @override
-  String get openConfigRequested =>
-      'Wysłano żądanie otwarcia pliku konfiguracji';
-
   // ---- 风险确认 ----
   @override
   String get dangerConfirmTitle => 'Potwierdzenie ryzyka: pełny dostęp';
@@ -182,9 +165,9 @@ class SettingsPl implements SettingsL10n {
   @override
   String get dangerConfirmBody =>
       '„Pełny dostęp” (danger-full-access) daje narzędziom nieograniczony '
-          'dostęp do systemu plików i wykonywania poleceń oraz obejmuje '
-          'wszystkie sesje utworzone później. Potwierdź, że rozumiesz '
-          'i akceptujesz to ryzyko.';
+      'dostęp do systemu plików i wykonywania poleceń oraz obejmuje '
+      'wszystkie sesje utworzone później. Potwierdź, że rozumiesz '
+      'i akceptujesz to ryzyko.';
 
   @override
   String get dangerConfirmAccept => 'Rozumiem ryzyko, kontynuuj';
@@ -196,7 +179,7 @@ class SettingsPl implements SettingsL10n {
   @override
   String get credentialRefMissing =>
       'Ten dostawca nie ma powiązanej referencji danych uwierzytelniających; '
-          'nie można zapisać klucza';
+      'nie można zapisać klucza';
 
   @override
   String get keySaved => 'Klucz zapisany';
@@ -217,7 +200,7 @@ class SettingsPl implements SettingsL10n {
   String deleteProviderBody(String name, String? credentialRef) {
     final refNote = credentialRef != null
         ? ', a także powiązaną referencję danych uwierzytelniających '
-            '$credentialRef'
+              '$credentialRef'
         : '';
     return 'Konfiguracja „$name” zostanie usunięta$refNote. '
         'Tej operacji nie można cofnąć.';
@@ -274,8 +257,7 @@ class SettingsPl implements SettingsL10n {
       'Żądanie się powiodło, ale nie znaleziono użytecznych modeli';
 
   @override
-  String get availableModelsLabel =>
-      'Dostępne modele (zaznacz i zastosuj)';
+  String get availableModelsLabel => 'Dostępne modele (zaznacz i zastosuj)';
 
   @override
   String get applying => 'Stosowanie…';
@@ -293,8 +275,7 @@ class SettingsPl implements SettingsL10n {
   String get credentialsMissing => 'Brak danych uwierzytelniających';
 
   @override
-  String get credentialsNoRef =>
-      'Brak referencji danych uwierzytelniających';
+  String get credentialsNoRef => 'Brak referencji danych uwierzytelniających';
 
   @override
   String get semanticCredentialsConfigured =>
@@ -308,12 +289,12 @@ class SettingsPl implements SettingsL10n {
   @override
   String get readOnlyNotice =>
       'Bieżąca konfiguracja jest tylko do odczytu; można ją przeglądać, '
-          'ale nie zapisywać ani usuwać.';
+      'ale nie zapisywać ani usuwać.';
 
   @override
   String get privilegeNote =>
       'Dostawcy modeli i ustawienia ogólne są dostępne tylko przy lokalnym '
-          '(loopback) lub uwierzytelnionym zdalnym połączeniu desktopowym';
+      '(loopback) lub uwierzytelnionym zdalnym połączeniu desktopowym';
 
   @override
   String get retry => 'Ponów';
@@ -340,7 +321,7 @@ class SettingsPl implements SettingsL10n {
   @override
   String get unroutableWarning =>
       'Bieżący provider nie jest kierowalny: wysyłka zwróci '
-          'model-unavailable';
+      'model-unavailable';
 
   @override
   String get reasoningEffortLabel => 'Poziom rozumowania';
@@ -392,17 +373,17 @@ class SettingsPl implements SettingsL10n {
   @override
   String get welcomeBody =>
       'DshAPP to klient Flutter dla desktopowego GUI dsh w dwóch wariantach: '
-          'desktopowym i mobilnym. Desktop oferuje pełne obszary robocze '
-          'i ustawienia; mobile zoptymalizowano pod dotyk — codzienne akcje na '
-          'jedno dotknięcie; oba warianty korzystają z tych samych sesji '
-          'i konfiguracji.';
+      'desktopowym i mobilnym. Desktop oferuje pełne obszary robocze '
+      'i ustawienia; mobile zoptymalizowano pod dotyk — codzienne akcje na '
+      'jedno dotknięcie; oba warianty korzystają z tych samych sesji '
+      'i konfiguracji.';
 
   @override
   List<String> get welcomeTags => const <String>[
-        'Desktop + mobile',
-        'Synchronizacja sesji',
-        'Optymalizacja dotykowa',
-      ];
+    'Desktop + mobile',
+    'Synchronizacja sesji',
+    'Optymalizacja dotykowa',
+  ];
 
   @override
   String get connectStepEyebrow => 'Połączenia: jasne i pod kontrolą';
@@ -413,17 +394,17 @@ class SettingsPl implements SettingsL10n {
   @override
   String get connectStepBody =>
       'Połączenie lokalne (loopback) lub uwierzytelnione zdalne odblokowuje '
-          'pełne ustawienia, dane uwierzytelniające i konfigurację modeli. '
-          'Nieuwierzytelnione połączenie LAN zachowuje podstawowe funkcje '
-          'czatu, zatwierdzeń i kolejki; panele uprzywilejowane chowają się '
-          'automatycznie. Przed połączeniem upewnij się, że ufasz hostowi.';
+      'pełne ustawienia, dane uwierzytelniające i konfigurację modeli. '
+      'Nieuwierzytelnione połączenie LAN zachowuje podstawowe funkcje '
+      'czatu, zatwierdzeń i kolejki; panele uprzywilejowane chowają się '
+      'automatycznie. Przed połączeniem upewnij się, że ufasz hostowi.';
 
   @override
   List<String> get connectStepTags => const <String>[
-        'Loopback · pełne funkcje',
-        'Uwierzytelniony remote · pełne funkcje',
-        'LAN · funkcje podstawowe',
-      ];
+    'Loopback · pełne funkcje',
+    'Uwierzytelniony remote · pełne funkcje',
+    'LAN · funkcje podstawowe',
+  ];
 
   @override
   String get readyEyebrow => 'Wszystko gotowe';
@@ -434,15 +415,15 @@ class SettingsPl implements SettingsL10n {
   @override
   String get readyBody =>
       'Utwórz lub wybierz sesję i zacznij rozmowę; obszary robocze przełączasz '
-          'w panelu bocznym, a ustawienia — wygląd, połączenie i modele — '
-          'zawsze znajdziesz na dole panelu bocznego. Miłej pracy!';
+      'w panelu bocznym, a ustawienia — wygląd, połączenie i modele — '
+      'zawsze znajdziesz na dole panelu bocznego. Miłej pracy!';
 
   @override
   List<String> get readyTags => const <String>[
-        'Wybierz sesję',
-        'Przełącz obszar roboczy',
-        'Dostrajaj w każdej chwili',
-      ];
+    'Wybierz sesję',
+    'Przełącz obszar roboczy',
+    'Dostrajaj w każdej chwili',
+  ];
 
   @override
   String get onboardingBack => 'Wstecz';
@@ -464,8 +445,7 @@ class SettingsPl implements SettingsL10n {
   String get attendLater => 'Później';
 
   @override
-  String get awaitingApprovalAndAnswer =>
-      'Czeka na zatwierdzenie i odpowiedź';
+  String get awaitingApprovalAndAnswer => 'Czeka na zatwierdzenie i odpowiedź';
 
   @override
   String get awaitingApproval => 'Czeka na zatwierdzenie';
@@ -494,7 +474,7 @@ class SettingsPl implements SettingsL10n {
   @override
   String statsTurnsSteps(int turns, int steps) =>
       '$turns ${_p(turns, 'tura', 'tury', 'tur')} · '
-          '$steps ${_p(steps, 'krok', 'kroki', 'kroków')}';
+      '$steps ${_p(steps, 'krok', 'kroki', 'kroków')}';
 
   @override
   String statsLlmDuration(String duration) => 'LLM $duration';
@@ -536,4 +516,30 @@ class SettingsPl implements SettingsL10n {
 
   @override
   String get directoryEmpty => 'Ten katalog jest pusty';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Uwzględniaj myślenie i narzędzia';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Po włączeniu zaznaczanie obejmie tekst procesu myślenia i wywołań narzędzi';
+
+  // ---- widok kroków pracy ----
+  @override
+  String get transcriptViewTitle => 'Szczegóły pracy';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Wybierz, ile szczegółów wywołań narzędzi pokazywać';
+
+  @override
+  String get transcriptModeCompact => 'Kompaktowo';
+
+  @override
+  String get transcriptModeStandard => 'Standardowo';
+
+  @override
+  String get transcriptModeDetailed => 'Szczegółowo';
+
+  @override
+  String get transcriptModeVerbose => 'W pełni rozwinięte';
 }

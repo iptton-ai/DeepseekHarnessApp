@@ -132,6 +132,26 @@ void main() {
     });
   });
 
+  group('本地路径图片(web pathImages 对齐,/api/file 供图)', () {
+    test('isLocalFilePathDestination:绝对 POSIX / Windows 盘符命中,其余不命中', () {
+      expect(isLocalFilePathDestination('/Users/zxnap/work/out.png'), isTrue);
+      expect(isLocalFilePathDestination('/tmp/a b/c.png'), isTrue);
+      expect(isLocalFilePathDestination(r'C:\Users\zxnap\out.png'), isTrue);
+      expect(isLocalFilePathDestination('C:/Users/zxnap/out.png'), isTrue);
+      expect(isLocalFilePathDestination(''), isFalse);
+      expect(isLocalFilePathDestination('//host/share/a.png'), isFalse);
+      expect(isLocalFilePathDestination('assets/relative/a.png'), isFalse);
+      expect(isLocalFilePathDestination('https://cdn.example.com/a.png'), isFalse);
+    });
+
+    test('localFilePathApiPath:路径编码进 /api/file?path=', () {
+      expect(
+        localFilePathApiPath('/Users/zxnap/a b/out.png'),
+        '/api/file?path=${Uri.encodeComponent('/Users/zxnap/a b/out.png')}',
+      );
+    });
+  });
+
   group('MarkdownImageCache(覆写取回 seam,不碰网络)', () {
     test('LRU 逐出:超张数先清最旧;attach 换代清空', () async {
       final fetcher = _CountingCache();

@@ -117,6 +117,15 @@ void main() {
     final copySize = tester.getSize(find.byKey(const ValueKey('user-copy')));
     expect(copySize.width, greaterThanOrEqualTo(44));
     expect(copySize.height, greaterThanOrEqualTo(44));
+    // R1:时间 + 复制按钮在气泡**外**(气泡矩形之下),整体右对齐到气泡右缘。
+    final bubble = tester.getRect(find.byKey(const ValueKey('user-bubble')));
+    final copyRect = tester.getRect(find.byKey(const ValueKey('user-copy')));
+    final timeRect = tester.getRect(find.byKey(const ValueKey('user-time')));
+    expect(copyRect.top, greaterThanOrEqualTo(bubble.bottom));
+    expect(timeRect.top, greaterThanOrEqualTo(bubble.bottom));
+    // 整体右对齐:按钮右缘贴气泡右缘(气泡容器 margin 右 4 → 允许 ≤6px 内缩)。
+    expect(bubble.right - copyRect.right, inInclusiveRange(0, 6));
+    expect(timeRect.right, lessThanOrEqualTo(copyRect.left)); // 时间在按钮左侧
     await tester.tap(find.byKey(const ValueKey('user-copy')));
     await tester.pump();
     expect(clipboard.last, '帮我看下这个报错');

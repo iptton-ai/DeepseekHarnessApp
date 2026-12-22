@@ -31,8 +31,7 @@ class WorkspaceDa implements WorkspaceL10n {
       count == 1 ? '1 session' : '$count sessioner';
 
   @override
-  String get newSessionInGroupTooltip =>
-      'Ny session i denne gruppe';
+  String get newSessionInGroupTooltip => 'Ny session i denne gruppe';
 
   @override
   String get moreActionsTooltip => 'Flere handlinger';
@@ -50,9 +49,8 @@ class WorkspaceDa implements WorkspaceL10n {
   String get deleteAction => 'Slet';
 
   @override
-  String subagentsRunningTooltip(int count) => count == 1
-      ? '1 underagent kører'
-      : '$count underagenter kører';
+  String subagentsRunningTooltip(int count) =>
+      count == 1 ? '1 underagent kører' : '$count underagenter kører';
 
   @override
   String get collapse => 'Fold sammen';
@@ -62,8 +60,7 @@ class WorkspaceDa implements WorkspaceL10n {
       count == 1 ? 'Vis 1 mere' : 'Vis $count flere';
 
   @override
-  String get renameWorkspaceTitle =>
-      'Omdøb arbejdsområde';
+  String get renameWorkspaceTitle => 'Omdøb arbejdsområde';
 
   @override
   String get renameSessionTitle => 'Omdøb session';
@@ -78,8 +75,7 @@ class WorkspaceDa implements WorkspaceL10n {
   String get cancelAction => 'Annuller';
 
   @override
-  String deleteWorkspaceTitle(String name) =>
-      'Slet arbejdsområdet ”$name”?';
+  String deleteWorkspaceTitle(String name) => 'Slet arbejdsområdet ”$name”?';
 
   @override
   String get deleteWorkspaceBody =>
@@ -115,6 +111,6 @@ class WorkspaceDa implements WorkspaceL10n {
   @override
   String get noJobs => 'Ingen baggrundsjob';
   @override
-  String get loadFailedSessions => 'Sessionslisten er i øjeblikket utilgængelig';
-
+  String get loadFailedSessions =>
+      'Sessionslisten er i øjeblikket utilgængelig';
 }

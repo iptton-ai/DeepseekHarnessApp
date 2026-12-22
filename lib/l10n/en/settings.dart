@@ -108,13 +108,13 @@ class SettingsEn implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'This will remove the pairing credentials for "$name"; '
-          'the current connection will switch to another paired host. '
-          'This action cannot be undone.';
+      'the current connection will switch to another paired host. '
+      'This action cannot be undone.';
 
   @override
   String removeHostInactiveBody(String name) =>
       'This will remove the pairing credentials for "$name". '
-          'This action cannot be undone.';
+      'This action cannot be undone.';
 
   @override
   String get delete => 'Delete';
@@ -142,27 +142,13 @@ class SettingsEn implements SettingsL10n {
   String get notSet => 'Not set';
 
   @override
-  String get openConfigFile => 'Open configuration file';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (opens with the desktop editor)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'No configuration file to open on this host';
-
-  @override
-  String get openConfigRequested => 'Requested to open the configuration file';
-
-  @override
   String get dangerConfirmTitle => 'Risk confirmation: full access';
 
   @override
   String get dangerConfirmBody =>
       'Full access (danger-full-access) grants tools unrestricted file system '
-          'and command execution permissions, affecting all sessions created '
-          'afterwards. Confirm that you understand and accept this risk.';
+      'and command execution permissions, affecting all sessions created '
+      'afterwards. Confirm that you understand and accept this risk.';
 
   @override
   String get dangerConfirmAccept => 'I understand the risk, continue';
@@ -191,8 +177,9 @@ class SettingsEn implements SettingsL10n {
 
   @override
   String deleteProviderBody(String name, String? credentialRef) {
-    final refNote =
-        credentialRef != null ? ', and clear its credential ref $credentialRef' : '';
+    final refNote = credentialRef != null
+        ? ', and clear its credential ref $credentialRef'
+        : '';
     return 'This will delete the configuration of "$name"$refNote. '
         'This action cannot be undone.';
   }
@@ -207,7 +194,8 @@ class SettingsEn implements SettingsL10n {
   String get configuredBadge => 'Configured';
 
   @override
-  String get apiKeyHint => 'Enter a key to override (write-only, never shown in clear)';
+  String get apiKeyHint =>
+      'Enter a key to override (write-only, never shown in clear)';
 
   @override
   String get showKeyTooltip => 'Show key';
@@ -243,7 +231,8 @@ class SettingsEn implements SettingsL10n {
   String discoverFailed(String detail) => 'Fetch failed: $detail';
 
   @override
-  String get discoveredEmpty => 'Request succeeded, but no usable models were found';
+  String get discoveredEmpty =>
+      'Request succeeded, but no usable models were found';
 
   @override
   String get availableModelsLabel => 'Available models (check, then apply)';
@@ -279,7 +268,7 @@ class SettingsEn implements SettingsL10n {
   @override
   String get privilegeNote =>
       'Provider and general settings are only available on desktop-same-machine '
-          '(loopback) or authenticated remote connections';
+      '(loopback) or authenticated remote connections';
 
   @override
   String get retry => 'Retry';
@@ -352,12 +341,16 @@ class SettingsEn implements SettingsL10n {
   @override
   String get welcomeBody =>
       'DshAPP is the Flutter client for the dsh desktop GUI, in desktop and '
-          'mobile form factors. Desktop offers the full workspace and settings '
-          'capabilities; mobile is touch-optimized with everyday actions one '
-          'tap away — both share the same sessions and configuration.';
+      'mobile form factors. Desktop offers the full workspace and settings '
+      'capabilities; mobile is touch-optimized with everyday actions one '
+      'tap away — both share the same sessions and configuration.';
 
   @override
-  List<String> get welcomeTags => ['Desktop + mobile', 'Session sync', 'Touch optimized'];
+  List<String> get welcomeTags => [
+    'Desktop + mobile',
+    'Session sync',
+    'Touch optimized',
+  ];
 
   @override
   String get connectStepEyebrow => 'Connections, clear and controlled';
@@ -368,16 +361,16 @@ class SettingsEn implements SettingsL10n {
   @override
   String get connectStepBody =>
       'Loopback or authenticated remote connections unlock full settings, '
-          'credential and model configuration. Unauthenticated LAN connections '
-          'keep core chat, approval and queue capabilities; privileged panels '
-          'hide automatically. Make sure you trust the host before connecting.';
+      'credential and model configuration. Unauthenticated LAN connections '
+      'keep core chat, approval and queue capabilities; privileged panels '
+      'hide automatically. Make sure you trust the host before connecting.';
 
   @override
   List<String> get connectStepTags => [
-        'Loopback · full features',
-        'Auth remote · full features',
-        'LAN · core features',
-      ];
+    'Loopback · full features',
+    'Auth remote · full features',
+    'LAN · core features',
+  ];
 
   @override
   String get readyEyebrow => 'All set';
@@ -388,11 +381,15 @@ class SettingsEn implements SettingsL10n {
   @override
   String get readyBody =>
       'Create or pick a session to start chatting; switch workspaces from the '
-          'sidebar, and reach Settings anytime at the bottom of the sidebar to '
-          'adjust appearance, connection and models. Enjoy!';
+      'sidebar, and reach Settings anytime at the bottom of the sidebar to '
+      'adjust appearance, connection and models. Enjoy!';
 
   @override
-  List<String> get readyTags => ['Pick a session', 'Switch workspace', 'Adjust anytime'];
+  List<String> get readyTags => [
+    'Pick a session',
+    'Switch workspace',
+    'Adjust anytime',
+  ];
 
   @override
   String get onboardingBack => 'Back';
@@ -453,7 +450,8 @@ class SettingsEn implements SettingsL10n {
   String statsCacheHit(int percent) => 'cache hit $percent%';
 
   @override
-  String statsTokensIO(String input, String output) => 'in $input · out $output';
+  String statsTokensIO(String input, String output) =>
+      'in $input · out $output';
 
   @override
   String get chooseDirectory => 'Choose directory';
@@ -482,4 +480,30 @@ class SettingsEn implements SettingsL10n {
   /// `1 turn` / `3 turns` 简单复数。
   static String _count(int n, String unit) =>
       n == 1 ? '$n $unit' : '$n ${unit}s';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Include thinking and tools';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'When on, selections can include thinking process and tool call text';
+
+  // ---- transcript view (work details) ----
+  @override
+  String get transcriptViewTitle => 'Work details';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Choose how much detail to show for tool calls';
+
+  @override
+  String get transcriptModeCompact => 'Compact';
+
+  @override
+  String get transcriptModeStandard => 'Standard';
+
+  @override
+  String get transcriptModeDetailed => 'Detailed';
+
+  @override
+  String get transcriptModeVerbose => 'Verbose';
 }

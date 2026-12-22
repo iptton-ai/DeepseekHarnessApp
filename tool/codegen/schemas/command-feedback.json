@@ -1,17 +1,20 @@
 {
   "module": "command-feedback",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "SessionFeedbackRecordRequest": {
       "type": "object",
       "properties": {
         "sessionId": {
+          "description": "Live Session the remark describes.",
           "type": "string"
         },
         "text": {
+          "description": "Free-text remark; blank text is recorded as absent.",
           "type": "string"
         },
         "category": {
+          "description": "Category the human filed the remark under.",
           "anyOf": [
             {
               "type": "string",
@@ -56,12 +59,15 @@
           "type": "object",
           "properties": {
             "sessionId": {
+              "description": "Live Session the remark describes.",
               "type": "string"
             },
             "text": {
+              "description": "Free-text remark; blank text is recorded as absent.",
               "type": "string"
             },
             "category": {
+              "description": "Category the human filed the remark under.",
               "anyOf": [
                 {
                   "type": "string",
@@ -118,6 +124,7 @@
               "type": "object",
               "properties": {
                 "recorded": {
+                  "description": "The remark is appended to the Session log; flushing follows the Session's own schedule.",
                   "type": "boolean",
                   "const": true
                 }

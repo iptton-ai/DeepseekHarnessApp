@@ -115,7 +115,7 @@ class _FakeThemeHost with AlphaMuxServer {
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
     if (await handleAlphaCommon(req)) return;
-    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+    if (req.method == 'POST' && path == '/api/models/catalog') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
       await handleProbe(req, rpcId: envelope['rpcId'] as String);

@@ -1,0 +1,252 @@
+{
+  "module": "client-ui-exec-host",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "ExecHostOptionClearSelectionArgs": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "execHostOption/clearSelection:result": {},
+    "execHostOption/listDirectories:handle": {
+      "type": "string"
+    },
+    "execHostOption/listDirectories:path": {
+      "anyOf": [
+        {},
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "ExecHostOptionListDirectoriesArgs": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {},
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "handle",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "ExecHostOptionListing": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Canonical absolute path of the listed directory.",
+          "type": "string"
+        },
+        "root": {
+          "description": "Absolute root of that path in the execution host's own syntax, which roots the breadcrumb trail.",
+          "type": "string"
+        },
+        "home": {
+          "description": "Canonical home directory of the execution host: inside it the browser collapses the breadcrumb trail to a Home crumb.",
+          "type": "string"
+        },
+        "crumbs": {
+          "description": "Ancestors from that root to the listed directory, inclusive; each is a jump target.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "Basename inside the listed directory; a root crumb carries its full path.",
+                "type": "string"
+              },
+              "path": {
+                "description": "Absolute directory path on the execution host.",
+                "type": "string"
+              },
+              "hidden": {
+                "description": "Hidden by the execution host's platform convention, such as a dot-prefixed name on POSIX.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "path",
+              "hidden"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "directories": {
+          "description": "Direct subdirectories, in name order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "Basename inside the listed directory; a root crumb carries its full path.",
+                "type": "string"
+              },
+              "path": {
+                "description": "Absolute directory path on the execution host.",
+                "type": "string"
+              },
+              "hidden": {
+                "description": "Hidden by the execution host's platform convention, such as a dot-prefixed name on POSIX.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "path",
+              "hidden"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "truncated": {
+          "description": "True when the execution host cut the listing at its bound, so further subdirectories exist but are not reported.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "root",
+        "home",
+        "crumbs",
+        "directories",
+        "truncated"
+      ],
+      "additionalProperties": false
+    },
+    "execHostOption/setSelection:handle": {
+      "type": "string"
+    },
+    "execHostOption/setSelection:cwd": {
+      "type": "string"
+    },
+    "ExecHostOptionSetSelectionArgs": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cwd",
+        "handle",
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "ExecHostOptionSelection": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "Handle of {@link ExecHostOptionHost}.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Absolute directory on that execution host, which relative tool paths resolve against.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "cwd"
+      ],
+      "additionalProperties": false
+    },
+    "ExecHostOptionStateArgs": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "ExecHostOptionState": {
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "description": "Execution hosts the Session's tool calls can run on, in registration order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "handle": {
+                "description": "Execution host handle the option passes back to select the host.",
+                "type": "string"
+              },
+              "displayName": {
+                "description": "User-facing execution host name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "handle",
+              "displayName"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "selection": {
+          "description": "The Session's selection, or null while its tool calls run on the local machine.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "description": "Handle of {@link ExecHostOptionHost}.",
+                  "type": "string"
+                },
+                "cwd": {
+                  "description": "Absolute directory on that execution host, which relative tool paths resolve against.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "host",
+                "cwd"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "hosts",
+        "selection"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

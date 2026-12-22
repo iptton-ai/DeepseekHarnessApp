@@ -63,10 +63,12 @@ class HostCoordinator {
     final next = book.upsert(StoredCredentials(
       id: id,
       baseUri: success.baseUri,
-      token: success.token,
+      // 直连邀请无网关令牌(空串归一 null);钥匙随条目持久化。
+      token: success.token.isEmpty ? null : success.token,
       hostLabel: success.hostLabel,
       hostRef: success.hostRef,
       psk: success.psk,
+      directKey: success.directKey,
     ));
     await _persist(next);
     return next.active!;

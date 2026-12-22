@@ -69,25 +69,38 @@ abstract class PairingL10n {
   /// 邀请来源词:剪贴板粘贴进入。
   String get clipboardOrigin;
 
-  /// 网关地址格式错误(配对与密码登录共用)。
-  String get badAddressFormat;
+  /// 直连卡标题(dshapp-direct 邀请;不经中转网关)。
+  String get directConnectTitle;
 
-  /// 密码为空提交时的提示。
-  String get enterPassword;
+  /// 直连卡说明:`直连到 {label},不经中转网关`。
+  String directConnectHint(String label);
+
+  /// 直连卡连接按钮。
+  String get directConnectAction;
+
+  /// 直连连接失败:`直连失败: {detail}`。
+  String directConnectFailed(String detail);
+
+  /// 网关地址格式错误(手输发起与邀请配对共用)。
+  String get badAddressFormat;
 
   /// 发起配对异常:`发起配对失败: {detail}`。
   ///
   /// [detail] 为底层错误的字符串化文本,不参与翻译。
   String pairStartFailed(String detail);
 
-  /// 密码登录异常:`登录失败: {detail}`。
-  String loginFailed(String detail);
-
   /// 轮询持续失败:`轮询失败: {message}`。
   String pollFailed(String message);
 
   /// 配对码已被使用(confirmed 状态残留)提示重试。
   String get codeAlreadyUsed;
+
+  /// 配对令牌过期(网关令牌 TTL 到期)被挡回配对页的提示:`配对令牌已于 {date} 过期,请重新扫码配对`。
+  /// [date] 为 yyyy-MM-dd(本地时区),数字字形跨语言通用。
+  String tokenExpiredNotice(String date);
+
+  /// 配对令牌被网关拒绝(吊销/未绑定宿主;本地无法判定具体原因)的提示。
+  String get tokenRejectedNotice;
 
   /// 配对码已过期提示重新发起。
   String get codeExpired;
@@ -139,18 +152,6 @@ abstract class PairingL10n {
 
   /// 确认进行中的状态行。
   String get confirming;
-
-  /// 「密码登录」分隔标题。
-  String get orPasswordLogin;
-
-  /// 密码输入框 label。
-  String get passwordLabel;
-
-  /// 密码输入框 helper。
-  String get passwordHelper;
-
-  /// 密码登录提交按钮(兜底通道)。
-  String get passwordLoginFallback;
 
   /// 已配对主机切换区标题。
   String get switchPairedHost;

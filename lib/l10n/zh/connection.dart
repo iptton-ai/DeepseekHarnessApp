@@ -182,9 +182,6 @@ class ConnectionZh implements ConnectionL10n {
       '无法连接 $authority: $detail';
 
   @override
-  String connectionInterrupted(String detail) => '连接中断: $detail';
-
-  @override
   String tlsHandshakeFailed(String detail) => 'TLS 握手失败: $detail';
 
   @override
@@ -192,18 +189,6 @@ class ConnectionZh implements ConnectionL10n {
 
   @override
   String get gatewayMissingToken => '网关响应缺少令牌';
-
-  @override
-  String get wrongPassword => '密码不正确';
-
-  @override
-  String get passwordLoginDisabled => '该网关未开启密码登录,请使用配对';
-
-  @override
-  String get tooManyAttempts => '尝试过于频繁,请稍后再试';
-
-  @override
-  String gatewayHttpError(int status) => '网关错误 (HTTP $status)';
 
   @override
   String get gatewayNotJsonObject => '网关响应不是 JSON 对象';

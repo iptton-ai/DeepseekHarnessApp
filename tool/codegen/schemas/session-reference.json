@@ -1,6 +1,6 @@
 {
   "module": "session-reference",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -30,25 +30,32 @@
         "type": "object",
         "properties": {
           "mention": {
-            "type": "string"
+            "type": "string",
+            "description": "Canonical `@[label](dsh-session:…)` mention serialized into the prompt draft."
           },
           "sessionId": {
-            "type": "string"
+            "type": "string",
+            "description": "Opaque source session identity."
           },
           "label": {
-            "type": "string"
+            "type": "string",
+            "description": "Latest log-backed title, falling back to the opaque session id."
           },
           "displayTitle": {
+            "description": "Display and canonical-mention text, preferring a subagent's durable creation label over {@link label}.",
             "type": "string"
           },
           "cwd": {
+            "description": "Source session working directory, when recorded.",
             "type": "string"
           },
           "sameWorkspace": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "True when {@link SessionReferenceCandidate.cwd} is recorded and equals the requesting agent's. Hosts that only surface a distinguishing location read this instead of comparing paths they never received."
           },
           "createdAt": {
-            "type": "number"
+            "type": "number",
+            "description": "Source session creation time in Unix epoch milliseconds."
           }
         },
         "required": [

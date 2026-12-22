@@ -81,36 +81,78 @@ class _SubagentEntryButtonState extends State<SubagentEntryButton> {
 
   @override
   Widget build(BuildContext context) {
-    final catalog = _catalog;
-    final desc = _descendants;
-    final healthyRows = catalog == null
-        ? 0
-        : catalog.entries.whereType<SubagentListEntryChild>().length;
-    final count = healthyRows > desc.count ? healthyRows : desc.count;
-    // 证据驱动可见性:error / 有行 / 后代>0(loading 空表不算证据;
-    // 后代聚合来自摘要流,可先于目录到达 —— catalog 未装也渲染)。
-    final visible = desc.count > 0 ||
-        (catalog != null &&
-            (catalog.phase == SubagentCatalogPhase.error ||
-                catalog.entries.isNotEmpty));
-    if (!visible) return const SizedBox.shrink();
+    final evidence = subagentEntryEvidence(_catalog, _descendants);
+    if (!evidence.visible) return const SizedBox.shrink();
     return IconButton(
-      tooltip: desc.runningCount > 0
-          ? tr.cordis.subagentsRunning(count, desc.runningCount)
-          : tr.cordis.subagentsTotal(count),
-      onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => SubagentCatalogPage(
-          store: widget.store,
-          parentSessionId: widget.parentSessionId,
-        ),
-      )),
+      tooltip: evidence.running > 0
+          ? tr.cordis.subagentsRunning(evidence.count, evidence.running)
+          : tr.cordis.subagentsTotal(evidence.count),
+      onPressed: () => showSubagentSheet(
+        context,
+        store: widget.store,
+        parentSessionId: widget.parentSessionId,
+      ),
       icon: Badge(
-        isLabelVisible: desc.runningCount > 0,
-        label: Text('${desc.runningCount}'),
+        isLabelVisible: evidence.running > 0,
+        label: Text('${evidence.running}'),
         child: const Icon(Icons.account_tree_outlined),
       ),
     );
   }
+}
+
+/// 「子代理」入口证据(入口按钮与标题栏「更多」弹层的子代理行共用同一判定)。
+class SubagentEntryEvidence {
+  const SubagentEntryEvidence({
+    required this.visible,
+    required this.count,
+    required this.running,
+  });
+
+  /// 证据驱动可见性:error / 有行 / 后代>0(loading 空表不算证据;
+  /// 后代聚合来自会话摘要流,可先于目录到达 —— catalog 未装也可能可见)。
+  final bool visible;
+
+  /// 计数 = max(目录健康行数, 后代聚合数)。
+  final int count;
+
+  /// 运行中后代数(徽标)。
+  final int running;
+}
+
+/// 见 [SubagentEntryEvidence];[descendants] 取不到时传 count/running 均 0 的
+/// 常量快照。
+SubagentEntryEvidence subagentEntryEvidence(
+  SubagentCatalogState? catalog,
+  SubagentDescendants descendants,
+) {
+  final healthyRows = catalog == null
+      ? 0
+      : catalog.entries.whereType<SubagentListEntryChild>().length;
+  return SubagentEntryEvidence(
+    visible: descendants.count > 0 ||
+        (catalog != null &&
+            (catalog.phase == SubagentCatalogPhase.error ||
+                catalog.entries.isNotEmpty)),
+    count: healthyRows > descendants.count ? healthyRows : descendants.count,
+    running: descendants.runningCount,
+  );
+}
+
+/// 打开子代理目录页(Navigator 推入;入口按钮与「更多」弹层行共用)。
+Future<void> showSubagentSheet(
+  BuildContext context, {
+  required SubagentStoreView store,
+  required String parentSessionId,
+}) {
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => SubagentCatalogPage(
+        store: store,
+        parentSessionId: parentSessionId,
+      ),
+    ),
+  );
 }
 
 /// 扁平化后的目录行(UI 渲染单元)。

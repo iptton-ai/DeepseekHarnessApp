@@ -49,10 +49,9 @@ class WorkspaceEs implements WorkspaceL10n {
   String get deleteAction => 'Eliminar';
 
   @override
-  String subagentsRunningTooltip(int count) =>
-      count == 1
-          ? '$count subagente en ejecución'
-          : '$count subagentes en ejecución';
+  String subagentsRunningTooltip(int count) => count == 1
+      ? '$count subagente en ejecución'
+      : '$count subagentes en ejecución';
 
   @override
   String get collapse => 'Contraer';
@@ -61,8 +60,7 @@ class WorkspaceEs implements WorkspaceL10n {
   String expandRemaining(int count) => 'Mostrar $count más';
 
   @override
-  String get renameWorkspaceTitle =>
-      'Cambiar nombre del espacio de trabajo';
+  String get renameWorkspaceTitle => 'Cambiar nombre del espacio de trabajo';
 
   @override
   String get renameSessionTitle => 'Cambiar nombre de la sesión';
@@ -114,6 +112,6 @@ class WorkspaceEs implements WorkspaceL10n {
   @override
   String get noJobs => 'No hay tareas en segundo plano';
   @override
-  String get loadFailedSessions => 'La lista de sesiones no está disponible ahora mismo';
-
+  String get loadFailedSessions =>
+      'La lista de sesiones no está disponible ahora mismo';
 }

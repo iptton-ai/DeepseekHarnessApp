@@ -19,11 +19,20 @@ class _FakeHost with AlphaMuxServer {
   final HttpServer _server;
 
   List<Map<String, dynamic>> presets = <Map<String, dynamic>>[
-    _preset('standard', name: '标准模式', isDefault: true),
-    _preset('minimal', name: '极简模式'),
+    // 0.1.7-rc.2 活体形状:条目仅 id/order/isDefault(无 trust/name/
+    // description;快照 AgentPresetRoster required 仅 id/isDefault)。
+    _preset('standard', isDefault: true),
+    _preset('ptc'),
+    _preset('minimal'),
+    // 0.1.7 optional 键可显式为 null(归一层须摘键,防模型 null-cast)。
+    <String, dynamic>{'id': 'my-agent', 'isDefault': false, 'name': null},
   ];
   Map<String, dynamic>? lastSelectPayload;
   int listRequests = 0;
+
+  /// true = 回 0.1.6 形状(带 authorable 顶层键);false = 0.1.7 只回
+  /// {presets}(trust/authorable 退役,快照 AgentPresetRoster)。
+  bool legacyShape = false;
 
   Uri get baseUri => Uri.parse('http://127.0.0.1:' + _server.port.toString());
 
@@ -34,9 +43,9 @@ class _FakeHost with AlphaMuxServer {
 
   static Map<String, dynamic> _preset(String id,
       {String? name, bool isDefault = false}) {
+    // 0.1.7 宿主条目不发 trust(快照 required 仅 id/isDefault)。
     return <String, dynamic>{
       'id': id,
-      'trust': <String, dynamic>{},
       'isDefault': isDefault,
       if (name != null) 'name': name,
     };
@@ -51,15 +60,16 @@ class _FakeHost with AlphaMuxServer {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+    if (req.method == 'POST' && path == '/api/models/catalog') {
       await handleProbe(req);
       return;
     }
     if (req.method == 'POST' && path == '/api/agentPresets/list') {
       listRequests += 1;
       final envelope = await _readJson(req);
-      // alpha 宿主 roster = {presets, authorable},无 hasDocument
-      // (快照 AgentPresetRoster;归一层负责补形)。
+      // 0.1.7 宿主 roster = {presets} 只此一键(快照 AgentPresetRoster;
+      // trust/authorable/hasDocument 均归一层补形)。legacyShape 模拟
+      // 0.1.6 宿主(带 authorable)。
       await _respond(req, {
         'type': 'server-response',
         'rpcId': envelope['rpcId'],
@@ -67,7 +77,7 @@ class _FakeHost with AlphaMuxServer {
           'ok': true,
           'value': <String, dynamic>{
             'presets': presets,
-            'authorable': false,
+            if (legacyShape) 'authorable': true,
           },
         },
       });
@@ -134,7 +144,7 @@ void main() {
         baseUri: host.baseUri,
         defaultTimeout: const Duration(milliseconds: 300),
       );
-      store = AgentPresetStore(api: api, connection: controller);
+      store = AgentPresetStore(api: api);
       controller.start();
       await controller.snapshots
           .firstWhere((s) => s.phase == ConnectionPhase.ready)
@@ -142,23 +152,58 @@ void main() {
     });
 
     tearDown(() async {
-      await store.dispose();
       await controller.dispose();
       api.dispose();
       await host.stop();
     });
 
-    test('list:解析 presets/authorable/hasDocument(宿主裸 roster 归一)', () async {
+    test('list:0.1.7 裸 roster 归一(trust 推导/authorable·hasDocument 补 false/null 键摘除)', () async {
       final value = await store.list();
-      expect(value.presets, hasLength(2));
+      expect(value.presets, hasLength(4));
       expect(value.presets[0].id, 'standard');
-      expect(value.presets[0].name, '标准模式');
       expect(value.presets[0].isDefault, isTrue);
-      expect(value.presets[1].isDefault, isFalse);
+      // trust 宿主不发:内置 id 补 'system'(2026-10-01 用户实报
+      // 「预设目录加载失败: type 'Null' is not a subtype of 'Object'」
+      // —— 条目 trust 裸 Object 收 null 即炸,归一层推导补形)。
+      expect(value.presets[0].trust, 'system');
+      // ptc(0.1.2-alpha 起 code 改名)也命中内置;0.1.7 无 name,
+      // 显示名全靠本地文案兜底。
+      expect(value.presets[1].trust, 'system');
+      expect(presetDisplayName('ptc', trust: value.presets[1].trust,
+          name: value.presets[1].name), 'PTC 模式');
+      expect(value.presets[2].trust, 'system');
+      // 非内置 id → 'user';显式 null 的 name 键摘除(模型 containsKey
+      // 守卫后 as String,null 值照炸)。
+      expect(value.presets[3].trust, 'user');
+      expect(value.presets[3].name, isNull);
+      expect(value.presets[3].isDefault, isFalse);
       expect(value.authorable, isFalse);
-      // hasDocument 宿主不回(App 无消费方),归一层用 authorable 补形。
       expect(value.hasDocument, isFalse);
       expect(store.listCalls, 1);
+    });
+
+    test('list:0.1.6 形状直通(条目带 trust、顶层 authorable)', () async {
+      host.presets = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'standard',
+          'trust': 'system',
+          'isDefault': true,
+          'name': '标准模式',
+        },
+        <String, dynamic>{
+          'id': 'my-agent',
+          'trust': 'user',
+          'isDefault': false,
+        },
+      ];
+      host.legacyShape = true;
+      addTearDown(() => host.legacyShape = false);
+      final value = await store.list(force: true);
+      expect(value.presets[0].trust, 'system');
+      expect(value.presets[1].trust, 'user');
+      expect(value.authorable, isTrue);
+      // hasDocument 宿主不回(App 无消费方),归一层用 authorable 补形。
+      expect(value.hasDocument, isTrue);
     });
 
     test('缓存:同代际第二次 list 不再发 HTTP;force 绕过', () async {
@@ -191,14 +236,30 @@ void main() {
       );
     });
 
-    test('remote-event agent-preset/selected → 目录缓存失效', () async {
+    test('缓存进程级常驻:remote-event / 代际翻转均不再失效(2026-10-02)', () async {
       await store.list();
       expect(host.listRequests, 1);
+      // agent-preset/selected 只是会话切了预设,目录不变;旧语义曾在此
+      // 丢弃缓存 —— 现在进程内常驻,仅 App 重启(重建 store)后重拉。
       host.pushRemoteEvent(
           'agent-preset/selected', <dynamic>['session-s1', 'minimal']);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       await store.list();
-      expect(host.listRequests, 2);
+      expect(host.listRequests, 1, reason: 'remote-event 不应触发重拉');
+      // 重连(代际翻转)同样不清缓存。
+      await controller.dispose();
+      controller = ConnectionController(
+        baseUri: host.baseUri,
+        initialBackoff: const Duration(milliseconds: 30),
+        maxBackoff: const Duration(milliseconds: 150),
+        probeTimeout: const Duration(milliseconds: 400),
+      );
+      controller.start();
+      await controller.snapshots
+          .firstWhere((s) => s.phase == ConnectionPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      await store.list();
+      expect(host.listRequests, 1, reason: '重连代际翻转不应触发重拉');
     });
   });
 

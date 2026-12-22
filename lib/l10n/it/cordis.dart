@@ -55,8 +55,7 @@ class CordisIt implements CordisL10n {
   String sessionOwnerLine(String shortId) => "Sessione $shortId";
 
   @override
-  String get emptyInventory =>
-      "Nessun plugin dinamico su questo host";
+  String get emptyInventory => "Nessun plugin dinamico su questo host";
 
   @override
   String get runAction => "Esegui";
@@ -88,9 +87,8 @@ class CordisIt implements CordisL10n {
   String get viewAction => "Visualizza";
 
   @override
-  String subagentsTotal(int count) => count == 1
-      ? "1 sottoagente"
-      : "$count sottoagenti";
+  String subagentsTotal(int count) =>
+      count == 1 ? "1 sottoagente" : "$count sottoagenti";
 
   @override
   String subagentsRunning(int count, int running) => count == 1
@@ -103,7 +101,7 @@ class CordisIt implements CordisL10n {
   @override
   String get parentUnavailableBanner =>
       "La sessione padre è terminata; i sottoagenti sono in sola lettura e "
-          "non possono continuare";
+      "non possono continuare";
 
   @override
   String get refreshFailedNote =>
@@ -141,8 +139,7 @@ class CordisIt implements CordisL10n {
   String get sentToast => "Inviato";
 
   @override
-  String get interruptRequestedToast =>
-      "Interruzione richiesta";
+  String get interruptRequestedToast => "Interruzione richiesta";
 
   @override
   String get loadOlderButton => "Carica precedenti";
@@ -152,8 +149,7 @@ class CordisIt implements CordisL10n {
       "Alcuni eventi non sono stati caricati: $error";
 
   @override
-  String get noEventsYet =>
-      "Questo sottoagente non ha ancora eventi";
+  String get noEventsYet => "Questo sottoagente non ha ancora eventi";
 
   @override
   String get viewRawEventsButton => "Visualizza eventi grezzi";
@@ -190,7 +186,7 @@ class CordisIt implements CordisL10n {
   @override
   String get oneShotEndedNote =>
       "Registrazione di un'esecuzione una tantum. Conclusa, non può "
-          "continuare";
+      "continuare";
 
   @override
   String get parentGoneNote =>
@@ -209,8 +205,7 @@ class CordisIt implements CordisL10n {
   String get menuTitleAll => "Comandi, skill e plugin";
 
   @override
-  String get searchCommandsSkillsHint =>
-      "Cerca comandi o skill";
+  String get searchCommandsSkillsHint => "Cerca comandi o skill";
 
   @override
   String get searchAllHint => "Cerca comandi, skill o plugin";
@@ -229,8 +224,7 @@ class CordisIt implements CordisL10n {
   String get groupPluginsHeader => "Plugin";
 
   @override
-  String get emptyNoCommands =>
-      "Nessun comando o skill disponibile";
+  String get emptyNoCommands => "Nessun comando o skill disponibile";
 
   @override
   String get emptyNoMatches => "Nessuna corrispondenza";
@@ -291,6 +285,6 @@ class CordisIt implements CordisL10n {
   @override
   String get previewNonTextMessage => "(messaggio non testuale)";
   @override
-  String get degradedSkills => 'Impossibile caricare il catalogo delle competenze; solo comandi';
-
+  String get degradedSkills =>
+      'Impossibile caricare il catalogo delle competenze; solo comandi';
 }

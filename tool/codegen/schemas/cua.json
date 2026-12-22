@@ -1,0 +1,530 @@
+{
+  "module": "cua",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "cuaAccess/animationsAvailable:result": {
+      "type": "boolean"
+    },
+    "cuaAccess/applicationIcons:result": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "CuaApplicationState": {
+      "type": "object",
+      "properties": {
+        "allowedApps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Native identity digest admitted from the helper or validated profile configuration."
+              },
+              "name": {
+                "type": "string",
+                "description": "Application label presented when the decision was made."
+              },
+              "executablePath": {
+                "description": "Canonical executable path for display and icons; absent when the operating system cannot provide it.",
+                "anyOf": [
+                  {},
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "iconPath": {
+                "description": "Native icon lookup target; a Windows Shell parsing name or file path. Absent providers use executablePath.",
+                "anyOf": [
+                  {},
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "blockedApps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Native identity digest admitted from the helper or validated profile configuration."
+              },
+              "name": {
+                "type": "string",
+                "description": "Application label presented when the decision was made."
+              },
+              "executablePath": {
+                "description": "Canonical executable path for display and icons; absent when the operating system cannot provide it.",
+                "anyOf": [
+                  {},
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "iconPath": {
+                "description": "Native icon lookup target; a Windows Shell parsing name or file path. Absent providers use executablePath.",
+                "anyOf": [
+                  {},
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Persistent denials and revoked-session refusals, excluding saved grants."
+        },
+        "persistentAvailable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allowedApps",
+        "blockedApps",
+        "persistentAvailable"
+      ],
+      "additionalProperties": false
+    },
+    "cuaAccess/enablePersistentPtc:result": {},
+    "CuaSystemPermission": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "accessibility"
+        },
+        {
+          "type": "string",
+          "const": "screenRecording"
+        }
+      ]
+    },
+    "cuaAccess/openSettings:locale": {
+      "type": "string"
+    },
+    "CuaAccessOpenSettingsArgs": {
+      "type": "object",
+      "properties": {
+        "permission": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "accessibility"
+            },
+            {
+              "type": "string",
+              "const": "screenRecording"
+            }
+          ]
+        },
+        "locale": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "locale",
+        "permission"
+      ],
+      "additionalProperties": false
+    },
+    "cuaAccess/openSettings:result": {},
+    "cuaAccess/previewAvailable:result": {
+      "type": "boolean"
+    },
+    "cuaAccess/ptcConfiguration:result": {
+      "type": "object",
+      "properties": {
+        "persistent": {
+          "type": "boolean"
+        },
+        "writable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "persistent",
+        "writable"
+      ],
+      "additionalProperties": false
+    },
+    "cuaAccess/requestPermission:locale": {
+      "type": "string"
+    },
+    "CuaAccessRequestPermissionArgs": {
+      "type": "object",
+      "properties": {
+        "permission": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "accessibility"
+            },
+            {
+              "type": "string",
+              "const": "screenRecording"
+            }
+          ]
+        },
+        "locale": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "locale",
+        "permission"
+      ],
+      "additionalProperties": false
+    },
+    "CuaSystemPermissionState": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "platform": {
+              "type": "string",
+              "const": "darwin"
+            },
+            "accessibility": {
+              "type": "boolean"
+            },
+            "screenRecording": {
+              "type": "boolean"
+            },
+            "helper": {
+              "type": "object",
+              "properties": {
+                "pid": {
+                  "type": "number"
+                },
+                "path": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "name": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "pid"
+              ],
+              "additionalProperties": false
+            },
+            "parent": {
+              "type": "object",
+              "properties": {
+                "pid": {
+                  "type": "number"
+                },
+                "path": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "name": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "pid"
+              ],
+              "additionalProperties": false
+            },
+            "launchApplication": {
+              "description": "Application macOS reports as responsible for the helper, captured at startup; absent when it cannot be identified.",
+              "anyOf": [
+                {},
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {},
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "path"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "platform",
+            "accessibility",
+            "screenRecording",
+            "helper",
+            "parent"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "platform": {
+              "type": "string",
+              "const": "windows"
+            },
+            "sessionLocked": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "type": "boolean",
+                  "const": true
+                }
+              ]
+            },
+            "captureAvailable": {
+              "type": "boolean"
+            },
+            "elevated": {
+              "type": "boolean"
+            },
+            "helper": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "name": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "platform",
+            "sessionLocked",
+            "captureAvailable",
+            "elevated",
+            "helper"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "CuaApplicationId": {
+      "type": "string"
+    },
+    "CuaAccessRetryApprovalArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "cuaAccess/retryApproval:result": {},
+    "CuaAccessRevokeArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "cuaAccess/revoke:result": {},
+    "SessionId": {
+      "type": "string"
+    },
+    "CuaAccessSessionAppIconArgs": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "cuaAccess/sessionAppIcon:result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "CuaAccessSessionAppsArgs": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "cuaAccess/sessionApps:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "appName": {
+            "description": "Application label from the authorization that admitted the operation.",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "description": "Unix epoch milliseconds of the latest qualifying Computer Use operation (window operation or `launchApp`).",
+            "type": "number"
+          },
+          "status": {
+            "description": "Activity state of the application: `running` while an active handle exists and an operating Session whose handle has not closed operated it within the last 60 seconds and is currently running; `done` while an active handle exists otherwise; `inactive` once no active handle remains.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "running"
+              },
+              {
+                "type": "string",
+                "const": "done"
+              },
+              {
+                "type": "string",
+                "const": "inactive"
+              }
+            ]
+          }
+        },
+        "required": [
+          "appId",
+          "appName",
+          "lastUsedAt",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cuaAccess/setSystemInputBlocked:blocked": {
+      "type": "boolean"
+    },
+    "CuaAccessSetSystemInputBlockedArgs": {
+      "type": "object",
+      "properties": {
+        "blocked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "blocked"
+      ],
+      "additionalProperties": false
+    },
+    "cuaAccess/setSystemInputBlocked:result": {},
+    "cuaAccess/systemInputConfiguration:result": {
+      "type": "object",
+      "properties": {
+        "blocked": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean",
+              "const": false
+            },
+            {
+              "type": "boolean",
+              "const": true
+            }
+          ]
+        },
+        "writable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "blocked",
+        "writable"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -5,7 +5,7 @@ class TeamRu implements TeamL10n {
   const TeamRu();
 
   @override
-  String get teamTitle => 'Команда агентов';
+  String get teamTitle => 'Совместная работа агентов';
 
   @override
   String get refreshTooltip => 'Обновить команду';
@@ -24,13 +24,13 @@ class TeamRu implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'Работает',
-        'idle' => 'Свободен',
-        'inactive' => 'Не загружен',
-        'provisioning' => 'Запускается',
-        'failed' => 'Сбой',
-        _ => status,
-      };
+    'running' => 'Работает',
+    'idle' => 'Свободен',
+    'inactive' => 'Не загружен',
+    'provisioning' => 'Запускается',
+    'failed' => 'Сбой',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Открыть переписку участника';
@@ -58,11 +58,11 @@ class TeamRu implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Ожидает',
-        'in_progress' => 'Выполняется',
-        'completed' => 'Завершено',
-        _ => 'Завершено',
-      };
+    'pending' => 'Ожидает',
+    'in_progress' => 'Выполняется',
+    'completed' => 'Завершено',
+    _ => 'Завершено',
+  };
 
   @override
   String get newTaskAction => 'Новая задача';
@@ -128,8 +128,50 @@ class TeamRu implements TeamL10n {
   String deleteTaskBody(String subject) => 'Удалить «$subject»?';
 
   @override
-  String get conflictToast => 'Задача обновлена другим участником; загружено заново';
+  String get conflictToast =>
+      'Задача обновлена другим участником; загружено заново';
 
   @override
   String get rejectedFallback => 'Действие отклонено';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Включить совместную работу агентов';
+
+  @override
+  String get modeDescription =>
+      'Координирует работу и прогресс нескольких агентов через общую доску задач — лучшие результаты на сложных задачах при соответственно более высоких затратах токенов.';
+
+  @override
+  String get modeOn => 'Включено';
+
+  @override
+  String get modeOff => 'Выключено';
+
+  @override
+  String get disableTitle => 'Отключить совместную работу агентов?';
+
+  @override
+  String get disableDescription =>
+      'Отключение совместной работы агентов во время беседы прекращает использование общих инструментов задач и инструкций координации команды.';
+
+  @override
+  String get disableWarning =>
+      'Отключение может повлиять на повторное использование кэша, увеличить последующий расход и стоимость токенов и повлиять на совместную работу над текущей задачей.';
+
+  @override
+  String get disableConfirm => 'Отключить';
+
+  @override
+  String get disabledHint =>
+      'Совместная работа агентов выключена. После включения агенты координируют работу и прогресс через общую доску задач.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'Не удалось подтвердить сохранение настройки совместной работы агентов. Повторите попытку: $message';
+
+  @override
+  String failureLine(String message) =>
+      'Недопустимая сохранённая запись задачи: $message';
 }

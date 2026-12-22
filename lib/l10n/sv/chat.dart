@@ -7,7 +7,8 @@ class ChatSv implements ChatL10n {
 
   // ── 审批/问答应答 ──
   @override
-  String get approvalChannelUnavailable => 'Godkännandekanalen är inte tillgänglig';
+  String get approvalChannelUnavailable =>
+      'Godkännandekanalen är inte tillgänglig';
   @override
   String get approvalLateProcessed =>
       'Detta godkännande har redan hanterats (svar kom för sent)';
@@ -18,7 +19,8 @@ class ChatSv implements ChatL10n {
   String approvalSendFailed(Object error) =>
       'Kunde inte skicka godkännandesvar: $error';
   @override
-  String get questionChannelUnavailable => 'Interaktionskanalen är inte tillgänglig';
+  String get questionChannelUnavailable =>
+      'Interaktionskanalen är inte tillgänglig';
   @override
   String answerIncomplete(String detail) => 'Svaret är ofullständigt: $detail';
   @override
@@ -73,9 +75,8 @@ class ChatSv implements ChatL10n {
   String get remoteSearchUnavailable =>
       'Innehållssökning är inte tillgänglig; visar bara titelträffar';
   @override
-  String searchResultLimit(int count) => count == 1
-      ? 'Visar endast 1 träff'
-      : 'Visar de första $count träffarna';
+  String searchResultLimit(int count) =>
+      count == 1 ? 'Visar endast 1 träff' : 'Visar de första $count träffarna';
 
   // ── 连接状态横幅与徽标 ──
   @override
@@ -149,7 +150,7 @@ class ChatSv implements ChatL10n {
   @override
   String get emptyConversationGuide =>
       'Välj en session eller skapa en från sidofältet.\n'
-          'Beskriv ett mål, klistra in kod eller använd ett /-kommando.';
+      'Beskriv ett mål, klistra in kod eller använd ett /-kommando.';
   @override
   String get hintPillCode => 'Kodsamarbete';
   @override
@@ -207,7 +208,7 @@ class ChatSv implements ChatL10n {
   @override
   String get fullAccessWarningBody =>
       '”Fullständig åtkomst” (danger-full-access) ger verktygen obegränsad '
-          'behörighet till filsystemet och kommandokörning.';
+      'behörighet till filsystemet och kommandokörning.';
   @override
   String get riskAcceptContinue => 'Jag förstår risken, fortsätt';
 
@@ -283,6 +284,41 @@ class ChatSv implements ChatL10n {
   String get thinkFullTextTitle => 'Hela tankeprocessen';
   @override
   String get viewFullThinkingLabel => 'Visa hela tankeprocessen';
+
+  // ── processgruppkort & turkontroll (arbetsstegsvy) ──
+  @override
+  String get processKindThinking => 'Analyserande';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) => '$count steg';
+
+  @override
+  String turnCompletedTook(String duration) => 'Slutfört på $duration';
+
+  @override
+  String get turnCompletedLabel => 'Slutfört';
+
+  @override
+  String get turnStoppedLabel => 'Stoppad';
+
+  @override
+  String get turnFailedLabel => 'Misslyckades';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '$h tim',
+      if (seconds >= 60) '$m min',
+      '$s s',
+    ];
+    return parts.join(' ');
+  }
 
   // ── 工具卡 ──
   @override
@@ -385,9 +421,8 @@ class ChatSv implements ChatL10n {
   @override
   String retryAttemptSingle(int attempt) => '(försök $attempt)';
   @override
-  String retryTitle(String attemptSuffix) => attemptSuffix.isEmpty
-      ? 'Försök igen'
-      : 'Försök igen $attemptSuffix';
+  String retryTitle(String attemptSuffix) =>
+      attemptSuffix.isEmpty ? 'Försök igen' : 'Försök igen $attemptSuffix';
 
   // ── 注入上下文行 ──
   @override
@@ -432,8 +467,7 @@ class ChatSv implements ChatL10n {
   @override
   String get ratingWithdrawFailed => 'Kunde inte återkalla betyget';
   @override
-  String get rateBeforeNoteError =>
-      'Välj 👍/👎 innan anteckningen sparas';
+  String get rateBeforeNoteError => 'Välj 👍/👎 innan anteckningen sparas';
   @override
   String get helpfulTooltip => 'Hjälpsamt';
   @override
@@ -461,9 +495,8 @@ class ChatSv implements ChatL10n {
   @override
   String get goalPanelTitle => 'Mål';
   @override
-  String goalRoundsStarted(int rounds) => rounds == 1
-      ? 'Har pågått i 1 omgång'
-      : 'Har pågått i $rounds omgångar';
+  String goalRoundsStarted(int rounds) =>
+      rounds == 1 ? 'Har pågått i 1 omgång' : 'Har pågått i $rounds omgångar';
   @override
   String get goalEditChip => 'Redigera';
   @override
@@ -512,11 +545,29 @@ class ChatSv implements ChatL10n {
 
   // ── 链接外开 ──
   @override
-  String get unsupportedLinkMessage =>
-      'Den här typen av länk kan inte öppnas';
+  String get unsupportedLinkMessage => 'Den här typen av länk kan inte öppnas';
   @override
   String get linkCopiedFallback =>
       'Kunde inte öppna länken; adressen är kopierad';
+
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) =>
+      'Det gick inte att läsa in filen: $error';
+  @override
+  String get fileEmptyLabel => 'Tom fil';
+  @override
+  String get fileCopyTooltip => 'Kopiera allt';
+  @override
+  String get fileCopiedToast => 'Filinnehållet är kopierat';
+  @override
+  String get fileReloadTooltip => 'Läs in igen';
+  @override
+  String get fileLoadEarlier => 'Läs in tidigare';
+  @override
+  String get fileLoadMore => 'Läs in mer';
+  @override
+  String get fileEofLabel => 'Slut på filen';
 
   // ── 图片拾取 ──
   @override
@@ -529,13 +580,46 @@ class ChatSv implements ChatL10n {
 
   // ── 产出文件行 ──
   @override
-  String deliverablesMore(int more) =>
-      more == 1 ? '+1 fil' : '+$more filer';
+  String deliverablesMore(int more) => more == 1 ? '+1 fil' : '+$more filer';
   // ── 一次性操作失败兜底(网络断开时的用户可见反馈)──
   @override
   String actionFailed(Object error) => 'Åtgärden misslyckades: $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Det gick inte att läsa in tidigare meddelanden: $error';
+  String loadOlderFailed(Object error) =>
+      'Det gick inte att läsa in tidigare meddelanden: $error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Markera meddelanden';
+  @override
+  String selectedCount(int count) =>
+      count == 1 ? '1 markerad' : '$count markerade';
+  @override
+  String get copySelectedTooltip => 'Kopiera markerade';
+  @override
+  String copySelectedDone(int count) =>
+      count == 1 ? 'Kopierade 1 meddelande' : 'Kopierade $count meddelanden';
+  @override
+  String get copySelectedEmpty => 'Inget att kopiera';
+  @override
+  String get cancelSelectionTooltip => 'Avsluta markeringen';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'Fler åtgärder';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Kontext $percent % använd';
+  @override
+  String get contextDetailTitle => 'Kontextanvändning';
+  @override
+  String get contextSystemLabel => 'Systemprompt';
+  @override
+  String get contextToolsLabel => 'Verktyg';
+  @override
+  String get contextMessagesLabel => 'Meddelanden';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

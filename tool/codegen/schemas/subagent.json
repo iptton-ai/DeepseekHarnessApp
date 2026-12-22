@@ -1,32 +1,19 @@
 {
   "module": "subagent",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "SessionId": {
       "type": "string"
     },
-    "subagents/interruptByParent:mode": {
-      "type": "string",
-      "const": "continuable"
-    },
-    "SubagentsInterruptByParentArgs": {
+    "SubagentsInterruptByUserArgs": {
       "type": "object",
       "properties": {
         "childSessionId": {
           "type": "string"
-        },
-        "parentSessionId": {
-          "type": "string"
-        },
-        "mode": {
-          "type": "string",
-          "const": "continuable"
         }
       },
       "required": [
-        "childSessionId",
-        "mode",
-        "parentSessionId"
+        "childSessionId"
       ],
       "additionalProperties": false
     },
@@ -43,174 +30,18 @@
       ],
       "additionalProperties": false
     },
-    "SubagentsListArgs": {
-      "type": "object",
-      "properties": {
-        "parentSessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "parentSessionId"
-      ],
-      "additionalProperties": false
-    },
-    "SubagentCatalog": {
-      "type": "object",
-      "properties": {
-        "entries": {
-          "type": "array",
-          "items": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "child"
-                  },
-                  "id": {
-                    "type": "string"
-                  },
-                  "activity": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "running"
-                      },
-                      {
-                        "type": "string",
-                        "const": "inactive"
-                      }
-                    ]
-                  },
-                  "hasChildren": {
-                    "type": "boolean"
-                  },
-                  "mode": {
-                    "type": "string",
-                    "const": "one-shot"
-                  },
-                  "label": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "id",
-                  "activity",
-                  "hasChildren",
-                  "mode"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "child"
-                  },
-                  "id": {
-                    "type": "string"
-                  },
-                  "activity": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "running"
-                      },
-                      {
-                        "type": "string",
-                        "const": "inactive"
-                      }
-                    ]
-                  },
-                  "hasChildren": {
-                    "type": "boolean"
-                  },
-                  "mode": {
-                    "type": "string",
-                    "const": "continuable"
-                  },
-                  "label": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "id",
-                  "activity",
-                  "hasChildren",
-                  "mode",
-                  "label"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "diagnostic"
-                  },
-                  "id": {
-                    "type": "string"
-                  },
-                  "reason": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "corrupt"
-                      },
-                      {
-                        "type": "string",
-                        "const": "unsupported"
-                      },
-                      {
-                        "type": "string",
-                        "const": "unavailable"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "kind",
-                  "id",
-                  "reason"
-                ],
-                "additionalProperties": false
-              }
-            ]
-          }
-        },
-        "parentAvailable": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "entries",
-        "parentAvailable"
-      ],
-      "additionalProperties": false
-    },
     "SubagentPromptRequest": {
       "type": "object",
       "properties": {
         "requestId": {
-          "type": "string"
-        },
-        "parentSessionId": {
+          "description": "Identity persisted on the accepted message, minted before the call.",
           "type": "string"
         },
         "childSessionId": {
           "type": "string"
         },
-        "mode": {
-          "type": "string",
-          "const": "continuable"
-        },
         "delivery": {
+          "description": "Whether this message queues a later turn or targets the nearest step.",
           "anyOf": [
             {
               "type": "string",
@@ -223,6 +54,7 @@
           ]
         },
         "content": {
+          "description": "Browser prompt parts delivered as the child's user message. The Host admits and persists image parts before delivery, so the wire never carries a durable attachment reference the caller could fabricate.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -288,14 +120,13 @@
           }
         },
         "clientTimeZone": {
+          "description": "Optional browser zone sampled for this exact human prompt.",
           "type": "string"
         }
       },
       "required": [
         "requestId",
-        "parentSessionId",
         "childSessionId",
-        "mode",
         "delivery",
         "content"
       ],
@@ -308,19 +139,14 @@
           "type": "object",
           "properties": {
             "requestId": {
-              "type": "string"
-            },
-            "parentSessionId": {
+              "description": "Identity persisted on the accepted message, minted before the call.",
               "type": "string"
             },
             "childSessionId": {
               "type": "string"
             },
-            "mode": {
-              "type": "string",
-              "const": "continuable"
-            },
             "delivery": {
+              "description": "Whether this message queues a later turn or targets the nearest step.",
               "anyOf": [
                 {
                   "type": "string",
@@ -333,6 +159,7 @@
               ]
             },
             "content": {
+              "description": "Browser prompt parts delivered as the child's user message. The Host admits and persists image parts before delivery, so the wire never carries a durable attachment reference the caller could fabricate.",
               "type": "array",
               "items": {
                 "anyOf": [
@@ -398,14 +225,13 @@
               }
             },
             "clientTimeZone": {
+              "description": "Optional browser zone sampled for this exact human prompt.",
               "type": "string"
             }
           },
           "required": [
             "requestId",
-            "parentSessionId",
             "childSessionId",
-            "mode",
             "delivery",
             "content"
           ],
@@ -426,6 +252,94 @@
       },
       "required": [
         "messageId"
+      ],
+      "additionalProperties": false
+    },
+    "SubagentSelectModelRequest": {
+      "type": "object",
+      "properties": {
+        "childSessionId": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "reasoningEffort": {
+          "description": "Omission clears an explicit effort and uses the selected model's default.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "childSessionId",
+        "provider",
+        "model"
+      ],
+      "additionalProperties": false
+    },
+    "SubagentsSelectModelByUserArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "childSessionId": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "reasoningEffort": {
+              "description": "Omission clears an explicit effort and uses the selected model's default.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "childSessionId",
+            "provider",
+            "model"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "SubagentSelectModelReceipt": {
+      "type": "object",
+      "properties": {
+        "selected": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "description": "Registered provider route."
+            },
+            "model": {
+              "type": "string",
+              "description": "Provider-owned model id."
+            },
+            "reasoningEffort": {
+              "description": "Adapter-owned reasoning effort, or provider/default behavior when absent.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider",
+            "model"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "selected"
       ],
       "additionalProperties": false
     }

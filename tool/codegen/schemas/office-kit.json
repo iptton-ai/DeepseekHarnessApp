@@ -1,17 +1,17 @@
 {
-  "module": "office-to-pdf",
-  "dshVersion": "0.1.6-alpha.2",
+  "module": "office-kit",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
-    "OfficeToPdfGeneration": {
+    "OfficeKitGeneration": {
       "type": "string"
     },
     "SessionId": {
       "type": "string"
     },
-    "officeToPdf/render:path": {
+    "officeKit/render:path": {
       "type": "string"
     },
-    "OfficeToPdfPriority": {
+    "OfficeKitPriority": {
       "anyOf": [
         {
           "type": "string",
@@ -23,7 +23,7 @@
         }
       ]
     },
-    "OfficeToPdfRenderArgs": {
+    "OfficeKitRenderArgs": {
       "type": "object",
       "properties": {
         "workspaceFileScopeId": {
@@ -65,21 +65,26 @@
           "type": "string"
         },
         "offset": {
+          "description": "First byte of the window, as requested.",
           "type": "number"
         },
         "data": {
-          "type": "string"
+          "description": "Native file bytes; empty at or past EOF."
         },
         "eof": {
+          "description": "Whether the window includes the file's last byte.",
           "type": "boolean"
         },
         "absolutePath": {
+          "description": "Absolute path of the file in the filesystem's execution world, symlinks resolved: `/`-separated on POSIX, drive-rooted with the platform separator on Windows. What a `dsh-resource://file/absolute/…` address carries, and what a `dsh-resource://file/session/<sessionId>/…` address's workspace-relative path resolves to against that Session's root.",
           "type": "string"
         },
         "version": {
+          "description": "Opaque freshness token at the time of the stat; never parsed.",
           "type": "string"
         },
         "bytes": {
+          "description": "Byte size of the complete file, when the backend reports it.",
           "type": "number"
         }
       },

@@ -98,8 +98,7 @@ class CordisRu implements CordisL10n {
   String get cancelAction => 'Отмена';
 
   @override
-  String approvalToast(String name) =>
-      'Плагин «$name» запрашивает одобрение';
+  String approvalToast(String name) => 'Плагин «$name» запрашивает одобрение';
 
   @override
   String get viewAction => 'Просмотреть';
@@ -112,7 +111,7 @@ class CordisRu implements CordisL10n {
   @override
   String subagentsRunning(int count, int running) =>
       '$count ${_p(count, 'субагент', 'субагента', 'субагентов')}, '
-          'из них запущено $running';
+      'из них запущено $running';
 
   @override
   String get catalogTitle => 'Субагенты';
@@ -120,7 +119,7 @@ class CordisRu implements CordisL10n {
   @override
   String get parentUnavailableBanner =>
       'Родительская сессия завершена; субагенты доступны только для просмотра, '
-          'продолжение невозможно';
+      'продолжение невозможно';
 
   @override
   String get refreshFailedNote =>
@@ -301,6 +300,6 @@ class CordisRu implements CordisL10n {
   @override
   String get previewNonTextMessage => '(нетекстовое сообщение)';
   @override
-  String get degradedSkills => 'Не удалось загрузить каталог навыков; только команды';
-
+  String get degradedSkills =>
+      'Не удалось загрузить каталог навыков; только команды';
 }

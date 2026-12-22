@@ -55,8 +55,7 @@ class CordisFr implements CordisL10n {
   String sessionOwnerLine(String shortId) => "Session $shortId";
 
   @override
-  String get emptyInventory =>
-      "Aucun plugin dynamique sur cet hôte";
+  String get emptyInventory => "Aucun plugin dynamique sur cet hôte";
 
   @override
   String get runAction => "Exécuter";
@@ -88,9 +87,8 @@ class CordisFr implements CordisL10n {
   String get viewAction => "Afficher";
 
   @override
-  String subagentsTotal(int count) => count == 1
-      ? "1 sous-agent"
-      : "$count sous-agents";
+  String subagentsTotal(int count) =>
+      count == 1 ? "1 sous-agent" : "$count sous-agents";
 
   @override
   String subagentsRunning(int count, int running) => count == 1
@@ -103,7 +101,7 @@ class CordisFr implements CordisL10n {
   @override
   String get parentUnavailableBanner =>
       "La session parent est terminée; les sous-agents sont en lecture seule "
-          "et ne peuvent pas continuer";
+      "et ne peuvent pas continuer";
 
   @override
   String get refreshFailedNote =>
@@ -119,8 +117,7 @@ class CordisFr implements CordisL10n {
   String diagnosticLine(Object reason) => "Diagnostic ($reason)";
 
   @override
-  String get diagnosticUnavailableSubtitle =>
-      "Ce sous-agent est indisponible";
+  String get diagnosticUnavailableSubtitle => "Ce sous-agent est indisponible";
 
   @override
   String get modeContinuable => "Poursuivable";
@@ -151,8 +148,7 @@ class CordisFr implements CordisL10n {
       "Certains événements n'ont pas été chargés: $error";
 
   @override
-  String get noEventsYet =>
-      "Ce sous-agent n'a encore aucun événement";
+  String get noEventsYet => "Ce sous-agent n'a encore aucun événement";
 
   @override
   String get viewRawEventsButton => "Voir les événements bruts";
@@ -189,7 +185,7 @@ class CordisFr implements CordisL10n {
   @override
   String get oneShotEndedNote =>
       "Enregistrement d'une exécution ponctuelle. Terminé, il ne peut pas "
-          "continuer";
+      "continuer";
 
   @override
   String get parentGoneNote =>
@@ -212,8 +208,7 @@ class CordisFr implements CordisL10n {
       "Rechercher des commandes ou des skills";
 
   @override
-  String get searchAllHint =>
-      "Rechercher des commandes, skills ou plugins";
+  String get searchAllHint => "Rechercher des commandes, skills ou plugins";
 
   @override
   String loadFailedMessage(String? detail) =>
@@ -229,8 +224,7 @@ class CordisFr implements CordisL10n {
   String get groupPluginsHeader => "Plugins";
 
   @override
-  String get emptyNoCommands =>
-      "Aucune commande ni skill disponible";
+  String get emptyNoCommands => "Aucune commande ni skill disponible";
 
   @override
   String get emptyNoMatches => "Aucune correspondance";
@@ -273,8 +267,7 @@ class CordisFr implements CordisL10n {
       "Ajouter une réponse personnalisée (facultatif)";
 
   @override
-  String queueDockTitle(int count) =>
-      "Messages en attente ($count)";
+  String queueDockTitle(int count) => "Messages en attente ($count)";
 
   @override
   String get removeItemTooltip => "Retirer";
@@ -292,6 +285,6 @@ class CordisFr implements CordisL10n {
   @override
   String get previewNonTextMessage => "(message non textuel)";
   @override
-  String get degradedSkills => 'Échec du chargement du catalogue de compétences ; commandes uniquement';
-
+  String get degradedSkills =>
+      'Échec du chargement du catalogue de compétences ; commandes uniquement';
 }

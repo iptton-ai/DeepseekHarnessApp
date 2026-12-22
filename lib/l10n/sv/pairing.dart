@@ -20,8 +20,7 @@ class PairingSv implements PairingL10n {
   String get scanPairRecommended => 'Skanna QR-kod (rekommenderas)';
 
   @override
-  String get pasteInviteRecommended =>
-      'Klistra in inbjudan (rekommenderas)';
+  String get pasteInviteRecommended => 'Klistra in inbjudan (rekommenderas)';
 
   @override
   String get scanInviteHint =>
@@ -67,25 +66,40 @@ class PairingSv implements PairingL10n {
   String get clipboardOrigin => 'Urklippsinnehåll';
 
   @override
-  String get badAddressFormat =>
-      'Ogiltigt adressformat — bara http:// eller https:// stöds';
+  String get directConnectTitle => "Direkt";
 
   @override
-  String get enterPassword => 'Ange lösenordet';
+  String directConnectHint(String label) =>
+      'Direkt till $label (samma LAN / Tailscale, ingen relägateway)';
+
+  @override
+  String get directConnectAction => "Direktanslut";
+
+  @override
+  String directConnectFailed(String detail) =>
+      'Direktanslutning misslyckades: $detail';
+
+  @override
+  String get badAddressFormat =>
+      'Ogiltigt adressformat — bara http:// eller https:// stöds';
 
   @override
   String pairStartFailed(String detail) =>
       'Kunde inte starta parkoppling: $detail';
 
   @override
-  String loginFailed(String detail) => 'Inloggningen misslyckades: $detail';
-
-  @override
   String pollFailed(String message) => 'Pollningen misslyckades: $message';
 
   @override
-  String get codeAlreadyUsed =>
-      'Parkopplingskoden har redan använts. Börja om';
+  String get codeAlreadyUsed => 'Parkopplingskoden har redan använts. Börja om';
+
+  @override
+  String tokenExpiredNotice(String date) =>
+      'Ditt parkopplingstoken gick ut $date. Parkoppla igen genom att skanna QR-koden';
+
+  @override
+  String get tokenRejectedNotice =>
+      'Denna parkoppling är inte längre giltig (token avvisades av gatewayen). Parkoppla igen';
 
   @override
   String get codeExpired => 'Parkopplingskoden har gått ut. Börja om';
@@ -150,20 +164,6 @@ class PairingSv implements PairingL10n {
 
   @override
   String get confirming => 'Bekräftar parkoppling…';
-
-  @override
-  String get orPasswordLogin => 'Eller logga in med lösenord';
-
-  @override
-  String get passwordLabel => 'Lösenord';
-
-  @override
-  String get passwordHelper =>
-      'Åtkomstlösenord som gatewayadministratören har ställt in';
-
-  @override
-  String get passwordLoginFallback =>
-      'Logga in med lösenord (reservväg)';
 
   @override
   String get switchPairedHost => 'Byt till en ihopkopplad värd';
@@ -277,8 +277,7 @@ class PairingSv implements PairingL10n {
   String get declineAndExit => 'Neka och avsluta';
 
   @override
-  String fullPolicyLine(String url) =>
-      'Fullständig integritetspolicy: $url';
+  String fullPolicyLine(String url) => 'Fullständig integritetspolicy: $url';
 
   @override
   String get declineAction => 'Neka';

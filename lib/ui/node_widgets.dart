@@ -20,10 +20,13 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
 import 'package:singleman/sessions/event_nodes.dart';
+import 'package:singleman/sessions/transcript_view.dart';
+import 'package:singleman/sessions/ui_prefs_store.dart';
 import 'package:singleman/ui/attachment_views.dart';
 import 'package:singleman/ui/deliverables_row.dart';
 import 'package:singleman/ui/link_launcher.dart';
 import 'package:singleman/ui/markdown_image.dart';
+import 'package:singleman/ui/message_selection.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 /// 常显触控高度下限(移动可用性硬性要求)。
@@ -41,11 +44,21 @@ class ChatNodeList extends StatefulWidget {
     this.attachmentFetcher,
     this.onFork,
     this.onOpenSubagent,
+    this.onOpenFile,
     this.hasOlder = false,
     this.loadingOlder = false,
     this.onLoadOlder,
+    this.selection,
+    this.transcriptPrefs,
   });
   final List<ChatNode> nodes;
+
+  /// 多选控制器(R4):null = 零行为变化(不挂手势、不描边勾选)。
+  /// 非空但未激活 = 同样零干预(长按全部留给气泡内文本选择;入口是工具栏
+  /// 「更多 → 多选」的 [MessageSelectionController.enter])。激活后点按气泡
+  /// 切换选中,可选中节点显示描边与右上角 ✓
+  ///(key 前缀 'node-selected-' / 'node-check-' 后接 seq)。
+  final MessageSelectionController? selection;
 
   /// 图片附件渲染(W2-C):会话 id + 共享 fetcher;缺席时图片引用不渲染。
   final String? sessionId;
@@ -67,6 +80,15 @@ class ChatNodeList extends StatefulWidget {
 
   /// workflow 运行卡成员行点击 → 打开对应子会话 transcript(A7/A10 联动)。
   final void Function(String childSessionId)? onOpenSubagent;
+
+  /// 文件链接/产出文件 chip 点击 → 应用内文件查看器(2026-10-27):
+  /// 参数 = 路径 + 可选行锚。缺席时 markdown 文件链接回落到外开拒绝
+  /// 提示、deliverables chip 不可点(旧渲染行为)。
+  final OpenFileLink? onOpenFile;
+
+  /// 工作步骤展示偏好源(设备级;缺席 = 全局 [uiPrefsStore])。
+  /// 测试注入本地 TranscriptViewPrefs 实现用,生产共享同一单例即时生效。
+  final TranscriptViewPrefs? transcriptPrefs;
   final EdgeInsetsGeometry? padding;
 
   @override
@@ -110,13 +132,29 @@ class _ChatNodeListState extends State<ChatNodeList> {
   /// 判定「真正贴底」的容差(px):浮点 + 内容增长时序上的极小空隙。
   static const double _kAtBottomEpsilon = 0.5;
 
+  /// 工作步骤展示偏好源(widget 注入优先,生产共享全局单例)。
+  TranscriptViewPrefs get _prefs => widget.transcriptPrefs ?? uiPrefsStore;
+
+  /// 当前档策略(设置页切换后经 [_prefs] 通知即时重建)。
+  TranscriptViewPolicy get _policy =>
+      TranscriptViewPolicy.of(_prefs.transcriptView);
+
+  /// 整轮控件用户展开集(锚点 = 首过程节点 seq;web turn-process open 同位)。
+  /// 默认全收起(web 初始收起);跨重建保留用户选择,切会话清空。
+  final Set<int> _openTurnFolds = <int>{};
+
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onScrollTick);
+    _prefs.addListener(_onPrefsChanged);
     _lastCount = widget.nodes.length;
     _lastBottomSeq = widget.nodes.isEmpty ? 0 : widget.nodes.last.seq;
     WidgetsBinding.instance.addPostFrameCallback((_) => _snapToEnd());
+  }
+
+  void _onPrefsChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onScrollTick() {
@@ -163,8 +201,12 @@ class _ChatNodeListState extends State<ChatNodeList> {
         widget.sessionId == oldWidget.sessionId) {
       return;
     }
-    // 会话切换:滚动上下文整体作废,回到贴底跟随态。
+    // 会话切换:滚动上下文整体作废,回到贴底跟随态;整轮控件开合集
+    // (seq 属于旧会话)一并作废。
     final sessionChanged = widget.sessionId != oldWidget.sessionId;
+    if (sessionChanged && _openTurnFolds.isNotEmpty) {
+      _openTurnFolds.clear();
+    }
     if (sessionChanged && (!_follow || _pastThreshold)) {
       _follow = true;
       _pastThreshold = false;
@@ -312,6 +354,7 @@ class _ChatNodeListState extends State<ChatNodeList> {
 
   @override
   void dispose() {
+    _prefs.removeListener(_onPrefsChanged);
     _controller.dispose();
     super.dispose();
   }
@@ -319,6 +362,28 @@ class _ChatNodeListState extends State<ChatNodeList> {
   @override
   Widget build(BuildContext context) {
     if (widget.nodes.isEmpty) return const SizedBox.shrink();
+    final selection = widget.selection;
+    if (selection == null) return _buildList(context);
+    // R4:选择态(是否激活 / 勾选集)变化必须重绘 —— 描边、右上角 ✓ 与
+    // 「点按 = 切换」语义都随 [selection.active] 翻转。AnimatedBuilder 包住
+    // 整个 Stack(而非复用同一个 widget 实例:identical 会被框架短路,不重绘);
+    // 节点 ValueKey 稳定,展开态等本地 State 不丢。
+    return AnimatedBuilder(
+      animation: selection,
+      builder: (context, _) => _buildList(context),
+    );
+  }
+
+  Widget _buildList(BuildContext context) {
+    // 工作步骤展示(transcript_view):三层模型 = 整轮控件(已闭合轮的
+    // 「已完成，用时 X」行,收起时跳过全部过程条目)→ 二级组(连续 think/tool
+    // 段)→ 单体正文。开合集由本 State 持有(跨重建保留,切会话清空)。
+    final policy = _policy;
+    final items = buildChatDisplayItems(
+      widget.nodes,
+      policy,
+      openTurnFolds: _openTurnFolds,
+    );
     return Stack(
       children: [
         NotificationListener<ScrollNotification>(
@@ -332,7 +397,7 @@ class _ChatNodeListState extends State<ChatNodeList> {
             // 顶部「加载更早」行占 index 0(有更早历史且带回调时),
             // 节点整体下移一位(web ChatView 顶部手动按钮同款)。
             itemCount:
-                widget.nodes.length +
+                items.length +
                 (widget.hasOlder && widget.onLoadOlder != null ? 1 : 0),
             itemBuilder: (context, i) {
               if (widget.hasOlder && widget.onLoadOlder != null && i == 0) {
@@ -341,16 +406,45 @@ class _ChatNodeListState extends State<ChatNodeList> {
                   child: _loadOlderButton(),
                 );
               }
-              final nodeIndex = (widget.hasOlder && widget.onLoadOlder != null)
+              final itemIndex = (widget.hasOlder && widget.onLoadOlder != null)
                   ? i - 1
                   : i;
-              final node = widget.nodes[nodeIndex];
-              return KeyedSubtree(
-                key: ValueKey(
-                  'node-${widget.sessionId ?? 'no-session'}-${node.seq}-${node.type}',
-                ),
-                child: _nodeWidget(context, node),
-              );
+              final item = items[itemIndex];
+              final sid = widget.sessionId ?? 'no-session';
+              switch (item) {
+                case final TurnControlItem control:
+                  return KeyedSubtree(
+                    // 控件 key = 首过程节点 seq:同一轮内稳定,不随轮次增长变。
+                    key: ValueKey('turn-control-$sid-${control.anchorSeq}'),
+                    child: _TurnControlRow(
+                      item: control,
+                      open: _openTurnFolds.contains(control.anchorSeq),
+                      onToggle: (open) => setState(() {
+                        open
+                            ? _openTurnFolds.add(control.anchorSeq)
+                            : _openTurnFolds.remove(control.anchorSeq);
+                      }),
+                    ),
+                  );
+                case final ProcessGroupDisplayItem group:
+                  return KeyedSubtree(
+                    // 组 key = 首成员 seq:轮次进行中新工具追加不改 key,
+                    // 用户展开态不丢;轮结束切组/平铺时状态重置(web 同规)。
+                    key: ValueKey('node-group-$sid-${group.firstSeq}'),
+                    child: _ProcessGroupCard(
+                      group: group,
+                      policy: policy,
+                      buildMember: (context, node) =>
+                          _nodeWidget(context, node),
+                    ),
+                  );
+                case final SingleNodeDisplayItem single:
+                  final node = single.node;
+                  return KeyedSubtree(
+                    key: ValueKey('node-$sid-${node.seq}-${node.type}'),
+                    child: _nodeWidget(context, node),
+                  );
+              }
             },
           ),
         ),
@@ -401,15 +495,32 @@ class _ChatNodeListState extends State<ChatNodeList> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.history, size: 18),
-          label: Text(loading ? tr.chat.loadingEarlierLabel : tr.chat.loadEarlierLabel),
+          label: Text(
+            loading ? tr.chat.loadingEarlierLabel : tr.chat.loadEarlierLabel,
+          ),
         ),
       ),
     );
   }
 
+  /// 节点渲染入口(R4):可选中节点在多选激活后包一层「点按切换 + 描边」
+  /// 壳。未激活(或 [selection] 为 null)时逐字沿用旧行为,不挂任何手势。
   Widget _nodeWidget(BuildContext context, ChatNode node) {
+    final raw = _rawNodeWidget(context, node);
+    final selection = widget.selection;
+    if (selection == null) return raw;
+    // 不可选中节点(内容空 / 思考工具等辅助内容未开关)不挂手势也不勾选,
+    // 点按自然 no-op。
+    if (!selection.canSelect(node)) return raw;
+    return _SelectableNodeShell(selection: selection, node: node, child: raw);
+  }
+
+  Widget _rawNodeWidget(BuildContext context, ChatNode node) {
     final sid = widget.sessionId;
     final fetcher = (sid != null) ? widget.attachmentFetcher : null;
+    // R3:多选激活时关掉气泡内的文本选择 —— 否则长按/点按会被内层
+    // SelectableText 的选择手势吃掉,外面收不到 begin/toggle。
+    final selectionActive = widget.selection?.active ?? false;
     return switch (node) {
       ChatNodeUser() => _UserBubble(
         text: node.text,
@@ -418,6 +529,7 @@ class _ChatNodeListState extends State<ChatNodeList> {
         fetcher: fetcher,
         steering: node.steering,
         time: node.time,
+        selectable: !selectionActive,
       ),
       ChatNodeAssistant() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,6 +540,8 @@ class _ChatNodeListState extends State<ChatNodeList> {
             sessionId: sid,
             fetcher: fetcher,
             streaming: node.streaming,
+            selectable: !selectionActive,
+            onOpenFile: widget.onOpenFile,
           ),
           // 消息操作区(对齐 web MessageIconActions):定稿后常显
           // 复制 + 分叉 + 时间戳(A2:web clock 语义的移动常显版)。
@@ -444,14 +558,17 @@ class _ChatNodeListState extends State<ChatNodeList> {
               runMs: node.runMs,
               ttftMs: node.ttftMs,
               tokensPerSecond: node.tokensPerSecond,
+              // R2:分叉按钮只在轮末节点渲染(复制/时间照旧)。
+              turnEnd: node.turnEnd,
             ),
         ],
       ),
       ChatNodeThink() => _ThinkBlock(
         text: node.text,
         streaming: node.streaming,
+        selectable: !selectionActive,
       ),
-      ChatNodeTool() => _ToolCard(node: node),
+      ChatNodeTool() => _ToolCard(node: node, sessionId: sid, fetcher: fetcher),
       ChatNodeTodo() => _TodoCard(node: node),
       ChatNodeCompaction() => _CompactionRow(node: node),
       ChatNodeContextRow() => _ContextRow(node: node),
@@ -462,7 +579,13 @@ class _ChatNodeListState extends State<ChatNodeList> {
       ),
       ChatNodeDeliverables() => Padding(
         padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-        child: ProducedFilesRow(paths: node.paths),
+        // 产出文件 chip → 文件查看器(无 onOpenFile 保持不可点)。
+        child: ProducedFilesRow(
+          paths: node.paths,
+          onOpenFile: widget.onOpenFile == null
+              ? null
+              : (path) => widget.onOpenFile!(path, null),
+        ),
       ),
       ChatNodeRetry() => _InlineNotice(
         icon: Icons.refresh,
@@ -480,6 +603,85 @@ class _ChatNodeListState extends State<ChatNodeList> {
   }
 }
 
+/// R4 多选壳:**多选激活后**可选中气泡的点按(切换选中)+ 选中描边与
+/// 右上角圆形 ✓。
+///
+/// **不挂任何长按手势**(R3 优先):气泡内的 SelectableText / markdown
+/// SelectableText.rich 靠长按选中文本,外壳若抢占长按(哪怕是更短的
+/// deadline)就会把「气泡内文本长按可选」永久废掉。多选入口在工具栏
+/// 「更多 → 多选」([MessageSelectionController.enter]),不在气泡上。
+/// 未激活时本壳直接返回 child —— 树上连手势都不存在,长按/点按行为与
+/// 无多选时逐字一致(代码块复制、链接外开、工具卡展开全部照旧)。
+///
+/// **激活态换取「任意可选中节点都能点按勾选」**:内层包 [IgnorePointer],
+/// 外壳用 [HitTestBehavior.opaque] 自己成为命中目标。代价是气泡内链接外开、
+/// 代码块复制、工具卡展开、文本选择在多选态一并让位 —— 这是多选模式的
+/// 预期语义(此态下点按唯一含义 = 勾选/取消勾选),exit() 退出后立即恢复。
+/// 若不做这一步,think/tool/command 卡自身的 InkWell 会在手势竞技场里赢过
+/// 外壳,辅助内容(设置里打开「可选思考与工具」)将永远点不到。
+class _SelectableNodeShell extends StatelessWidget {
+  const _SelectableNodeShell({
+    required this.selection,
+    required this.node,
+    required this.child,
+  });
+
+  final MessageSelectionController selection;
+  final ChatNode node;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // 未激活:零干预(长按全部留给气泡内部的文本选择)。
+    if (!selection.active) return child;
+    final selected = selection.isSelected(node);
+    final colors = Theme.of(context).colorScheme;
+    Widget content = child;
+    if (selected) {
+      content = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                key: ValueKey('node-selected-${node.seq}'),
+                decoration: BoxDecoration(
+                  border: Border.all(color: colors.primary, width: 2),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 2,
+            right: 2,
+            child: IgnorePointer(
+              child: Container(
+                key: ValueKey('node-check-${node.seq}'),
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.check, size: 13, color: colors.onPrimary),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    // 激活态点按 = 勾选/取消勾选:内层手势整体让位(IgnorePointer),
+    // 外壳 opaque 自证可命中(内容不再参与 hit-test)。
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => selection.toggle(node),
+      child: IgnorePointer(ignoring: true, child: content),
+    );
+  }
+}
+
 /// 用户气泡:右对齐,全文不截断,文本可选中复制。
 /// [steering] = 运行中被接纳的插话(A6):头部「插话」徽标。
 class _UserBubble extends StatelessWidget {
@@ -490,6 +692,7 @@ class _UserBubble extends StatelessWidget {
     this.fetcher,
     this.steering = false,
     this.time,
+    this.selectable = true,
   });
   final String text;
   final List<ImageAttachmentRef>? images;
@@ -498,106 +701,129 @@ class _UserBubble extends StatelessWidget {
   final bool steering;
   final double? time;
 
+  /// 文本是否可长按选择(R3):多选激活时置 false —— 否则内层
+  /// SelectableText 会吃掉长按/点按手势,多选收不到 begin/toggle。
+  final bool selectable;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final width = MediaQuery.of(context).size.width;
     return Align(
       alignment: Alignment.centerRight,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(40, 6, 4, 6),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        constraints: BoxConstraints(maxWidth: width > 900 ? 720 : width * 0.86),
-        decoration: BoxDecoration(
-          color: colors.primaryContainer,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(18),
-            topRight: Radius.circular(18),
-            bottomLeft: Radius.circular(18),
-            bottomRight: Radius.circular(5),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: colors.primary.withValues(alpha: .08),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // 气泡本体:内容只剩正文/插话徽标/图片。
+          Container(
+            key: const ValueKey('user-bubble'),
+            margin: const EdgeInsets.fromLTRB(40, 6, 4, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            constraints: BoxConstraints(
+              maxWidth: width > 900 ? 720 : width * 0.86,
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (steering)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.alt_route_rounded,
-                      size: 12,
-                      color: colors.primary,
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      tr.chat.steeringBadge,
-                      key: const ValueKey('steering-badge'),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: colors.primary,
-                      ),
-                    ),
-                  ],
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(18),
+                topRight: Radius.circular(18),
+                bottomLeft: Radius.circular(18),
+                bottomRight: Radius.circular(5),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: colors.primary.withValues(alpha: .08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
-              ),
-            if (text.isNotEmpty)
-              SelectableText(
-                text,
-                style: TextStyle(color: colors.onPrimaryContainer, height: 1.4),
-              ),
-            if (images != null &&
-                images!.isNotEmpty &&
-                sessionId != null &&
-                fetcher != null)
-              MessageImages(
-                sessionId: sessionId!,
-                refs: images!,
-                fetcher: fetcher!,
-                alignment: WrapAlignment.end,
-              ),
-            // 尾行 = 时间 + 一键复制同一行,整体右对齐(时间在左、按钮
-            // 在右)。一键复制是 web MessageIconActions copy 的移动常显
-            // 版;长按选择在长消息上体验差。视觉轻量,不抢正文。
-            Row(
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (steering)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.alt_route_rounded,
+                          size: 12,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          tr.chat.steeringBadge,
+                          key: const ValueKey('steering-badge'),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (text.isNotEmpty)
+                  selectable
+                      ? SelectableText(
+                          text,
+                          style: TextStyle(
+                            color: colors.onPrimaryContainer,
+                            height: 1.4,
+                          ),
+                        )
+                      : Text(
+                          text,
+                          style: TextStyle(
+                            color: colors.onPrimaryContainer,
+                            height: 1.4,
+                          ),
+                        ),
+                if (images != null &&
+                    images!.isNotEmpty &&
+                    sessionId != null &&
+                    fetcher != null)
+                  MessageImages(
+                    sessionId: sessionId!,
+                    refs: images!,
+                    fetcher: fetcher!,
+                    alignment: WrapAlignment.end,
+                  ),
+              ],
+            ),
+          ),
+          // R1:时间 + 一键复制**移出气泡**,整体右对齐,样式对齐 AI 气泡
+          // 操作行(_AssistantActions):10px outline 色时间 + 44dp 触控
+          // IconButton(icon size 16、outline 色、点击后 ✓ 800ms 反馈)。
+          Padding(
+            padding: const EdgeInsets.fromLTRB(40, 2, 4, 6),
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (time != null)
                   Padding(
-                    padding: const EdgeInsets.only(right: 4),
+                    padding: const EdgeInsets.only(left: 6),
                     child: Text(
                       formatNodeTime(time!),
                       key: const ValueKey('user-time'),
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: colors.onPrimaryContainer.withValues(alpha: .6),
-                      ),
+                      style: TextStyle(fontSize: 10, color: colors.outline),
                     ),
                   ),
-                _UserCopyButton(
-                  text: text,
-                  color: colors.onPrimaryContainer.withValues(alpha: .6),
-                ),
+                _UserCopyButton(text: text, color: colors.outline),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// 用户气泡内的一键复制按钮(✓ 反馈 800ms,与 _AssistantActions 同模式)。
+/// 用户气泡操作行的一键复制按钮(气泡外,✓ 反馈 800ms,与
+/// _AssistantActions 同模式:44dp 触控、icon 16、outline 色)。
 class _UserCopyButton extends StatefulWidget {
   const _UserCopyButton({required this.text, required this.color});
   final String text;
@@ -628,7 +854,7 @@ class _UserCopyButtonState extends State<_UserCopyButton> {
         key: const ValueKey('user-copy'),
         tooltip: tr.chat.copyMessageTooltip,
         onPressed: _copy,
-        iconSize: 14,
+        iconSize: 16,
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(
           width: kNodeTapHeight,
@@ -637,7 +863,7 @@ class _UserCopyButtonState extends State<_UserCopyButton> {
         icon: Icon(
           _copied ? Icons.check : Icons.content_copy,
           key: ValueKey(_copied ? 'user-copy-done' : 'user-copy-idle'),
-          size: 14,
+          size: 16,
           color: _copied ? Theme.of(context).colorScheme.primary : widget.color,
         ),
       ),
@@ -654,12 +880,21 @@ class _AssistantBubble extends StatelessWidget {
     this.sessionId,
     this.fetcher,
     this.streaming = false,
+    this.selectable = true,
+    this.onOpenFile,
   });
   final String text;
   final List<ImageAttachmentRef>? images;
   final String? sessionId;
   final AttachmentFetchView? fetcher;
   final bool streaming;
+
+  /// 文件链接(路径 destination)的查看器回调;null = 全部走外开白名单。
+  final OpenFileLink? onOpenFile;
+
+  /// 气泡内 markdown 文本是否可长按选择(R3):多选激活时置 false,
+  /// 让长按/点按归多选手势(否则被 SelectableText 的选择手势吃掉)。
+  final bool selectable;
 
   @override
   Widget build(BuildContext context) {
@@ -713,10 +948,20 @@ class _AssistantBubble extends StatelessWidget {
           const SizedBox(height: 4),
           if (text.isNotEmpty)
             MarkdownBody(
+              // flutter_markdown 只在 data/styleSheet 变化时重解析 AST,
+              // selectable 翻转不会重建已缓存的 SelectableText 子树 ——
+              // 必须换 key 才能让「多选激活 → 正文退回不可选」真正生效
+              // (否则 SelectableText 会持续吃掉点按/长按,多选切换不动)。
+              key: ValueKey('assistant-md-$selectable'),
               data: streaming ? text + ' ▍' : text,
-              // 链接外开(协议白名单 http/https/mailto;失败复制降级,
+              // R3:长按选中文本(flutter_markdown 0.7.7 的 SelectableText.rich
+              // 路径);多选激活时关闭,免与气泡 multi-select 手势打架。
+              selectable: selectable,
+              // 链接分发:文件 destination(路径 + #L 锚)进应用内查看器,
+              // 其余外开(协议白名单 http/https/mailto;失败复制降级,
               // 镜像 web render.tsx sanitizeUrl)。
-              onTapLink: (_, href, __) => openMarkdownLink(context, href),
+              onTapLink: (_, href, __) =>
+                  openMarkdownLink(context, href, openFile: onOpenFile),
               // 内嵌图片(web renderImage 对应物):宿主 origin 重放经
               // ApiClient(远程手机形态唯一能取回 127.0.0.1 URL 的路),
               // 真外网直连;协议白名单外渲染 alt 占位。见 markdown_image.dart。
@@ -834,8 +1079,9 @@ class _TypingDots extends StatelessWidget {
 }
 
 /// 定稿助手消息的操作行(对齐 web MessageIconActions):复制(全文进
-/// 剪贴板,点击后图标短暂变 ✓ 反馈)+ 分叉(fork atSeq=消息 seq,
-/// 缺回调时不渲染分叉)。常显(移动纪律:hover-only 改常显);
+/// 剪贴板,点击后图标短暂变 ✓ 反馈)+ 分叉(fork atSeq=消息 seq;
+/// **仅轮末节点渲染** —— R2,turnEnd 为假或缺回调时不渲染分叉)。
+/// 常显(移动纪律:hover-only 改常显);
 /// 触控目标 ≥44dp 由 IconButton visualDensity 补足。
 class _AssistantActions extends StatefulWidget {
   const _AssistantActions({
@@ -846,11 +1092,15 @@ class _AssistantActions extends StatefulWidget {
     this.runMs,
     this.ttftMs,
     this.tokensPerSecond,
+    this.turnEnd = false,
   });
 
   final String text;
   final int seq;
   final void Function(int seq)? onFork;
+
+  /// 是否为本轮最后一条定稿助手消息(R2:分叉按钮的渲染门控)。
+  final bool turnEnd;
 
   /// 消息时间戳(A2:web MessageIconActions 的 clock 常显化)。
   final double? time;
@@ -926,7 +1176,9 @@ class _AssistantActionsState extends State<_AssistantActions> {
             ),
           ],
           IconButton(
-            tooltip: _copied ? tr.chat.copiedTooltip : tr.chat.copyFullTextTooltip,
+            tooltip: _copied
+                ? tr.chat.copiedTooltip
+                : tr.chat.copyFullTextTooltip,
             constraints: const BoxConstraints.tightFor(
               width: kNodeTapHeight,
               height: kNodeTapHeight,
@@ -941,7 +1193,8 @@ class _AssistantActionsState extends State<_AssistantActions> {
                   : theme.colorScheme.outline,
             ),
           ),
-          if (onFork != null)
+          // R2:分叉按钮只在轮末节点渲染(复制与时间照旧)。
+          if (onFork != null && widget.turnEnd)
             IconButton(
               tooltip: tr.chat.forkFromHereTooltip,
               constraints: const BoxConstraints.tightFor(
@@ -966,10 +1219,21 @@ class _AssistantActionsState extends State<_AssistantActions> {
 /// 展开显示全文。直播(streaming)时标题行显示思考正文的最后一行
 /// (过滤空行与首尾空白):未超宽 = 逐字追加的打字效果;超宽后窗口锚定
 /// 行尾向左滑动(最右字符永远是最新字符);定稿后恢复常规「思考过程」标题。
+/// 定稿推理预览(首行)不放在这里 —— 本 App 思考块多在「工作过程」组卡内,
+/// 预览由组头承担(web settledReasoningPreview 的对应面;独立思考块保持
+/// 「思考过程」标题,单行思考块收起态标题=全文的退化不值得)。
 class _ThinkBlock extends StatefulWidget {
-  const _ThinkBlock({required this.text, this.streaming = false});
+  const _ThinkBlock({
+    required this.text,
+    this.streaming = false,
+    this.selectable = true,
+  });
   final String text;
   final bool streaming;
+
+  /// 展开态正文是否可长按选择(R3)。标题行不受影响(它就是开合手柄)。
+  /// 多选激活时置 false(退回 Text),避免选择手势与多选手势互抢。
+  final bool selectable;
 
   @override
   State<_ThinkBlock> createState() => _ThinkBlockState();
@@ -1103,10 +1367,12 @@ class _ThinkBlockState extends State<_ThinkBlock> {
           if (expanded) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              // 流式期间用 Text:SelectableText 的选择手势/布局代价高,
-              // 250ms 一跳的全量重建下会拖垮滚动;定稿后恢复可选可复制。
-              child: widget.streaming
-                  ? Text(
+              // R3:展开正文一律 SelectableText(长按可选中复制,标题行照旧
+              // 只做开合)。流式期改用 Text 的旧优化让位于「正文可选中」的
+              // 交互要求;多选激活时(selectable=false)才退回 Text ——
+              // 那时长按/点按必须归多选手势。
+              child: widget.selectable
+                  ? SelectableText(
                       _cappedText,
                       style: TextStyle(
                         fontSize: 13,
@@ -1114,7 +1380,7 @@ class _ThinkBlockState extends State<_ThinkBlock> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     )
-                  : SelectableText(
+                  : Text(
                       _cappedText,
                       style: TextStyle(
                         fontSize: 13,
@@ -1282,12 +1548,324 @@ class _TailScrollTextState extends State<_TailScrollText>
   }
 }
 
+/// 整轮过程控件行(web TurnProcessNodeView 的 Flutter 版):已闭合轮的
+/// 耗时/状态抬头。web 语义:正常完成=「已完成，用时 X」(≥1s,分秒不补零,
+/// 满 60 分用小时);用户停止/崩溃=「已停止」;失败=「处理失败」。
+/// [interactive] = 档位允许折叠且资格无损(点按开合,状态由列表侧持有);
+/// 显示但不可点 = 状态抬头(已停止/处理失败/verbose 的不可收起抬头)。
+/// 轻量行无卡片容器(web 同为文本按钮形态);触控行 ≥44dp。
+class _TurnControlRow extends StatelessWidget {
+  const _TurnControlRow({
+    required this.item,
+    required this.open,
+    required this.onToggle,
+  });
+
+  final TurnControlItem item;
+  final bool open;
+  final ValueChanged<bool> onToggle;
+
+  (IconData, String) _label() {
+    final analysis = item.analysis;
+    switch (analysis.endKind) {
+      case TurnEndKind.failed:
+        return (Icons.error_outline, tr.chat.turnFailedLabel);
+      case TurnEndKind.stopped:
+        return (Icons.stop_circle_outlined, tr.chat.turnStoppedLabel);
+      case TurnEndKind.completed:
+        final ms = analysis.durationMs;
+        if (ms != null) {
+          final totalSeconds = (ms / 1000).floor();
+          return (
+            Icons.task_alt,
+            tr.chat.turnCompletedTook(tr.chat.turnDuration(totalSeconds)),
+          );
+        }
+        return (Icons.task_alt, tr.chat.turnCompletedLabel);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (icon, label) = _label();
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: item.interactive ? () => onToggle(!open) : null,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kNodeTapHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: item.interactive
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.outline,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  key: const ValueKey('turn-control-label'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (item.interactive)
+                Icon(
+                  open ? Icons.expand_less : Icons.expand_more,
+                  size: 18,
+                  color: theme.colorScheme.outline,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 「工作过程」组卡(工作步骤展示批,web process group 的 Flutter 版):
+/// 同一轮次窗口内连续的 think/tool 节点收进一张卡(web「从 read 换成 bash
+/// 不拆组、阶段回复拆组」同规 —— 连续段由 transcript_view 切好,此处只渲染)。
+/// - live(所属轮未结束):liveProcessDetail 开 → 标题跑马灯实时明细
+///   (思考尾行/运行中工具名);关(compact)→ 静态活动文案;图标 = spinner。
+/// - settled:标题「工作过程」+ 步数;settledReasoningPreview 开 → 第二行
+///   推理预览首行(compact 关)。
+/// 默认收起(web 组初始收起);展开 = 成员逐节点经 [buildMember] 渲染,
+/// 工具卡展开/多选壳/链接外开等成员交互原样保留。
+/// **只做折叠容器,不做整轮折叠**(web 另有「整轮控件」「收起时机」
+/// 「收起后显示的回复」三个独立设置,本批不做)。
+class _ProcessGroupCard extends StatefulWidget {
+  const _ProcessGroupCard({
+    required this.group,
+    required this.policy,
+    required this.buildMember,
+  });
+
+  final ProcessGroupDisplayItem group;
+  final TranscriptViewPolicy policy;
+
+  /// 成员渲染回调(宿主列表的 _nodeWidget:携带档位、多选壳、附件 fetcher
+  /// 等宿主上下文 —— 卡自身只做折叠容器,不持有宿主依赖)。
+  final Widget Function(BuildContext, ChatNode) buildMember;
+
+  @override
+  State<_ProcessGroupCard> createState() => _ProcessGroupCardState();
+}
+
+class _ProcessGroupCardState extends State<_ProcessGroupCard> {
+  bool _expanded = false;
+
+  /// 实时明细文本(仅 live 且 liveProcessDetail):末尾流式思考的最后一行,
+  /// 其次运行中工具名;都缺席 = null(标题回落活动文案)。
+  String? get _liveDetail {
+    if (!widget.policy.liveProcessDetail) return null;
+    final members = widget.group.members;
+    for (final node in members.reversed) {
+      if (node is ChatNodeThink && node.streaming) {
+        final lines = node.text.split('\n');
+        for (var i = lines.length - 1; i >= 0; i--) {
+          final s = lines[i].trim();
+          if (s.isNotEmpty) return s;
+        }
+      }
+    }
+    for (final node in members.reversed) {
+      if (node is ChatNodeTool && node.status == ToolStatus.running) {
+        return _toolLabel(node.toolName);
+      }
+    }
+    return null;
+  }
+
+  /// 静态活动文案(live 且无明细 / compact):运行中工具名优先,否则
+  /// 「思考中…」。web compact 用活动类别词表(正在读取文件…),App 简化为
+  /// 工具名 + 思考中文案,活动语义等价、词条面少 14 语言 ×N 键。
+  String get _liveActivity {
+    for (final node in widget.group.members.reversed) {
+      if (node is ChatNodeTool && node.status == ToolStatus.running) {
+        return _toolLabel(node.toolName);
+      }
+    }
+    return tr.chat.thinkingEllipsis;
+  }
+
+  /// 定稿组头类别摘要(web processTitle:按出现的活动类别组句,如
+  /// 「思考、读取文件」):思考在前,工具按首次出现序去重;web 的
+  /// 连接词/前缀折叠与 more 截断从简为顿号连接。
+  String get _settledSummary {
+    final parts = <String>[];
+    var hasThink = false;
+    final toolLabels = <String>[];
+    for (final node in widget.group.members) {
+      if (node is ChatNodeThink) {
+        hasThink = true;
+      } else if (node is ChatNodeTool) {
+        final label = _toolKindLabel(node.toolName);
+        if (!toolLabels.contains(label)) toolLabels.add(label);
+      } else if (node is ChatNodeTodo) {
+        final label = tr.chat.toolNameUpdateTodos;
+        if (!toolLabels.contains(label)) toolLabels.add(label);
+      } else if (node is ChatNodeWorkflowRun) {
+        final label = tr.chat.toolNameSubagent;
+        if (!toolLabels.contains(label)) toolLabels.add(label);
+      }
+    }
+    if (hasThink) parts.add(tr.chat.processKindThinking);
+    parts.addAll(toolLabels);
+    return parts.join(tr.chat.processSummarySeparator);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final group = widget.group;
+    final theme = Theme.of(context);
+    final live = group.live;
+    final detail = live ? _liveDetail : null;
+    final title = live ? (detail ?? _liveActivity) : _settledSummary;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: live
+              ? theme.colorScheme.tertiary.withValues(alpha: .5)
+              : theme.colorScheme.outlineVariant.withValues(alpha: .4),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: kNodeTapHeight),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    // live=spinner(同工具卡);定稿=步骤清单图标。
+                    if (live)
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          valueColor: AlwaysStoppedAnimation(
+                            theme.colorScheme.tertiary,
+                          ),
+                        ),
+                      )
+                    else
+                      Icon(
+                        Icons.format_list_numbered,
+                        size: 18,
+                        color: theme.colorScheme.outline,
+                      ),
+                    const SizedBox(width: 8),
+                    if (live && !_expanded)
+                      Container(
+                        width: 6,
+                        height: 6,
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.tertiary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (live && detail != null && !_expanded)
+                            // 实时明细跑马灯(与 think 直播标题同款几何)。
+                            RepaintBoundary(
+                              child: _TailScrollText(
+                                text: detail,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  color: theme.colorScheme.tertiary,
+                                ),
+                              ),
+                            )
+                          else
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                color: live
+                                    ? theme.colorScheme.tertiary
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (!live) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        tr.chat.processStepsCount(group.members.length),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.colorScheme.outline,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                    Icon(
+                      _expanded ? Icons.expand_less : Icons.expand_more,
+                      size: 18,
+                      color: theme.colorScheme.outline,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, right: 4, bottom: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final member in group.members)
+                    widget.buildMember(context, member),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 工具卡:状态色左缘条 + 图标 + 名称 + 摘要行;点击展开输入/输出详情
 /// (等宽横向滚动),详情内常显「全屏查看」与「复制」按钮 → 全屏 dialog。
 /// 状态色:运行/成功/失败/中断;运行中标题带旋转指示。
 class _ToolCard extends StatefulWidget {
-  const _ToolCard({required this.node});
+  const _ToolCard({required this.node, this.sessionId, this.fetcher});
   final ChatNodeTool node;
+  final String? sessionId;
+  final AttachmentFetchView? fetcher;
 
   @override
   State<_ToolCard> createState() => _ToolCardState();
@@ -1302,7 +1880,17 @@ class _ToolCardState extends State<_ToolCard> {
     final theme = Theme.of(context);
     final color = _statusColor(context, node.status);
     final running = node.status == ToolStatus.running;
-    return Container(
+    final imageRow =
+        (node.images.isNotEmpty &&
+            widget.sessionId != null &&
+            widget.fetcher != null)
+        ? MessageImages(
+            sessionId: widget.sessionId!,
+            refs: node.images,
+            fetcher: widget.fetcher!,
+          )
+        : null;
+    final card = Container(
       key: ValueKey('tool-card-${node.seq}'),
       margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
@@ -1432,6 +2020,17 @@ class _ToolCardState extends State<_ToolCard> {
           ],
         ),
       ),
+    );
+    if (imageRow == null) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        card,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 4),
+          child: imageRow,
+        ),
+      ],
     );
   }
 }
@@ -1731,9 +2330,10 @@ String _statusLabel(ToolStatus status) => switch (status) {
 };
 
 /// 常用工具 → 人类可读名称。
-String _toolLabel(String toolName) {
+/// 工具类目词(不带「· 原名」后缀;组摘要用 —— web 摘要按活动类别组句)。
+String _toolKindLabel(String toolName) {
   final n = toolName.toLowerCase();
-  final mapped = switch (n) {
+  return switch (n) {
     'bash' || 'shell' => tr.chat.toolNameTerminal,
     'read' => tr.chat.toolNameReadFile,
     'write' => tr.chat.toolNameWriteFile,
@@ -1751,6 +2351,10 @@ String _toolLabel(String toolName) {
       tr.chat.toolNameSubagent,
     _ => toolName,
   };
+}
+
+String _toolLabel(String toolName) {
+  final mapped = _toolKindLabel(toolName);
   return mapped == toolName ? toolName : '$mapped · $toolName';
 }
 
@@ -2039,7 +2643,9 @@ class _ContextRowState extends State<_ContextRow> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final node = widget.node;
-    final title = node.recall ? tr.chat.contextRecallLabel : tr.chat.contextInjectLabel;
+    final title = node.recall
+        ? tr.chat.contextRecallLabel
+        : tr.chat.contextInjectLabel;
     final label = node.provenanceLabel;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
@@ -2144,7 +2750,9 @@ class _CommandCard extends StatelessWidget {
         : ok
         ? Colors.green.shade700
         : theme.colorScheme.primary;
-    final title = node.name == null ? tr.chat.commandCardTitle : '/${node.name!}';
+    final title = node.name == null
+        ? tr.chat.commandCardTitle
+        : '/${node.name!}';
     final detail = node.done
         ? (node.outcomeText ?? (node.outcomeKind ?? ''))
         : tr.chat.commandRunningStatus;

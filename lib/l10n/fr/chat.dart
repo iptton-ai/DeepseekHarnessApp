@@ -111,8 +111,7 @@ class ChatFr implements ChatL10n {
   String historyLoadFailed(Object error) =>
       "Échec du chargement de l'historique: $error";
   @override
-  String get historyLoadFailedPrefix =>
-      "Échec du chargement de l'historique:";
+  String get historyLoadFailedPrefix => "Échec du chargement de l'historique:";
   @override
   String forkFailed(Object error) => "Échec de la duplication: $error";
 
@@ -155,7 +154,7 @@ class ChatFr implements ChatL10n {
   @override
   String get emptyConversationGuide =>
       "Choisissez une session ou créez-en une depuis la barre latérale.\n"
-          "Décrivez un objectif, collez du code ou utilisez une commande /.";
+      "Décrivez un objectif, collez du code ou utilisez une commande /.";
   @override
   String get hintPillCode => "Collaboration sur le code";
   @override
@@ -192,14 +191,12 @@ class ChatFr implements ChatL10n {
   @override
   String get standardModeLabel => "Standard";
   @override
-  String get modelCommandDescription =>
-      "Changer le modèle pour cette session";
+  String get modelCommandDescription => "Changer le modèle pour cette session";
   @override
   String presetCatalogLoadFailed(String detail) =>
       "Échec du chargement du catalogue de presets: $detail";
   @override
-  String workModeSwitchFailed(Object error) =>
-      "Échec de la bascule: $error";
+  String workModeSwitchFailed(Object error) => "Échec de la bascule: $error";
   @override
   String accessSwitchFailed(Object error) => "Échec de la bascule: $error";
   @override
@@ -215,10 +212,9 @@ class ChatFr implements ChatL10n {
   @override
   String get fullAccessWarningBody =>
       "« Accès complet » (danger-full-access) accorde aux outils des droits "
-          "sans restriction sur le système de fichiers et l'exécution de commandes.";
+      "sans restriction sur le système de fichiers et l'exécution de commandes.";
   @override
-  String get riskAcceptContinue =>
-      "Je comprends le risque, continuer";
+  String get riskAcceptContinue => "Je comprends le risque, continuer";
 
   // ── goal 面板 dock 与标题栏 ──
   @override
@@ -238,8 +234,7 @@ class ChatFr implements ChatL10n {
   String commandDirectoryNotReady(String name) =>
       "Catalogue de commandes pas encore prêt; /$name ne peut pas encore être résolu, réessayez dans un instant";
   @override
-  String commandExecuteFailed(Object error) =>
-      "Échec de la commande: $error";
+  String commandExecuteFailed(Object error) => "Échec de la commande: $error";
 
   // ── composer ──
   @override
@@ -294,6 +289,42 @@ class ChatFr implements ChatL10n {
   String get thinkFullTextTitle => "Texte de réflexion complet";
   @override
   String get viewFullThinkingLabel => "Afficher toute la réflexion";
+
+  // ── carte de groupe de processus & contrôle de tour (affichage des étapes) ──
+  @override
+  String get processKindThinking => 'Réflexion';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) =>
+      count <= 1 ? '$count étape' : '$count étapes';
+
+  @override
+  String turnCompletedTook(String duration) => 'Terminé en $duration';
+
+  @override
+  String get turnCompletedLabel => 'Terminé';
+
+  @override
+  String get turnStoppedLabel => 'Arrêté';
+
+  @override
+  String get turnFailedLabel => 'Échec';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '$h h',
+      if (seconds >= 60) '$m min',
+      '$s s',
+    ];
+    return parts.join(' ');
+  }
 
   // ── 工具卡 ──
   @override
@@ -394,9 +425,8 @@ class ChatFr implements ChatL10n {
   @override
   String retryAttemptSingle(int attempt) => "(tentative $attempt)";
   @override
-  String retryTitle(String attemptSuffix) => attemptSuffix.isEmpty
-      ? "Réessai"
-      : "Réessai $attemptSuffix";
+  String retryTitle(String attemptSuffix) =>
+      attemptSuffix.isEmpty ? "Réessai" : "Réessai $attemptSuffix";
 
   // ── 注入上下文行 ──
   @override
@@ -432,16 +462,14 @@ class ChatFr implements ChatL10n {
 
   // ── 消息反馈(feedback) ──
   @override
-  String get feedbackLoadFailed =>
-      "Échec du chargement des commentaires";
+  String get feedbackLoadFailed => "Échec du chargement des commentaires";
   @override
   String noteTooLarge(int limit) =>
       "Note trop longue (limite: $limit caractères, note-too-large)";
   @override
   String get ratingFailed => "Échec de l'évaluation";
   @override
-  String get ratingWithdrawFailed =>
-      "Échec du retrait de l'évaluation";
+  String get ratingWithdrawFailed => "Échec du retrait de l'évaluation";
   @override
   String get rateBeforeNoteError =>
       "Choisissez 👍/👎 avant d'enregistrer une note";
@@ -456,8 +484,7 @@ class ChatFr implements ChatL10n {
   @override
   String get currentRatingPositive => "Évaluation actuelle: 👍 Utile";
   @override
-  String get currentRatingNegative =>
-      "Évaluation actuelle: 👎 Pas utile";
+  String get currentRatingNegative => "Évaluation actuelle: 👎 Pas utile";
   @override
   String get noteFieldHint => "Note complémentaire (facultatif)";
 
@@ -473,9 +500,8 @@ class ChatFr implements ChatL10n {
   @override
   String get goalPanelTitle => "Objectif";
   @override
-  String goalRoundsStarted(int rounds) => rounds == 1
-      ? "1 tour lancé"
-      : "$rounds tours lancés";
+  String goalRoundsStarted(int rounds) =>
+      rounds == 1 ? "1 tour lancé" : "$rounds tours lancés";
   @override
   String get goalEditChip => "Modifier";
   @override
@@ -488,8 +514,7 @@ class ChatFr implements ChatL10n {
   String get skillSheetHeader =>
       "Skills (/name est envoyé comme un prompt ordinaire)";
   @override
-  String skillCatalogLoadFailed(Object error) =>
-      "Échec du chargement: $error";
+  String skillCatalogLoadFailed(Object error) => "Échec du chargement: $error";
 
   // ── 图片附件视图与灯箱 ──
   @override
@@ -510,11 +535,9 @@ class ChatFr implements ChatL10n {
   @override
   String get sessionDotRunning => "État de la session: en cours";
   @override
-  String get sessionDotUnread =>
-      "État de la session: messages non lus";
+  String get sessionDotUnread => "État de la session: messages non lus";
   @override
-  String get sessionDotNeedsInput =>
-      "État de la session: attend une saisie";
+  String get sessionDotNeedsInput => "État de la session: attend une saisie";
   @override
   String get sessionDotError => "État de la session: erreur";
 
@@ -532,6 +555,25 @@ class ChatFr implements ChatL10n {
   @override
   String get linkCopiedFallback =>
       "Impossible d'ouvrir le lien; adresse copiée";
+
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) =>
+      'Échec du chargement du fichier : $error';
+  @override
+  String get fileEmptyLabel => 'Fichier vide';
+  @override
+  String get fileCopyTooltip => 'Tout copier';
+  @override
+  String get fileCopiedToast => 'Contenu du fichier copié';
+  @override
+  String get fileReloadTooltip => 'Recharger';
+  @override
+  String get fileLoadEarlier => 'Charger les plus anciens';
+  @override
+  String get fileLoadMore => 'Charger plus';
+  @override
+  String get fileEofLabel => 'Fin du fichier';
 
   // ── 图片拾取 ──
   @override
@@ -551,6 +593,40 @@ class ChatFr implements ChatL10n {
   String actionFailed(Object error) => 'Échec de l’opération : $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Échec du chargement des messages antérieurs : $error';
+  String loadOlderFailed(Object error) =>
+      'Échec du chargement des messages antérieurs : $error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Sélectionner des messages';
+  @override
+  String selectedCount(int count) =>
+      count == 1 ? '1 sélectionné' : '$count sélectionnés';
+  @override
+  String get copySelectedTooltip => 'Copier la sélection';
+  @override
+  String copySelectedDone(int count) =>
+      count == 1 ? '1 message copié' : '$count messages copiés';
+  @override
+  String get copySelectedEmpty => 'Aucun contenu à copier';
+  @override
+  String get cancelSelectionTooltip => 'Quitter la sélection';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'Plus d’actions';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Contexte utilisé à $percent%';
+  @override
+  String get contextDetailTitle => 'Occupation du contexte';
+  @override
+  String get contextSystemLabel => 'Prompt système';
+  @override
+  String get contextToolsLabel => 'Outils';
+  @override
+  String get contextMessagesLabel => 'Messages';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

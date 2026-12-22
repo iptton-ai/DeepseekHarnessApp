@@ -1,5 +1,7 @@
-// Conformance test: live dsh host at http://127.0.0.1:3080(dsh 0.1.2-alpha 形态)。
-// 验证 alpha 传输适配的活体契约:cookie 铸造链路 → modelCatalog 探测 →
+// Conformance test: live dsh host(地址取环境变量 DSH_LIVE_BASE,缺省
+// http://127.0.0.1:3080;桌面 App 重启后端口漂移)。验证 alpha 传输适配的
+// 活体契约:cookie 铸造链路 → models/catalog 探测(dsh 0.2.3-alpha.3 前为
+// session/modelCatalog)→
 // session/list → remote.mux 单流($events ready + session/follow 快照 +
 // workspace/follow 基线)→ 未知端点 404 载波纪律。
 // 活体不可达时自动 skip(CI 只跑 fixture)。
@@ -15,7 +17,8 @@ import 'package:singleman/sessions/session_store.dart';
 import 'package:singleman/sessions/workspace_store.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
-const base = 'http://127.0.0.1:3080';
+final base =
+    Platform.environment['DSH_LIVE_BASE'] ?? 'http://127.0.0.1:3080';
 
 Future<void> main() async {
   // NOTE: no TestWidgetsFlutterBinding here — it stubs HttpClient with a fake
@@ -29,7 +32,8 @@ Future<void> main() async {
     hostUp = false;
   }
   probeAuth.dispose();
-  final skip = hostUp ? false : 'no live dsh host on 3080 (or dsh-mobile plugin absent)';
+  final skip =
+      hostUp ? false : 'no live dsh host on ' + base + ' (or dsh-mobile plugin absent)';
 
   test('cookie mint: /pair/api/auth-url + GET /?token= → dsh-auth cookie', () async {
     final auth = HostAuth(baseUri: Uri.parse(base));
@@ -39,7 +43,7 @@ Future<void> main() async {
     expect(auth.headers()['Cookie'], contains('dsh-auth-'));
   }, skip: skip);
 
-  test('session/modelCatalog probe round trip (host.describe 的 alpha 归宿)', () async {
+  test('models/catalog probe round trip (host.describe 的 alpha 归宿;0.2.3-alpha.3 起 models 命名空间)', () async {
     final auth = HostAuth(baseUri: Uri.parse(base));
     addTearDown(auth.dispose);
     final api = ApiClient(baseUri: Uri.parse(base), hostAuth: auth);

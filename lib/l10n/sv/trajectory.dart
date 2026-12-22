@@ -51,8 +51,7 @@ class TrajectorySv implements TrajectoryL10n {
   String get statusEnded => 'Avslutad';
 
   @override
-  String rowCount(int rows) =>
-      rows == 1 ? '1 rad' : '$rows rader';
+  String rowCount(int rows) => rows == 1 ? '1 rad' : '$rows rader';
 
   @override
   String betweenEvents(int count) => count == 1

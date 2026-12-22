@@ -40,8 +40,7 @@ class SettingsDe implements SettingsL10n {
       'Aktualisierung fehlgeschlagen: $detail';
 
   @override
-  String operationFailed(String detail) =>
-      'Operation fehlgeschlagen: $detail';
+  String operationFailed(String detail) => 'Operation fehlgeschlagen: $detail';
 
   @override
   String get conflictReloaded =>
@@ -72,8 +71,7 @@ class SettingsDe implements SettingsL10n {
   String get deviceNameTitle => 'Name dieses Geräts';
 
   @override
-  String deviceNameWithValue(String value) =>
-      'Name dieses Geräts · $value';
+  String deviceNameWithValue(String value) => 'Name dieses Geräts · $value';
 
   @override
   String get deviceNameSubtitle =>
@@ -86,8 +84,7 @@ class SettingsDe implements SettingsL10n {
   String connectedWith(String machine) => 'Verbunden · $machine';
 
   @override
-  String get connectedSessionsAvailable =>
-      'Verbunden · Sitzungen verfügbar';
+  String get connectedSessionsAvailable => 'Verbunden · Sitzungen verfügbar';
 
   @override
   String get disconnected => 'Nicht verbunden';
@@ -114,13 +111,13 @@ class SettingsDe implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Damit werden die Kopplungsnachweise von „$name“ entfernt; die aktuelle '
-          'Verbindung wechselt zu einem anderen gekoppelten Host. Diese Aktion '
-          'lässt sich nicht rückgängig machen.';
+      'Verbindung wechselt zu einem anderen gekoppelten Host. Diese Aktion '
+      'lässt sich nicht rückgängig machen.';
 
   @override
   String removeHostInactiveBody(String name) =>
       'Damit werden die Kopplungsnachweise von „$name“ entfernt. Diese Aktion '
-          'lässt sich nicht rückgängig machen.';
+      'lässt sich nicht rückgängig machen.';
 
   @override
   String get delete => 'Löschen';
@@ -148,29 +145,14 @@ class SettingsDe implements SettingsL10n {
   String get notSet => 'Nicht festgelegt';
 
   @override
-  String get openConfigFile => 'Konfigurationsdatei öffnen';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (öffnet sich im Desktop-Editor)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'Auf diesem Host gibt es keine Konfigurationsdatei zum Öffnen';
-
-  @override
-  String get openConfigRequested =>
-      'Öffnen der Konfigurationsdatei angefordert';
-
-  @override
   String get dangerConfirmTitle => 'Risikobestätigung: Vollzugriff';
 
   @override
   String get dangerConfirmBody =>
       '„Vollzugriff“ (danger-full-access) räumt Werkzeugen uneingeschränkte '
-          'Dateisystem- und Befehlsausführungsrechte ein und wirkt sich auf alle '
-          'danach erstellten Sitzungen aus. Bitte bestätigen Sie, dass Sie dieses '
-          'Risiko verstehen und akzeptieren.';
+      'Dateisystem- und Befehlsausführungsrechte ein und wirkt sich auf alle '
+      'danach erstellten Sitzungen aus. Bitte bestätigen Sie, dass Sie dieses '
+      'Risiko verstehen und akzeptieren.';
 
   @override
   String get dangerConfirmAccept =>
@@ -182,7 +164,7 @@ class SettingsDe implements SettingsL10n {
   @override
   String get credentialRefMissing =>
       'Dieser Anbieter hat keinen zugeordneten Berechtigungsnachweis-Verweis; '
-          'der Schlüssel lässt sich nicht schreiben';
+      'der Schlüssel lässt sich nicht schreiben';
 
   @override
   String get keySaved => 'Schlüssel gespeichert';
@@ -204,7 +186,7 @@ class SettingsDe implements SettingsL10n {
   String deleteProviderBody(String name, String? credentialRef) {
     final refNote = credentialRef != null
         ? ', außerdem wird der zugeordnete Berechtigungsnachweis '
-            '$credentialRef entfernt'
+              '$credentialRef entfernt'
         : '';
     return 'Damit wird die Konfiguration von „$name“ gelöscht$refNote. '
         'Diese Aktion lässt sich nicht rückgängig machen.';
@@ -254,8 +236,7 @@ class SettingsDe implements SettingsL10n {
   String get discoverModelsAction => 'Verfügbare Modelle abrufen';
 
   @override
-  String discoverFailed(String detail) =>
-      'Abrufen fehlgeschlagen: $detail';
+  String discoverFailed(String detail) => 'Abrufen fehlgeschlagen: $detail';
 
   @override
   String get discoveredEmpty =>
@@ -278,12 +259,10 @@ class SettingsDe implements SettingsL10n {
   String get providerKeyConfigured => 'Schlüssel konfiguriert';
 
   @override
-  String get credentialsMissing =>
-      'Berechtigungsnachweis fehlt';
+  String get credentialsMissing => 'Berechtigungsnachweis fehlt';
 
   @override
-  String get credentialsNoRef =>
-      'Kein Berechtigungsnachweis-Verweis';
+  String get credentialsNoRef => 'Kein Berechtigungsnachweis-Verweis';
 
   @override
   String get semanticCredentialsConfigured =>
@@ -296,12 +275,12 @@ class SettingsDe implements SettingsL10n {
   @override
   String get readOnlyNotice =>
       'Die aktuelle Konfiguration ist schreibgeschützt; der Inhalt lässt sich '
-          'ansehen, aber nicht speichern oder löschen.';
+      'ansehen, aber nicht speichern oder löschen.';
 
   @override
   String get privilegeNote =>
       'Modellanbieter und allgemeine Einstellungen sind nur bei '
-          'Desktop-Gleichrechner-(loopback)- oder authentifizierten Fernverbindungen verfügbar';
+      'Desktop-Gleichrechner-(loopback)- oder authentifizierten Fernverbindungen verfügbar';
 
   @override
   String get retry => 'Wiederholen';
@@ -321,13 +300,12 @@ class SettingsDe implements SettingsL10n {
       'Diese Funktion ist nur bei Desktop-Gleichrechner-(loopback-)Verbindungen verfügbar';
 
   @override
-  String loadFailed(String error) =>
-      'Laden fehlgeschlagen: $error';
+  String loadFailed(String error) => 'Laden fehlgeschlagen: $error';
 
   @override
   String get unroutableWarning =>
       'Der aktuelle Provider ist nicht routbar: Senden liefert '
-          'model-unavailable';
+      'model-unavailable';
 
   @override
   String get reasoningEffortLabel => 'Denkaufwand';
@@ -376,17 +354,17 @@ class SettingsDe implements SettingsL10n {
   @override
   String get welcomeBody =>
       'DshAPP ist der Flutter-Client der dsh-Desktop-GUI, in Desktop- und '
-          'Mobilform. Der Desktop bietet vollständige Arbeitsbereichs- und '
-          'Einstellungsfunktionen; die mobile Form ist auf Touch optimiert und '
-          'legt häufige Aktionen mit einem Tastendruck frei — beide Formen '
-          'teilen dieselben Sitzungen und Einstellungen.';
+      'Mobilform. Der Desktop bietet vollständige Arbeitsbereichs- und '
+      'Einstellungsfunktionen; die mobile Form ist auf Touch optimiert und '
+      'legt häufige Aktionen mit einem Tastendruck frei — beide Formen '
+      'teilen dieselben Sitzungen und Einstellungen.';
 
   @override
   List<String> get welcomeTags => const [
-        'Desktop + Mobil',
-        'Sitzungssynchronisierung',
-        'Touch-optimiert',
-      ];
+    'Desktop + Mobil',
+    'Sitzungssynchronisierung',
+    'Touch-optimiert',
+  ];
 
   @override
   String get connectStepEyebrow => 'Verbindungen, klar kontrolliert';
@@ -397,18 +375,18 @@ class SettingsDe implements SettingsL10n {
   @override
   String get connectStepBody =>
       'Gleichrechnerverbindungen (loopback) oder authentifizierte '
-          'Fernverbindungen schalten vollständige Einstellungen sowie '
-          'Berechtigungs- und Modellkonfiguration frei. Unauthentifizierte '
-          'LAN-Verbindungen behalten Kernfunktionen für Chat, Genehmigung und '
-          'Warteschlange; privilegierte Bereiche verbergen sich automatisch. '
-          'Verbinden Sie sich nur mit Hosts, denen Sie vertrauen.';
+      'Fernverbindungen schalten vollständige Einstellungen sowie '
+      'Berechtigungs- und Modellkonfiguration frei. Unauthentifizierte '
+      'LAN-Verbindungen behalten Kernfunktionen für Chat, Genehmigung und '
+      'Warteschlange; privilegierte Bereiche verbergen sich automatisch. '
+      'Verbinden Sie sich nur mit Hosts, denen Sie vertrauen.';
 
   @override
   List<String> get connectStepTags => const [
-        'Loopback · Voller Funktionsumfang',
-        'Authentifiziert fern · Voller Funktionsumfang',
-        'LAN · Kernfunktionen',
-      ];
+    'Loopback · Voller Funktionsumfang',
+    'Authentifiziert fern · Voller Funktionsumfang',
+    'LAN · Kernfunktionen',
+  ];
 
   @override
   String get readyEyebrow => 'Alles bereit';
@@ -419,16 +397,16 @@ class SettingsDe implements SettingsL10n {
   @override
   String get readyBody =>
       'Erstellen oder wählen Sie eine Sitzung, um zu chatten; über das '
-          'Seitenmenü wechseln Sie den Arbeitsbereich, und ganz unten im '
-          'Seitenmenü erreichen Sie jederzeit die Einstellungen für '
-          'Erscheinungsbild, Verbindung und Modelle. Viel Spaß!';
+      'Seitenmenü wechseln Sie den Arbeitsbereich, und ganz unten im '
+      'Seitenmenü erreichen Sie jederzeit die Einstellungen für '
+      'Erscheinungsbild, Verbindung und Modelle. Viel Spaß!';
 
   @override
   List<String> get readyTags => const [
-        'Sitzung wählen',
-        'Arbeitsbereich wechseln',
-        'Jederzeit anpassen',
-      ];
+    'Sitzung wählen',
+    'Arbeitsbereich wechseln',
+    'Jederzeit anpassen',
+  ];
 
   @override
   String get onboardingBack => 'Zurück';
@@ -449,8 +427,7 @@ class SettingsDe implements SettingsL10n {
   String get attendLater => 'Später erledigen';
 
   @override
-  String get awaitingApprovalAndAnswer =>
-      'Wartet auf Genehmigung und Antwort';
+  String get awaitingApprovalAndAnswer => 'Wartet auf Genehmigung und Antwort';
 
   @override
   String get awaitingApproval => 'Wartet auf Genehmigung';
@@ -520,4 +497,30 @@ class SettingsDe implements SettingsL10n {
   /// `1 Runde` / `3 Runden` — schlichte Zweifach-Behandlung.
   static String _count(int n, String singular, String plural) =>
       n == 1 ? '$n $singular' : '$n $plural';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Denkprozess und Werkzeuge einbeziehen';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Wenn aktiviert, kann die Auswahl Denkprozess- und Werkzeugaufruf-Texte enthalten';
+
+  // ---- Arbeitsschritt-Anzeige ----
+  @override
+  String get transcriptViewTitle => 'Arbeitsdetails';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Wählen Sie, wie viele Details zu Tool-Aufrufen angezeigt werden';
+
+  @override
+  String get transcriptModeCompact => 'Kompakt';
+
+  @override
+  String get transcriptModeStandard => 'Standard';
+
+  @override
+  String get transcriptModeDetailed => 'Detailliert';
+
+  @override
+  String get transcriptModeVerbose => 'Vollständig ausgeklappt';
 }

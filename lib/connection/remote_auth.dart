@@ -1,21 +1,26 @@
-// 远程网关鉴权客户端 + 令牌供给(M6 远程形态)。
+// 远程网关配对客户端 + 令牌供给(M6 远程形态)。
 //
-// 登录:POST {base}/auth/login {password, device} → {token, expires_at}。
-// 之后所有 /api 与 WS 请求带 Authorization: Bearer(见 ApiClient/Downlink)。
-import 'dart:convert';
+// 凭证一律来自配对(扫码/手输/剪贴板兜底);密码登录兜底已拆除 —— CF 网关
+// 对 /auth/login 恒 403(中转时代死 UI,2026-10-24 移除)。配对成功的令牌
+// 随条目入簿,之后所有 /api 与 WS 请求带 Authorization: Bearer(见 ApiClient/Downlink)。
 import 'dart:io';
 
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/credentials.dart';
 import 'package:singleman/connection/remote_link.dart';
 import 'package:singleman/connection/pairing.dart';
-import 'package:singleman/l10n/tr.dart';
 
 /// 令牌供给:ApiClient/Downlink 每次请求时读取,登录成功后原地刷新,
-/// 无需重建任何 store。
+/// 无需重建任何 store。直连形态(直连桥)不发网关令牌,改为携带
+/// `x-dshapp-direct` 桥钥匙(两者互斥,可同时为空 = loopback 桌面形态)。
 class MutableTokenProvider {
-  String? _token;
   MutableTokenProvider([this._token]);
+
+  String? _token;
+
+  /// 直连桥钥匙(dshapp-direct 邀请入簿;null = 非直连)。
+  String? directKey;
+
   String? get token => _token;
   set token(String? value) {
     _token = (value == null || value.isEmpty) ? null : value;
@@ -23,9 +28,14 @@ class MutableTokenProvider {
 
   bool get hasToken => _token != null;
 
-  /// WS/HTTP 共用的鉴权头;无令牌返回空 map(不添头)。
-  Map<String, String> authHeaders() =>
-      _token == null ? const {} : {'Authorization': 'Bearer $_token'};
+  /// 直连形态判定(桥钥匙在位)。
+  bool get isDirect => directKey != null && directKey!.isNotEmpty;
+
+  /// WS/HTTP 共用的鉴权头;无令牌/非直连返回空 map(不添头)。
+  Map<String, String> authHeaders() => {
+    if (_token != null) 'Authorization': 'Bearer $_token',
+    if (isDirect) 'x-dshapp-direct': directKey!,
+  };
 }
 
 /// 登录结果。
@@ -36,108 +46,54 @@ class RemoteLoginSuccess {
     this.hostLabel = '',
     this.hostRef = '',
     this.psk,
+    this.directKey,
   });
   final Uri baseUri;
   final String token;
 
-  /// 来源机器名(配对确认响应回显;密码登录为空)。展示用,非凭证。
+  /// 来源机器名(配对确认响应回显)。展示用,非凭证。
   final String hostLabel;
 
-  /// 来源宿主稳定标识(rust 网关 = 隧道端口;CF Worker = 隧道主机名;
-  /// 旧网关/密码登录为空)。主机簿复合键:同一网关后面的不同宿主 = 不同条目,
-  /// 同宿主重配 = 原地刷新。
+  /// 来源宿主稳定标识(rust 网关 = 隧道端口;CF Worker = 隧道主机名)。
+  /// 主机簿复合键:同一网关后面的不同宿主 = 不同条目,同宿主重配 = 原地刷新。
   final String hostRef;
 
-  /// 端到端加密 PSK(b64url;扫码配对邀请携带,手输/密码登录为空)。
+  /// 端到端加密 PSK(b64url;扫码配对邀请携带,裸码/手输为空)。
   /// 配对成功后随条目入簿,供中转链路派生方向子密钥。
   final String? psk;
 
+  /// 直连桥钥匙(dshapp-direct 邀请流程携带;网关配对流程恒 null)。
+  final String? directKey;
+
   RemoteLoginSuccess withPsk(String? psk) => RemoteLoginSuccess(
-        baseUri: baseUri,
-        token: token,
-        hostLabel: hostLabel,
-        hostRef: hostRef,
-        psk: psk,
-      );
+    baseUri: baseUri,
+    token: token,
+    hostLabel: hostLabel,
+    hostRef: hostRef,
+    psk: psk,
+    directKey: directKey,
+  );
 }
 
-/// 登录失败(密码错/限速/网关不可达),message 面向用户。
-class RemoteLoginFailure implements Exception {
-  const RemoteLoginFailure(this.message);
-  final String message;
-  @override
-  String toString() => 'RemoteLoginFailure($message)';
-}
-
-/// 登录器接口(UI 依赖它;实现可替换为测试假件)。
-abstract class RemoteAuthenticator {
-  Future<RemoteLoginSuccess> login(Uri baseUri, String password,
-      {String device = 'dshapp'});
-}
-
-class RemoteAuthClient with PairingClientMixin implements RemoteAuthenticator {
+class RemoteAuthClient with PairingClientMixin {
   RemoteAuthClient({HttpClient? httpClient})
-      : _httpClient = httpClient ?? createDirectHttpClient();
+    : _httpClient = httpClient ?? createDirectHttpClient();
 
   final HttpClient _httpClient;
 
   @override
   HttpClient get pairingHttpClient => _httpClient;
 
-  @override
-  Future<RemoteLoginSuccess> login(
-    Uri baseUri,
-    String password, {
-    String device = 'dshapp',
-  }) async {
-    final uri = baseUri.replace(path: '/auth/login');
-    final HttpClientRequest req;
-    try {
-      req = await _httpClient.postUrl(uri);
-    } on SocketException catch (e) {
-      throw RemoteLoginFailure(
-          tr.connection.unreachable(baseUri.authority, e.message));
-    } on HandshakeException catch (e) {
-      throw RemoteLoginFailure(tr.connection.tlsHandshakeFailed(e.message));
-    }
-    req.headers.contentType = ContentType.json;
-    req.write(jsonEncode(<String, dynamic>{
-      'password': password,
-      'device': device,
-    }));
-    final HttpClientResponse res;
-    try {
-      res = await req.close().timeout(const Duration(seconds: 15));
-    } on SocketException catch (e) {
-      throw RemoteLoginFailure(tr.connection.connectionInterrupted(e.message));
-    }
-    final body = await res.transform(utf8.decoder).join();
-    if (res.statusCode == 401) {
-      throw RemoteLoginFailure(tr.connection.wrongPassword);
-    }
-    if (res.statusCode == 403) {
-      // 网关未开启密码登录(默认仅配对;CF Worker 形态恒 403)。
-      throw RemoteLoginFailure(tr.connection.passwordLoginDisabled);
-    }
-    if (res.statusCode == 409) {
-      throw RemoteLoginFailure(tr.connection.tooManyAttempts);
-    }
-    if (res.statusCode != 200) {
-      throw RemoteLoginFailure(tr.connection.gatewayHttpError(res.statusCode));
-    }
-    final dynamic decoded;
-    try {
-      decoded = jsonDecode(body);
-    } on FormatException {
-      throw RemoteLoginFailure(tr.connection.gatewayResponseNotJson);
-    }
-    if (decoded is! Map<String, dynamic> || decoded['token'] is! String) {
-      throw RemoteLoginFailure(tr.connection.gatewayMissingToken);
-    }
-    return RemoteLoginSuccess(baseUri: baseUri, token: decoded['token'] as String);
-  }
-
   void dispose() => _httpClient.close();
+}
+
+/// 退回配对页的原因(配对页顶部提示;null = 首次配对,无提示)。
+enum LoginBlockReason {
+  /// 网关令牌 TTL 到期(本地解 exp 判定)。
+  tokenExpired,
+
+  /// 令牌被网关拒绝(吊销 / 未绑定宿主;本地无法判定具体原因)。
+  tokenRejected,
 }
 
 /// 启动期凭证决策:决定用哪个 base、是否需要登录页。
@@ -146,6 +102,7 @@ class ConnectionPlan {
     required this.baseUri,
     required this.tokenProvider,
     required this.needsLogin,
+    this.loginBlock,
     this.gatewayUri,
     this.link,
     this.seedMachine = '',
@@ -166,11 +123,17 @@ class ConnectionPlan {
   /// 隧道已装配(baseUri 已指向本地代理)。
   bool get needsTunnel => link != null;
 
+  /// 直连形态(直连桥):不经中转网关、不装配隧道,HTTP/WS 携带桥钥匙头。
+  bool get isDirect => tokenProvider.isDirect;
+
   /// 真实连接身份(loopback 或网关),UI 展示/配对/围栏判定专用。
   Uri get remoteBase => gatewayUri ?? baseUri;
 
   final MutableTokenProvider tokenProvider;
   final bool needsLogin;
+
+  /// 被挡回配对页的原因(令牌过期 / 被拒);needsLogin 为 true 时有值。
+  final LoginBlockReason? loginBlock;
 
   /// 机器名种子(凭证里配对时的 host_label 快照;运行时会被
   /// /pair/api/host 的当前值覆盖)。
@@ -178,21 +141,24 @@ class ConnectionPlan {
 
   /// 隧道装配后的拷贝(baseUri 换代理地址;其余不变)。
   ConnectionPlan withTunnel(Uri proxyBase, RemoteLink link) => ConnectionPlan(
-        baseUri: proxyBase,
-        gatewayUri: baseUri,
-        tokenProvider: tokenProvider,
-        needsLogin: needsLogin,
-        link: link,
-        seedMachine: seedMachine,
-      );
+    baseUri: proxyBase,
+    gatewayUri: baseUri,
+    tokenProvider: tokenProvider,
+    needsLogin: needsLogin,
+    loginBlock: loginBlock,
+    link: link,
+    seedMachine: seedMachine,
+  );
 
-  /// 退回配对页的拷贝(信令被拒 = 令牌被吊销,重配对是唯一出路)。
-  ConnectionPlan invalidated() => ConnectionPlan(
-        baseUri: baseUri,
-        tokenProvider: tokenProvider,
-        needsLogin: true,
-        seedMachine: seedMachine,
-      );
+  /// 退回配对页的拷贝(令牌过期 / 被拒,重配对是唯一出路);[reason]
+  /// 驱动配对页顶部提示。
+  ConnectionPlan invalidated({LoginBlockReason? reason}) => ConnectionPlan(
+    baseUri: baseUri,
+    tokenProvider: tokenProvider,
+    needsLogin: true,
+    loginBlock: reason,
+    seedMachine: seedMachine,
+  );
 }
 
 /// 默认网关地址占位:真实网关地址不入仓库 —— 配对页地址栏手输一次
@@ -240,10 +206,13 @@ ConnectionPlan planForBook(
       needsLogin: false,
     );
   }
+  // 远程(中转网关或直连桥)。直连条目无网关令牌 —— 桥钥匙随请求头走,
+  // 免登录;hostRef 为空 = 条目 id 即桥地址归一(同桥重扫原地刷新)。
   return ConnectionPlan(
     baseUri: stored.baseUri,
-    tokenProvider: MutableTokenProvider(stored.token),
-    needsLogin: stored.token == null,
+    tokenProvider: MutableTokenProvider(stored.token)
+      ..directKey = stored.directKey,
+    needsLogin: stored.token == null && !stored.isDirect,
     seedMachine: stored.hostLabel,
   );
 }

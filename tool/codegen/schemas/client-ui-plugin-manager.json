@@ -1,0 +1,16 @@
+{
+  "module": "client-ui-plugin-manager",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "pluginRegistryProbe/fastest:result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    }
+  }
+}

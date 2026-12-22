@@ -56,8 +56,7 @@ class TrajectoryZh implements TrajectoryL10n {
   String betweenEvents(int count) => '轮外事件($count)';
 
   @override
-  String jsonTruncated(int chars) =>
-      '…(共 $chars 字符,已截断 —— 「复制全部」取完整 JSON)';
+  String jsonTruncated(int chars) => '…(共 $chars 字符,已截断 —— 「复制全部」取完整 JSON)';
 
   @override
   String get timeLabel => '时间';
@@ -141,8 +140,7 @@ class TrajectoryZh implements TrajectoryL10n {
   String get modeSteerLabel => '插话';
 
   @override
-  String get errSteerUnavailable =>
-      '无法插话:当前轮次已结束或会话不接受插话(steer-unavailable)';
+  String get errSteerUnavailable => '无法插话:当前轮次已结束或会话不接受插话(steer-unavailable)';
 
   @override
   String get errAgentBusy => '会话正忙,请稍后再试(agent-busy)';

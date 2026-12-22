@@ -1,11 +1,12 @@
 {
   "module": "host-plugin-inventory",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "PluginInventorySnapshot": {
       "type": "object",
       "properties": {
         "managementAvailable": {
+          "description": "Whether this Host exposes persistent current-profile management.",
           "type": "boolean"
         },
         "entries": {
@@ -17,15 +18,102 @@
                 "type": "string"
               },
               "moduleName": {
+                "description": "Exact module specifier imported by the Loader entry.",
                 "type": "string"
               },
+              "meta": {
+                "description": "Local package display metadata, independent of whether the entry is enabled.",
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "description": "Display title; omission preserves the consumer's technical-name fallback.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "description": {
+                    "description": "Display introduction after locale and package-field fallback.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "icon": {
+                    "description": "Base64 image data URL from a package root's manifest icon or an exported `<specifier>/icon`; render as an image, not inline markup.",
+                    "type": "string"
+                  },
+                  "error": {
+                    "description": "Unmodified local metadata diagnostic; the plugin remains manageable.",
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
               "enabled": {
+                "description": "Effective Loader enablement, including disabled ancestor groups.",
                 "type": "boolean"
               },
               "fiberPhase": {
                 "anyOf": [
                   {
                     "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "const": "failed"
                   },
                   {
                     "type": "string",
@@ -37,10 +125,6 @@
                   },
                   {
                     "type": "string",
-                    "const": "failed"
-                  },
-                  {
-                    "type": "string",
                     "const": "loading"
                   },
                   {
@@ -48,6 +132,10 @@
                     "const": "unloading"
                   }
                 ]
+              },
+              "diagnostic": {
+                "description": "Current startup failure message; absent when this entry has no failed fiber.",
+                "type": "string"
               }
             },
             "required": [
@@ -60,40 +148,35 @@
           }
         },
         "agentPresets": {
+          "description": "Per-preset compositions, present only when an agent-preset roster is composed in this deployment.",
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "id": {
+                "description": "Stable preset id.",
                 "type": "string"
               },
-              "trust": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "system"
-                  },
-                  {
-                    "type": "string",
-                    "const": "user"
-                  }
-                ]
-              },
               "name": {
+                "description": "Display name the preset published; a reader falls back to the id.",
                 "type": "string"
               },
               "isDefault": {
+                "description": "Whether a session naming no preset composes this one.",
                 "type": "boolean"
               },
               "broken": {
+                "description": "Why this preset's composition cannot be read; absent when rows answer.",
                 "type": "string"
               },
               "rows": {
+                "description": "Plugin rows in composition order; empty when the preset is broken.",
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
                     "entryId": {
+                      "description": "Composition row id, or null when the row declares none.",
                       "anyOf": [
                         {
                           "type": "null"
@@ -104,9 +187,92 @@
                       ]
                     },
                     "moduleName": {
+                      "description": "Module specifier the row names.",
                       "type": "string"
                     },
+                    "meta": {
+                      "description": "Local package display metadata, independent of whether the preset is mounted.",
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "description": "Display title; omission preserves the consumer's technical-name fallback.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "en": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "en"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "description": {
+                          "description": "Display introduction after locale and package-field fallback.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "en": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "en"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "icon": {
+                          "description": "Base64 image data URL from a package root's manifest icon or an exported `<specifier>/icon`; render as an image, not inline markup.",
+                          "type": "string"
+                        },
+                        "error": {
+                          "description": "Unmodified local metadata diagnostic; the plugin remains manageable.",
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
                     "enabled": {
+                      "description": "Effective enablement, including disabled ancestor groups. `'conditional'` marks a `!!js` disabled expression on a composition no session has mounted, which only a Loader context can decide.",
                       "anyOf": [
                         {
                           "type": "boolean",
@@ -123,12 +289,18 @@
                       ]
                     },
                     "condition": {
+                      "description": "The row's own `!!js` disabled expression, when it carries one.",
                       "type": "string"
                     },
                     "fiberPhase": {
+                      "description": "Root-fiber phase when the composition is live; null otherwise.",
                       "anyOf": [
                         {
                           "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "const": "failed"
                         },
                         {
                           "type": "string",
@@ -137,10 +309,6 @@
                         {
                           "type": "string",
                           "const": "active"
-                        },
-                        {
-                          "type": "string",
-                          "const": "failed"
                         },
                         {
                           "type": "string",
@@ -165,7 +333,6 @@
             },
             "required": [
               "id",
-              "trust",
               "isDefault",
               "rows"
             ],

@@ -47,8 +47,7 @@ class WorkspaceEn implements WorkspaceL10n {
   String get deleteAction => 'Delete';
 
   @override
-  String subagentsRunningTooltip(int count) =>
-      '$count subagents running';
+  String subagentsRunningTooltip(int count) => '$count subagents running';
 
   @override
   String get collapse => 'Collapse';
@@ -109,5 +108,4 @@ class WorkspaceEn implements WorkspaceL10n {
   String get noJobs => 'No background jobs';
   @override
   String get loadFailedSessions => 'Session list is unavailable right now';
-
 }

@@ -3,7 +3,7 @@
 abstract class TeamL10n {
   const TeamL10n();
 
-  /// 入口按钮 tooltip 与面板标题:Agent Team。
+  /// 入口按钮 tooltip 与面板标题(web 0.3.0 command.title:智能体团队协作)。
   String get teamTitle;
 
   /// 刷新按钮 tooltip。
@@ -122,6 +122,40 @@ abstract class TeamL10n {
   /// 删除任务确认正文:`确认删除「{subject}」?`
   String deleteTaskBody(String subject);
 
+  // ── 模式开关(dsh 0.3.0:agentTeams/setEnabled;web TeamModeToggle)────
+
+  /// 开关行标题:开启智能体团队协作(web mode.label)。
+  String get modeLabel;
+
+  /// 开关行说明(共享任务板/复杂任务/token 开销;web mode.description)。
+  String get modeDescription;
+
+  /// 开启态短文案(web mode.on;标题计数旁的状态)。
+  String get modeOn;
+
+  /// 关闭态短文案(web mode.off)。
+  String get modeOff;
+
+  /// 关闭确认框标题(web disable.title)。
+  String get disableTitle;
+
+  /// 关闭确认框正文一(停止共享任务工具与协调指令)。
+  String get disableDescription;
+
+  /// 关闭确认框正文二(缓存复用/token 开销/协作效果)。
+  String get disableWarning;
+
+  /// 关闭确认框的确认按钮(web disable.confirm)。
+  String get disableConfirm;
+
+  /// 团队协作已关闭时任务板区的占位说明。
+  String get disabledHint;
+
+  /// 设置保存失败(web mode.failed):无法确认…已保存,请重试:{message}。
+  String modeSaveFailed(String message);
+
+  /// 任务记录无效(投影 failure;web failure):{message}。
+  String failureLine(String message);
   // ── 回执 ──────────────────────────────────────────────────────────────
 
   /// CAS 冲突提示(权威状态已自动重拉)。

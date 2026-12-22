@@ -31,8 +31,7 @@ class WorkspaceNl implements WorkspaceL10n {
       '$count ${count == 1 ? 'sessie' : 'sessies'}';
 
   @override
-  String get newSessionInGroupTooltip =>
-      'Nieuwe sessie in deze groep';
+  String get newSessionInGroupTooltip => 'Nieuwe sessie in deze groep';
 
   @override
   String get moreActionsTooltip => 'Meer acties';
@@ -75,8 +74,7 @@ class WorkspaceNl implements WorkspaceL10n {
   String get cancelAction => 'Annuleren';
 
   @override
-  String deleteWorkspaceTitle(String name) =>
-      'Werkruimte “$name” verwijderen?';
+  String deleteWorkspaceTitle(String name) => 'Werkruimte “$name” verwijderen?';
 
   @override
   String get deleteWorkspaceBody =>
@@ -113,5 +111,4 @@ class WorkspaceNl implements WorkspaceL10n {
   String get noJobs => 'Geen achtergrondtaken';
   @override
   String get loadFailedSessions => 'Sessielijst is momenteel niet beschikbaar';
-
 }

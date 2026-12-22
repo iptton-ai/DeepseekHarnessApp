@@ -66,8 +66,7 @@ class CordisUk implements CordisL10n {
   String sessionOwnerLine(String shortId) => 'Сесія $shortId';
 
   @override
-  String get emptyInventory =>
-      'На цьому хості немає динамічних плагінів';
+  String get emptyInventory => 'На цьому хості немає динамічних плагінів';
 
   @override
   String get runAction => 'Запустити';
@@ -99,8 +98,7 @@ class CordisUk implements CordisL10n {
   String get cancelAction => 'Скасувати';
 
   @override
-  String approvalToast(String name) =>
-      'Плагін «$name» запитує схвалення';
+  String approvalToast(String name) => 'Плагін «$name» запитує схвалення';
 
   @override
   String get viewAction => 'Переглянути';
@@ -113,7 +111,7 @@ class CordisUk implements CordisL10n {
   @override
   String subagentsRunning(int count, int running) =>
       '$count ${_p(count, 'субагент', 'субагенти', 'субагентів')}, '
-          'з них запущено $running';
+      'з них запущено $running';
 
   @override
   String get catalogTitle => 'Субагенти';
@@ -121,12 +119,12 @@ class CordisUk implements CordisL10n {
   @override
   String get parentUnavailableBanner =>
       'Батьківську сесію завершено; субагенти доступні лише для перегляду, '
-          'продовження неможливе';
+      'продовження неможливе';
 
   @override
   String get refreshFailedNote =>
       'Не вдалося оновити каталог; нижче показано вміст останнього успішного '
-          'завантаження';
+      'завантаження';
 
   @override
   String get loadingSubagentsRow => 'Завантаження субагентів…';
@@ -197,8 +195,7 @@ class CordisUk implements CordisL10n {
   String get retryAction => 'Повторити';
 
   @override
-  String get composerRunningDisabled =>
-      'Субагент працює; введення вимкнено';
+  String get composerRunningDisabled => 'Субагент працює; введення вимкнено';
 
   @override
   String get interruptingLabel => 'Переривання…';
@@ -253,12 +250,10 @@ class CordisUk implements CordisL10n {
   String inputHintSuffix(String hint) => 'Введення: $hint';
 
   @override
-  String get degradedAgentBusy =>
-      'Ця сесія не надає команд (сесія субагента)';
+  String get degradedAgentBusy => 'Ця сесія не надає команд (сесія субагента)';
 
   @override
-  String get degradedCatalogPrefix =>
-      'Не вдалося завантажити каталог команд';
+  String get degradedCatalogPrefix => 'Не вдалося завантажити каталог команд';
 
   // ── 交互卡 ──
   @override
@@ -296,8 +291,7 @@ class CordisUk implements CordisL10n {
   String get steerTooltip => 'Надіслати як втручання';
 
   @override
-  String get steerDisabledTooltip =>
-      'Втручатися можна лише під час виконання';
+  String get steerDisabledTooltip => 'Втручатися можна лише під час виконання';
 
   @override
   String get previewEmptyMessage => '(немає тексту повідомлення)';
@@ -305,6 +299,6 @@ class CordisUk implements CordisL10n {
   @override
   String get previewNonTextMessage => '(нетекстове повідомлення)';
   @override
-  String get degradedSkills => 'Не вдалося завантажити каталог навичок; лише команди';
-
+  String get degradedSkills =>
+      'Не вдалося завантажити каталог навичок; лише команди';
 }

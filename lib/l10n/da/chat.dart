@@ -22,17 +22,14 @@ class ChatDa implements ChatL10n {
   String get questionChannelUnavailable =>
       'Interaktionskanalen er ikke tilgængelig';
   @override
-  String answerIncomplete(String detail) =>
-      'Svaret er ufuldstændigt: $detail';
+  String answerIncomplete(String detail) => 'Svaret er ufuldstændigt: $detail';
   @override
   String get questionLateProcessed =>
       'Dette spørgsmål er allerede behandlet (svar kom for sent)';
   @override
-  String get answerRejectedFormat =>
-      'Svar afvist: ugyldigt svarformat';
+  String get answerRejectedFormat => 'Svar afvist: ugyldigt svarformat';
   @override
-  String answerSendFailed(Object error) =>
-      'Kunne ikke sende svar: $error';
+  String answerSendFailed(Object error) => 'Kunne ikke sende svar: $error';
   @override
   String get queueRemoveFailed =>
       'Kunne ikke fjerne den: beskeden er muligvis ved at blive sendt';
@@ -55,8 +52,7 @@ class ChatDa implements ChatL10n {
   @override
   String get collapseSidebarTooltip => 'Fold sidebjælken sammen';
   @override
-  String get newSessionHereTooltip =>
-      'Ny session (nuværende arbejdsområde)';
+  String get newSessionHereTooltip => 'Ny session (nuværende arbejdsområde)';
   @override
   String get newWorkspaceTooltip => 'Nyt arbejdsområde';
   @override
@@ -79,9 +75,8 @@ class ChatDa implements ChatL10n {
   String get remoteSearchUnavailable =>
       'Indholdssøgning er ikke tilgængelig; viser kun titeltræffere';
   @override
-  String searchResultLimit(int count) => count == 1
-      ? 'Viser kun 1 træffer'
-      : 'Viser de første $count træffere';
+  String searchResultLimit(int count) =>
+      count == 1 ? 'Viser kun 1 træffer' : 'Viser de første $count træffere';
 
   // ── 连接状态横幅与徽标 ──
   @override
@@ -106,16 +101,14 @@ class ChatDa implements ChatL10n {
 
   // ── 历史装载与会话分叉错误 ──
   @override
-  String get historyLoadFailedTitle =>
-      'Historikken kan ikke indlæses lige nu';
+  String get historyLoadFailedTitle => 'Historikken kan ikke indlæses lige nu';
   @override
   String get reloadAction => 'Indlæs igen';
   @override
   String historyLoadFailed(Object error) =>
       'Kunne ikke indlæse historikken: $error';
   @override
-  String get historyLoadFailedPrefix =>
-      'Kunne ikke indlæse historikken:';
+  String get historyLoadFailedPrefix => 'Kunne ikke indlæse historikken:';
   @override
   String forkFailed(Object error) => 'Forgrening mislykkedes: $error';
 
@@ -151,14 +144,13 @@ class ChatDa implements ChatL10n {
 
   // ── 空态引导 ──
   @override
-  String get emptyHeroImageLabel =>
-      'Illustration af DshAPP-værkstedet';
+  String get emptyHeroImageLabel => 'Illustration af DshAPP-værkstedet';
   @override
   String get readyToStartTitle => 'Klar til at komme i gang?';
   @override
   String get emptyConversationGuide =>
       'Vælg en session, eller opret en fra sidebjælken.\n'
-          'Beskriv et mål, indsæt kode, eller brug en /-kommando.';
+      'Beskriv et mål, indsæt kode, eller brug en /-kommando.';
   @override
   String get hintPillCode => 'Kodesamarbejde';
   @override
@@ -195,24 +187,20 @@ class ChatDa implements ChatL10n {
   @override
   String get standardModeLabel => 'Standardtilstand';
   @override
-  String get modelCommandDescription =>
-      'Skift model for denne session';
+  String get modelCommandDescription => 'Skift model for denne session';
   @override
   String presetCatalogLoadFailed(String detail) =>
       'Kunne ikke indlæse preset-kataloget: $detail';
   @override
-  String workModeSwitchFailed(Object error) =>
-      'Skift mislykkedes: $error';
+  String workModeSwitchFailed(Object error) => 'Skift mislykkedes: $error';
   @override
-  String accessSwitchFailed(Object error) =>
-      'Skift mislykkedes: $error';
+  String accessSwitchFailed(Object error) => 'Skift mislykkedes: $error';
   @override
   String get accessModeSheetTitle => 'Adgangstilstand';
   @override
   String get permissionReadOnly => 'Skrivebeskyttet';
   @override
-  String get permissionWorkspaceWrite =>
-      'Skriveadgang til arbejdsområde';
+  String get permissionWorkspaceWrite => 'Skriveadgang til arbejdsområde';
   @override
   String get permissionFullAccess => 'Fuld adgang';
   @override
@@ -220,7 +208,7 @@ class ChatDa implements ChatL10n {
   @override
   String get fullAccessWarningBody =>
       '”Fuld adgang” (danger-full-access) giver værktøjerne ubegrænset '
-          'adgang til filsystemet og kommandoudførelse.';
+      'adgang til filsystemet og kommandoudførelse.';
   @override
   String get riskAcceptContinue => 'Jeg forstår risikoen, fortsæt';
 
@@ -232,8 +220,7 @@ class ChatDa implements ChatL10n {
   @override
   String get objectiveHint => 'Målbeskrivelse';
   @override
-  String goalOperationFailed(Object error) =>
-      'Målhandling mislykkedes: $error';
+  String goalOperationFailed(Object error) => 'Målhandling mislykkedes: $error';
   @override
   String get trajectoryTooltip => 'Forløb';
   @override
@@ -242,15 +229,13 @@ class ChatDa implements ChatL10n {
   String commandDirectoryNotReady(String name) =>
       'Kommandokataloget er ikke klar; kan ikke afgøre /$name endnu, prøv igen om lidt';
   @override
-  String commandExecuteFailed(Object error) =>
-      'Kommandoen mislykkedes: $error';
+  String commandExecuteFailed(Object error) => 'Kommandoen mislykkedes: $error';
 
   // ── composer ──
   @override
   String get composerPlaceholder => 'Skriv en besked';
   @override
-  String sendFailedFallback(Object error) =>
-      'Kunne ikke sende: $error';
+  String sendFailedFallback(Object error) => 'Kunne ikke sende: $error';
   @override
   String get commandsTooltip => 'Kommandoer';
   @override
@@ -282,8 +267,7 @@ class ChatDa implements ChatL10n {
   @override
   String get copyFullTextTooltip => 'Kopiér hele teksten';
   @override
-  String get forkFromHereTooltip =>
-      'Forgren en ny session herfra';
+  String get forkFromHereTooltip => 'Forgren en ny session herfra';
 
   // ── think 折叠块 ──
   @override
@@ -293,12 +277,46 @@ class ChatDa implements ChatL10n {
   @override
   String get thinkingBadge => 'Tænker';
   @override
-  String thinkTruncatedSuffix(int total) =>
-      '…($total tegn i alt, forkortet)';
+  String thinkTruncatedSuffix(int total) => '…($total tegn i alt, forkortet)';
   @override
   String get thinkFullTextTitle => 'Hele tankeprocessen';
   @override
   String get viewFullThinkingLabel => 'Vis hele tankeprocessen';
+
+  // ── procesgruppekort & turstyring (arbejdstrin-visning) ──
+  @override
+  String get processKindThinking => 'Tænkning';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) => '$count trin';
+
+  @override
+  String turnCompletedTook(String duration) => 'Færdig på $duration';
+
+  @override
+  String get turnCompletedLabel => 'Færdig';
+
+  @override
+  String get turnStoppedLabel => 'Stoppet';
+
+  @override
+  String get turnFailedLabel => 'Mislykkedes';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '$h t',
+      if (seconds >= 60) '$m min',
+      '$s s',
+    ];
+    return parts.join(' ');
+  }
 
   // ── 工具卡 ──
   @override
@@ -390,9 +408,8 @@ class ChatDa implements ChatL10n {
   @override
   String get compactionGenericLabel => 'Komprimering';
   @override
-  String compactionMessagesDetail(int count) => count == 1
-      ? 'Komprimerede 1 besked'
-      : 'Komprimerede $count beskeder';
+  String compactionMessagesDetail(int count) =>
+      count == 1 ? 'Komprimerede 1 besked' : 'Komprimerede $count beskeder';
 
   // ── 重试/错误内联细行 ──
   @override
@@ -401,9 +418,8 @@ class ChatDa implements ChatL10n {
   @override
   String retryAttemptSingle(int attempt) => '(forsøg $attempt)';
   @override
-  String retryTitle(String attemptSuffix) => attemptSuffix.isEmpty
-      ? 'Prøv igen'
-      : 'Prøv igen $attemptSuffix';
+  String retryTitle(String attemptSuffix) =>
+      attemptSuffix.isEmpty ? 'Prøv igen' : 'Prøv igen $attemptSuffix';
 
   // ── 注入上下文行 ──
   @override
@@ -439,19 +455,16 @@ class ChatDa implements ChatL10n {
 
   // ── 消息反馈(feedback) ──
   @override
-  String get feedbackLoadFailed =>
-      'Kunne ikke indlæse feedback';
+  String get feedbackLoadFailed => 'Kunne ikke indlæse feedback';
   @override
   String noteTooLarge(int limit) =>
       'Bemærkningen er for lang (grænsen er $limit tegn, note-too-large)';
   @override
   String get ratingFailed => 'Kunne ikke vurdere';
   @override
-  String get ratingWithdrawFailed =>
-      'Kunne ikke trække vurderingen tilbage';
+  String get ratingWithdrawFailed => 'Kunne ikke trække vurderingen tilbage';
   @override
-  String get rateBeforeNoteError =>
-      'Vælg 👍/👎, før du gemmer bemærkningen';
+  String get rateBeforeNoteError => 'Vælg 👍/👎, før du gemmer bemærkningen';
   @override
   String get helpfulTooltip => 'Hjælpsomt';
   @override
@@ -459,17 +472,13 @@ class ChatDa implements ChatL10n {
   @override
   String get noteTooltip => 'Bemærkning';
   @override
-  String get feedbackNoteSheetTitle =>
-      'Feedback-bemærkning til beskeden';
+  String get feedbackNoteSheetTitle => 'Feedback-bemærkning til beskeden';
   @override
-  String get currentRatingPositive =>
-      'Nuværende vurdering: 👍 Hjælpsomt';
+  String get currentRatingPositive => 'Nuværende vurdering: 👍 Hjælpsomt';
   @override
-  String get currentRatingNegative =>
-      'Nuværende vurdering: 👎 Ikke hjælpsomt';
+  String get currentRatingNegative => 'Nuværende vurdering: 👎 Ikke hjælpsomt';
   @override
-  String get noteFieldHint =>
-      'Supplerende bemærkning (valgfri)';
+  String get noteFieldHint => 'Supplerende bemærkning (valgfri)';
 
   // ── goal 面板与技能菜单 ──
   @override
@@ -483,9 +492,8 @@ class ChatDa implements ChatL10n {
   @override
   String get goalPanelTitle => 'Mål';
   @override
-  String goalRoundsStarted(int rounds) => rounds == 1
-      ? 'Har kørt 1 runde'
-      : 'Har kørt $rounds runder';
+  String goalRoundsStarted(int rounds) =>
+      rounds == 1 ? 'Har kørt 1 runde' : 'Har kørt $rounds runder';
   @override
   String get goalEditChip => 'Redigér';
   @override
@@ -498,13 +506,11 @@ class ChatDa implements ChatL10n {
   String get skillSheetHeader =>
       'Færdigheder (/name sendes som almindelig prompt)';
   @override
-  String skillCatalogLoadFailed(Object error) =>
-      'Kunne ikke indlæse: $error';
+  String skillCatalogLoadFailed(Object error) => 'Kunne ikke indlæse: $error';
 
   // ── 图片附件视图与灯箱 ──
   @override
-  String get viewFullImageSemantics =>
-      'Vis billedet i fuld størrelse';
+  String get viewFullImageSemantics => 'Vis billedet i fuld størrelse';
   @override
   String viewImageSemantics(int index) => 'Vis billede $index';
   @override
@@ -523,8 +529,7 @@ class ChatDa implements ChatL10n {
   @override
   String get sessionDotUnread => 'Sessionsstatus: ulæste beskeder';
   @override
-  String get sessionDotNeedsInput =>
-      'Sessionsstatus: venter på input';
+  String get sessionDotNeedsInput => 'Sessionsstatus: venter på input';
   @override
   String get sessionDotError => 'Sessionsstatus: fejl';
 
@@ -537,11 +542,28 @@ class ChatDa implements ChatL10n {
 
   // ── 链接外开 ──
   @override
-  String get unsupportedLinkMessage =>
-      'Denne type link kan ikke åbnes';
+  String get unsupportedLinkMessage => 'Denne type link kan ikke åbnes';
   @override
   String get linkCopiedFallback =>
       'Kunne ikke åbne linket; adressen er kopieret';
+
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) => 'Kunne ikke indlæse filen: $error';
+  @override
+  String get fileEmptyLabel => 'Tom fil';
+  @override
+  String get fileCopyTooltip => 'Kopiér alt';
+  @override
+  String get fileCopiedToast => 'Filindholdet er kopieret';
+  @override
+  String get fileReloadTooltip => 'Indlæs igen';
+  @override
+  String get fileLoadEarlier => 'Indlæs tidligere';
+  @override
+  String get fileLoadMore => 'Indlæs mere';
+  @override
+  String get fileEofLabel => 'Slut på filen';
 
   // ── 图片拾取 ──
   @override
@@ -554,13 +576,45 @@ class ChatDa implements ChatL10n {
 
   // ── 产出文件行 ──
   @override
-  String deliverablesMore(int more) =>
-      more == 1 ? '+1 fil' : '+$more filer';
+  String deliverablesMore(int more) => more == 1 ? '+1 fil' : '+$more filer';
   // ── 一次性操作失败兜底(网络断开时的用户可见反馈)──
   @override
   String actionFailed(Object error) => 'Handlingen mislykkedes: $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Kunne ikke indlæse tidligere meddelelser: $error';
+  String loadOlderFailed(Object error) =>
+      'Kunne ikke indlæse tidligere meddelelser: $error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Vælg beskeder';
+  @override
+  String selectedCount(int count) => '$count valgt';
+  @override
+  String get copySelectedTooltip => 'Kopiér valgte';
+  @override
+  String copySelectedDone(int count) =>
+      count == 1 ? 'Kopierede 1 besked' : 'Kopierede $count beskeder';
+  @override
+  String get copySelectedEmpty => 'Intet at kopiere';
+  @override
+  String get cancelSelectionTooltip => 'Afslut valg';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'Flere handlinger';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Kontekst $percent % brugt';
+  @override
+  String get contextDetailTitle => 'Kontekstforbrug';
+  @override
+  String get contextSystemLabel => 'Systemprompt';
+  @override
+  String get contextToolsLabel => 'Værktøjer';
+  @override
+  String get contextMessagesLabel => 'Beskeder';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

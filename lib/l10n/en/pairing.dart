@@ -8,7 +8,8 @@ class PairingEn implements PairingL10n {
   String get title => 'Pairing';
 
   @override
-  String get heroSemantics => 'Illustration of a phone securely connecting to a computer';
+  String get heroSemantics =>
+      'Illustration of a phone securely connecting to a computer';
 
   @override
   String get chooseMethodHint =>
@@ -63,17 +64,24 @@ class PairingEn implements PairingL10n {
   String get clipboardOrigin => 'Clipboard content';
 
   @override
+  String get directConnectTitle => "Direct";
+
+  @override
+  String directConnectHint(String label) =>
+      'Direct to $label (same LAN / Tailscale, no relay gateway)';
+
+  @override
+  String get directConnectAction => "Direct connect";
+
+  @override
+  String directConnectFailed(String detail) => 'Direct connect failed: $detail';
+
+  @override
   String get badAddressFormat =>
       'Invalid address format — only http:// or https:// is supported';
 
   @override
-  String get enterPassword => 'Please enter the password';
-
-  @override
   String pairStartFailed(String detail) => 'Failed to start pairing: $detail';
-
-  @override
-  String loginFailed(String detail) => 'Login failed: $detail';
 
   @override
   String pollFailed(String message) => 'Polling failed: $message';
@@ -83,8 +91,15 @@ class PairingEn implements PairingL10n {
       'This pairing code has already been used. Please start again';
 
   @override
-  String get codeExpired =>
-      'This pairing code has expired. Please start again';
+  String tokenExpiredNotice(String date) =>
+      'Your pairing token expired on $date. Please pair again by scanning the QR code';
+
+  @override
+  String get tokenRejectedNotice =>
+      'This pairing is no longer valid (its token was rejected by the gateway). Please pair again';
+
+  @override
+  String get codeExpired => 'This pairing code has expired. Please start again';
 
   @override
   String confirmFailed(String detail) => 'Failed to confirm pairing: $detail';
@@ -143,18 +158,6 @@ class PairingEn implements PairingL10n {
 
   @override
   String get confirming => 'Confirming pairing…';
-
-  @override
-  String get orPasswordLogin => 'Or log in with a password';
-
-  @override
-  String get passwordLabel => 'Password';
-
-  @override
-  String get passwordHelper => 'Access password set by the gateway administrator';
-
-  @override
-  String get passwordLoginFallback => 'Log in with password (fallback)';
 
   @override
   String get switchPairedHost => 'Switch to a paired host';

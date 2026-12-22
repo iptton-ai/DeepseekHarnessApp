@@ -1,0 +1,32 @@
+# 软件著作权登记文档生成配置
+# 相对路径一律基于本配置文件所在目录解析
+
+[software]
+name = "DshAPP智能助手软件"     # 必须与申请表完全一致
+version = "1.0.2"              # 与 AGC 上架版本一致;申请表填 V1.0.2
+author = "深圳市研翎科技有限公司"  # 2026-10-25 用户登录账号实名主体(机构);原个人占位 iptton 弃用
+copyright_year = "2026"
+
+[source]
+directory = "./source_snapshot"      # lib/ 去除 l10n 表的快照(多语言字典表不宜占满前30页)
+file_pattern = ["*.dart"]
+max_pages = 60                       # 超出则截取前30页+后30页(需 gs)
+
+[document]
+content_file = "./spec.md"           # 说明书 Markdown;配图在 ./screenshots/
+
+[output]
+source_pdf = "./源代码.pdf"
+doc_pdf = "./软件说明书.pdf"
+
+[pdf_settings]
+cjk_font = ""      # 留空自动检测
+mono_font = ""     # 留空自动检测
+
+[pdf_settings.source]
+geometry = "left=1.5cm,right=1.5cm,top=2cm,bottom=2cm"
+fontsize = "9pt"
+
+[pdf_settings.document]
+geometry = "left=3cm,right=3cm,top=3cm,bottom=3cm"
+fontsize = "12pt"

@@ -64,12 +64,13 @@ class FakeSubagentHost with AlphaMuxServer {
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
     if (await handleAlphaCommon(req)) return;
-    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+    if (req.method == 'POST' && path == '/api/models/catalog') {
       final envelope = await _readEnvelope(req);
       await handleProbe(req, rpcId: envelope['rpcId'] as String);
       return;
     }
-    if (req.method == 'POST' && path == '/api/subagents/list') {
+    if (req.method == 'POST' && path == '/api/session/projections') {
+      // 0.1.7-alpha.2:subagents/list 退役,目录事实源 = subagentCatalog 投影。
       subagentListCalls += 1;
       final envelope = await _readEnvelope(req);
       listRequests.add((envelope['payload'] as Map<String, dynamic>)['args']
@@ -80,9 +81,14 @@ class FakeSubagentHost with AlphaMuxServer {
         await _bizError(req, envelope['rpcId'] as String, err);
         return;
       }
+      if (!parentAvailable) {
+        // 会话未知/已退役:投影整体缺席(value = null)。
+        await _ok(req, envelope['rpcId'] as String, <String, dynamic>{});
+        return;
+      }
       await _ok(req, envelope['rpcId'] as String, {
-        'entries': listEntries,
-        'parentAvailable': parentAvailable,
+        'asOfSeq': 0,
+        'values': {'subagentCatalog': listEntries},
       });
       return;
     }
@@ -119,8 +125,19 @@ class FakeSubagentHost with AlphaMuxServer {
     }
     if (req.method == 'POST' && path == '/api/subagents/prompt') {
       final envelope = await _readEnvelope(req);
-      promptRequests.add(((envelope['payload'] as Map<String, dynamic>)['args']
-              as Map<String, dynamic>)['request'] as Map<String, dynamic>);
+      final args = (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>;
+      final request = args['request'] as Map<String, dynamic>;
+      promptRequests.add(request);
+      // 镜像真实网关(0.3.0-rc.2 活体实锤):args 层按参数描述符严格校验,
+      // 多余键 → gateway/arguments-invalid;json 参数对象(request)内部走
+      // 非严格 codec,未知键静默剥离后才到处理器(旧 prompt 载荷仍可解码,
+      // 但契约已删 parentSessionId/mode —— App 不再发,见下方断言)。
+      final bad = _unknownKeys(args, const <String>{'request'});
+      if (bad.isNotEmpty) {
+        await _bizError(req, envelope['rpcId'] as String, 'gateway/arguments-invalid');
+        return;
+      }
       final err = nextPromptError;
       if (err != null) {
         nextPromptError = null;
@@ -131,10 +148,19 @@ class FakeSubagentHost with AlphaMuxServer {
           {'messageId': 'msg-${nextPromptNo++}'});
       return;
     }
-    if (req.method == 'POST' && path == '/api/subagents/interruptByParent') {
+    if (req.method == 'POST' && path == '/api/subagents/interruptByUser') {
       final envelope = await _readEnvelope(req);
-      interruptRequests.add((envelope['payload'] as Map<String, dynamic>)['args']
-          as Map<String, dynamic>);
+      final args = (envelope['payload'] as Map<String, dynamic>)['args']
+          as Map<String, dynamic>;
+      interruptRequests.add(args);
+      // 0.2.1-rc.2:interruptByUser 只有 childSessionId 一个参数(旧
+      // interruptByParent 的 parentSessionId/mode 已删)。活体实锤:多带
+      // parentSessionId/mode → gateway/arguments-invalid("args fields do not
+      // match the descriptor")。
+      if (_unknownKeys(args, const <String>{'childSessionId'}).isNotEmpty) {
+        await _bizError(req, envelope['rpcId'] as String, 'gateway/arguments-invalid');
+        return;
+      }
       final err = nextInterruptError;
       if (err != null) {
         nextInterruptError = null;
@@ -153,6 +179,12 @@ class FakeSubagentHost with AlphaMuxServer {
     final body = await utf8.decoder.bind(req).join();
     return jsonDecode(body) as Map<String, dynamic>;
   }
+
+  /// 参数描述符校验:返回 [obj] 里不在 [allowed] 中的键(网关的
+  /// gateway/arguments-invalid 判据)。
+  static List<String> _unknownKeys(
+      Map<String, dynamic> obj, Set<String> allowed) =>
+      <String>[for (final k in obj.keys) if (!allowed.contains(k)) k];
 
   Future<void> _ok(HttpRequest req, String rpcId, Map<String, dynamic> value) async {
     req.response.statusCode = 200;
@@ -211,14 +243,15 @@ class FakeSubagentHost with AlphaMuxServer {
   }
 }
 
+/// subagentCatalog 投影行(0.1.7-alpha.2 形状:{id, createdAt, mode, label?};
+/// activity/hasChildren 形参保留兼容旧用例签名,不进 wire —— 投影不携带,
+/// 由 host 帧行内维护)。
 Map<String, dynamic> childEntry(String id, String mode, String activity,
-        {String? label}) =>
+        {String? label, int createdAt = 1}) =>
     <String, dynamic>{
-      'kind': 'child',
       'id': id,
+      'createdAt': createdAt,
       'mode': mode,
-      'activity': activity,
-      'hasChildren': false,
       if (label != null) 'label': label,
     };
 
@@ -346,22 +379,21 @@ void main() {
     );
   });
 
-  test('list 保留 diagnostic 行:可读但标记不可用;无 label 回退 id', () async {
+  test('投影行解析:child 行可用;无 label 回退 id', () async {
     host.listEntries = [
       childEntry('child-1', 'one-shot', 'inactive', label: '子代理一'),
-      <String, dynamic>{'kind': 'diagnostic', 'id': 'child-broken', 'reason': 'corrupt'},
+      childEntry('child-2', 'continuable', 'inactive', createdAt: 2),
     ];
     await ready();
     final v = await store.listChildren('parent-1');
     expect(v.entries, hasLength(2));
     final child = v.entries[0];
-    final diag = v.entries[1];
     expect(child, isA<SubagentListEntryChild>());
-    expect(diag, isA<SubagentListEntryDiagnostic>());
     expect(subagentEntryUsable(child), isTrue);
-    expect(subagentEntryUsable(diag), isFalse); // 标记不可用
     expect(subagentEntryTitle(child), '子代理一');
-    expect(subagentEntryTitle(diag), contains('corrupt')); // 保留可读
+    expect((child as SubagentListEntryChild).mode, 'one-shot');
+    // createdAt 升序:child-2(createdAt 2)排在 child-1(createdAt 1)后。
+    expect((v.entries[1] as SubagentListEntryChild).id, 'child-2');
 
     // 无 label 的 child 回退 sessionId。
     host.listEntries = [childEntry('child-nolabel', 'one-shot', 'inactive')];
@@ -424,9 +456,12 @@ void main() {
     expect(value.messageId, startsWith('msg-'));
     expect(host.promptRequests, hasLength(1));
     final payload = host.promptRequests.single;
-    expect(payload['parentSessionId'], 'parent-1');
     expect(payload['childSessionId'], 'child-1');
-    expect(payload['mode'], 'continuable');
+    // dsh 0.2.1-rc.2:用户侧续聊只寻址目标会话 —— parentSessionId 与 mode
+    // 已从 strictObject 请求里删除(谱系留在 history 地址里),不得上 wire。
+    expect(payload.keys.toSet(),
+        <String>{'requestId', 'childSessionId', 'delivery', 'content', 'clientTimeZone'});
+    expect(payload['requestId'], isA<String>());
     // 0.1.3-alpha.2:delivery 在 wire 上必填('queue'|'steer');App 的 composer
     // 在 child 运行中恒禁用 → 只可能排队。
     expect(payload['delivery'], 'queue');
@@ -441,9 +476,9 @@ void main() {
     expect(value.accepted, isTrue);
     expect(host.interruptRequests, hasLength(1));
     final payload = host.interruptRequests.single;
-    expect(payload['parentSessionId'], 'parent-1');
-    expect(payload['childSessionId'], 'child-1');
-    expect(payload['mode'], 'continuable');
+    // dsh 0.2.1-rc.2:subagents/interruptByParent(child,parent,mode) →
+    // subagents/interruptByUser(child);假主机只认新路由,多键即拒。
+    expect(payload, <String, dynamic>{'childSessionId': 'child-1'});
   });
 
   test('list 错误折叠进 error 态(不抛);重试恢复 ready', () async {
@@ -515,7 +550,8 @@ void main() {
     //    权威行替换 —— 假主机 listEntries 仍只有 grand-1)。
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(host.subagentListCalls, before + 1);
-    expect(host.listRequests.last['parentSessionId'], 'child-1');
+    expect((host.listRequests.last['request']
+        as Map<String, dynamic>)['sessionId'], 'child-1');
     expect(
         store.catalogFor('child-1')!.entries
             .any((e) => e is SubagentListEntryChild && e.id == 'grand-2'),

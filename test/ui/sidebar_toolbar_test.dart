@@ -14,6 +14,8 @@ import 'package:singleman/sessions/session_store.dart';
 import 'package:singleman/sessions/workspace_store.dart';
 import 'package:singleman/ui/chat_screen.dart';
 import 'package:singleman/ui/chat_view_model.dart';
+import 'package:singleman/ui/workspace_browser.dart'
+    show sidebarViewMemoryOf;
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 class _FakeWorkspaceStore implements WorkspaceStoreView {
@@ -127,6 +129,8 @@ void main() {
     ]);
     final ws = _FakeWorkspaceStore();
     ws.emit([_ws('w1', '排序工作区', ['older', 'newer'])]);
+    // 行可见性验收:预设分组展开(目录默认收起)。
+    sidebarViewMemoryOf(ws).open.add('w1');
 
     await _pumpWide(tester, sessions: sessions, ws: ws);
 
@@ -212,6 +216,9 @@ void main() {
     ]);
     final ws = _FakeWorkspaceStore();
     ws.emit([_ws('w1', '搜索工作区', ['s1', 's2'])]);
+    // 行可见性验收:预设分组展开(目录默认收起;搜索态另有强制展开,
+    // 但关搜索后的还原断言依赖默认可见)。
+    sidebarViewMemoryOf(ws).open.add('w1');
 
     await _pumpWide(tester, sessions: sessions, ws: ws);
 

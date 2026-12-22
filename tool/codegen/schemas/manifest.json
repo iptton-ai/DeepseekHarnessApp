@@ -1,23 +1,71 @@
 {
-  "generatedAt": "2026-09-17T17:17:24.283Z",
-  "dshVersion": "0.1.6-alpha.2",
-  "zodVersion": "4.6.5",
+  "generatedAt": "2026-12-15T16:27:24.685Z",
+  "dshVersion": "0.3.0-rc.2",
+  "zodVersion": "4.6.6",
   "source": "typert-runtime",
-  "methodCount": 109,
+  "methodCount": 326,
   "methods": [
-    "agentPresets/copy",
-    "agentPresets/deletePreset",
+    "account/cancelSignIn",
+    "account/getBalance",
+    "account/getNotificationContent",
+    "account/getNotifications",
+    "account/getProfile",
+    "account/getState",
+    "account/hasRunningAccountTasks",
+    "account/reportNotificationEvent",
+    "account/signOut",
+    "account/startSignIn",
+    "account/watch",
+    "account/watchExpiry",
+    "actionCards/act",
+    "agentPresets/composed",
     "agentPresets/list",
     "agentPresets/read",
     "agentPresets/select",
-    "agentTeams/createTask",
-    "agentTeams/updateTask",
-    "agentTeams/view",
+    "agentTeams/setEnabled",
+    "appCast/dismiss",
+    "appCast/events",
+    "appCast/retry",
     "commands/execute",
     "commands/list",
+    "connectorAccounts/cancel",
+    "connectorAccounts/start",
+    "connectorAccounts/watch",
+    "connectors/importServers",
+    "connectors/removeServer",
+    "connectors/saveServer",
+    "connectors/scanImports",
+    "connectors/setServerEnabled",
+    "connectors/watchServers",
+    "cotTranslation/limits",
+    "cotTranslation/translate",
     "credentials/describe",
     "credentials/set",
     "credentials/unset",
+    "cuaAccess/animationsAvailable",
+    "cuaAccess/applicationIcons",
+    "cuaAccess/applications",
+    "cuaAccess/enablePersistentPtc",
+    "cuaAccess/openSettings",
+    "cuaAccess/previewAvailable",
+    "cuaAccess/ptcConfiguration",
+    "cuaAccess/requestPermission",
+    "cuaAccess/retryApproval",
+    "cuaAccess/revoke",
+    "cuaAccess/sessionAppIcon",
+    "cuaAccess/sessionApps",
+    "cuaAccess/setSystemInputBlocked",
+    "cuaAccess/systemInputConfiguration",
+    "cuaAccess/systemStatus",
+    "deepseekChatImport/limits",
+    "desktopFiles/applications",
+    "desktopFiles/canOpen",
+    "desktopFiles/open",
+    "deviceHub/list",
+    "deviceHub/presence",
+    "deviceHub/reportBrowserDetails",
+    "deviceHub/reportRecognition",
+    "deviceHub/requestLogout",
     "directoryPicker/createDirectory",
     "directoryPicker/list",
     "directoryPicker/pick",
@@ -33,8 +81,79 @@
     "dynamicCordisRunner/stopFromPanel",
     "dynamicCordisRunner/syncInspectManifest",
     "dynamicCordisRunner/undefineFromPanel",
+    "execHostOption/clearSelection",
+    "execHostOption/listDirectories",
+    "execHostOption/setSelection",
+    "execHostOption/state",
     "fileReferences/list",
     "fileUploads/upload",
+    "forgePanel/cancelWorktree",
+    "forgePanel/changeRequestChecks",
+    "forgePanel/changeRequestCommits",
+    "forgePanel/changeRequestDiff",
+    "forgePanel/changeRequestReview",
+    "forgePanel/changeRequestReviewWrite",
+    "forgePanel/changeRequestStates",
+    "forgePanel/changeRequestText",
+    "forgePanel/changeRequestViewed",
+    "forgePanel/changesLens",
+    "forgePanel/continueInProject",
+    "forgePanel/diffBases",
+    "forgePanel/dismiss",
+    "forgePanel/extensions",
+    "forgePanel/follow",
+    "forgePanel/hostReadiness",
+    "forgePanel/localCommits",
+    "forgePanel/localDiff",
+    "forgePanel/localText",
+    "forgePanel/localWrite",
+    "forgePanel/markReady",
+    "forgePanel/merge",
+    "forgePanel/providerHosts",
+    "forgePanel/refresh",
+    "forgePanel/requestReviews",
+    "forgePanel/requestWorktree",
+    "forgePanel/rerunChecks",
+    "forgePanel/restoreWorktree",
+    "forgePanel/retryWorktree",
+    "forgePanel/reviewActivity",
+    "forgePanel/reviewChangeRequest",
+    "forgePanel/reviewChangeState",
+    "forgePanel/reviewChecks",
+    "forgePanel/reviewComment",
+    "forgePanel/reviewCommits",
+    "forgePanel/reviewCount",
+    "forgePanel/reviewDescription",
+    "forgePanel/reviewDiff",
+    "forgePanel/reviewerCandidates",
+    "forgePanel/reviewLists",
+    "forgePanel/reviewMarkReady",
+    "forgePanel/reviewMerge",
+    "forgePanel/reviewPoll",
+    "forgePanel/reviewRefresh",
+    "forgePanel/reviewRequestReviews",
+    "forgePanel/reviewRerunChecks",
+    "forgePanel/reviewReviewerCandidates",
+    "forgePanel/reviewSetAutoMerge",
+    "forgePanel/reviewSetViewed",
+    "forgePanel/reviewStage",
+    "forgePanel/reviewSubmit",
+    "forgePanel/reviewText",
+    "forgePanel/reviewThreads",
+    "forgePanel/reviewThreadWrite",
+    "forgePanel/reviewUpdateBranch",
+    "forgePanel/reviewViewed",
+    "forgePanel/revisit",
+    "forgePanel/setAutoMerge",
+    "forgePanel/setFileViewed",
+    "forgePanel/stopCreation",
+    "forgePanel/submitReview",
+    "forgePanel/track",
+    "forgePanel/updateBranch",
+    "forgePanel/worktreeBases",
+    "forgePanel/worktreeCleanup",
+    "frameForwarding/events",
+    "frameForwarding/viewport",
     "goals/clear",
     "goals/complete",
     "goals/create",
@@ -42,130 +161,404 @@
     "goals/get",
     "goals/pause",
     "goals/resume",
+    "job/follow",
+    "job/kill",
+    "job/list",
+    "liveshareShares/addSessions",
+    "liveshareShares/audit",
+    "liveshareShares/capabilities",
+    "liveshareShares/create",
+    "liveshareShares/identity",
+    "liveshareShares/list",
+    "liveshareShares/reconnect",
+    "liveshareShares/relay",
+    "liveshareShares/removeSessions",
+    "liveshareShares/setCapabilities",
+    "liveshareShares/setPrimarySession",
+    "liveshareShares/setRelay",
+    "liveshareShares/stop",
+    "liveshareShares/testPublish",
+    "liveshareShares/testRelay",
+    "liveshareShares/updatePermissions",
     "llm/discoverModels",
     "llm/listConfigurableProviders",
     "llm/listProviders",
+    "mcpManager/probe",
+    "mcpManager/restart",
+    "mcpManager/watch",
     "messageFeedback/delete",
     "messageFeedback/list",
     "messageFeedback/put",
-    "officeToPdf/generation",
-    "officeToPdf/render",
+    "models/catalog",
+    "models/initializeDefaultModel",
+    "officeKit/generation",
+    "officeKit/render",
+    "officePreview/availability",
+    "officePreview/command",
+    "officePreview/events",
+    "officePreview/info",
+    "officePreview/input",
+    "officePreview/open",
+    "officePreview/pagePreview",
+    "officePreview/paint",
+    "officePreview/part",
+    "officePreview/presentation",
+    "officePreview/reconnect",
+    "officePreview/release",
+    "officePreview/retain",
+    "officePreview/selection",
+    "officePreview/values",
+    "officePreview/viewport",
     "permissionPresets/catalog",
+    "permissionPresets/set",
+    "pluginEvents/follow",
     "pluginInventory/list",
     "pluginManager/cancelInstall",
     "pluginManager/inspect",
     "pluginManager/installBundle",
     "pluginManager/listBundles",
     "pluginManager/listPlugins",
+    "pluginManager/listVersionExemptions",
+    "pluginManager/listVersions",
+    "pluginManager/readBundleDetail",
+    "pluginManager/registries",
     "pluginManager/removeBundle",
     "pluginManager/setBundleEnabled",
     "pluginManager/setPluginEnabled",
+    "pluginManager/setVersionExemption",
+    "pluginManager/updateBundle",
+    "pluginManager/waitForInstall",
+    "pluginMarket/listIndexes",
+    "pluginMarket/readEntryDetail",
+    "pluginMarket/search",
+    "pluginMarket/setIndexes",
+    "pluginRecommendations/describe",
+    "pluginRegistryProbe/fastest",
+    "productAnalytics/enabled",
+    "productAnalytics/report",
+    "productAnalytics/watchPolicy",
+    "readAloud/configure",
+    "readAloud/follow",
+    "readAloud/plan",
+    "readAloud/sample",
+    "readAloud/synthesize",
+    "remoteAccess/follow",
+    "remoteConnection/cancel",
+    "remoteConnection/create",
+    "remoteConnection/decidePairing",
+    "remoteConnection/loginUrl",
+    "remoteConnection/pairingRequests",
+    "remoteConnection/status",
+    "schedule/catalog",
+    "schedule/create",
+    "schedule/deleteInactive",
+    "schedule/deliveryLimits",
+    "schedule/edit",
+    "schedule/history",
+    "schedule/list",
+    "schedule/run",
+    "schedule/view",
     "session/attachment",
     "session/cancel",
-    "session/canOpenWorkspacePath",
     "session/control",
     "session/create",
+    "session/events",
     "session/follow",
     "session/fork",
     "session/list",
-    "session/modelCatalog",
-    "session/openWorkspacePath",
+    "session/observeEvent",
+    "session/observeProjections",
+    "session/observeState",
     "session/page",
+    "session/projections",
     "session/prompt",
     "session/rename",
     "session/search",
     "session/selectModel",
+    "session/state",
     "session/updateQueue",
+    "session/wait",
+    "sessionAutoResume/decide",
+    "sessionAutoResume/watch",
     "sessionFeedback/record",
     "sessionReferenceResolver/candidates",
-    "settings/canOpenAgentPresetDirectory",
+    "sessionStatus/follow",
+    "sessionStatus/mark",
     "settings/describe",
     "settings/mutate",
-    "settings/openAgentPresetDirectory",
     "settings/openSettingsDocument",
     "settings/replace",
     "settings/update",
     "skills/list",
-    "subagents/interruptByParent",
-    "subagents/list",
+    "speech/cancelPreparation",
+    "speech/catalog",
+    "speech/configure",
+    "speech/follow",
+    "speech/prepare",
+    "speech/transcribe",
+    "subagents/interruptByUser",
     "subagents/prompt",
+    "subagents/selectModelByUser",
+    "terminal/attach",
     "terminal/close",
     "terminal/create",
     "terminal/environment",
-    "terminal/follow",
+    "terminal/handBack",
     "terminal/list",
     "terminal/rename",
-    "terminal/resize",
     "terminal/retain",
     "terminal/shells",
-    "terminal/write",
+    "terminal/watch",
+    "toolResults/watch",
+    "userQuestions/answer",
+    "userQuestions/attachWait",
+    "web/listProviders",
+    "workspace/archiveAllSessions",
     "workspace/archiveSession",
     "workspace/create",
     "workspace/delete",
     "workspace/follow",
+    "workspace/initializeDefault",
     "workspace/insertBefore",
     "workspace/insertSessionBefore",
+    "workspace/pinSession",
     "workspace/rename",
     "workspace/unarchiveSession",
+    "workspace/unpinSession",
     "workspaceFiles/changes",
     "workspaceFiles/list",
     "workspaceFiles/read",
-    "workspaceFiles/readAll",
     "workspaceFiles/readBytes",
-    "workspaceFiles/readRelated",
+    "workspaceFiles/search",
     "workspaceFiles/stat"
   ],
   "endpoints": [
     {
-      "endpoint": "agentPresets/copy",
-      "package": "dsh-agent-presets",
+      "endpoint": "account/cancelSignIn",
+      "package": "dsh-deepseek-account",
       "mode": "unary",
       "parameters": [
         {
-          "name": "from",
-          "wire": "from",
+          "name": "attemptId",
+          "wire": "attemptId",
           "source": "json",
-          "schema": "agentPresets/copy:from"
-        },
-        {
-          "name": "id",
-          "wire": "id",
-          "source": "json",
-          "schema": "agentPresets/copy:id"
-        },
-        {
-          "name": "name",
-          "wire": "name",
-          "source": "json",
-          "schema": "agentPresets/copy:name"
+          "schema": "SignInAttemptId"
         }
       ],
-      "resultSchema": "agentPresets/copy:result"
+      "resultSchema": "AccountView"
     },
     {
-      "endpoint": "agentPresets/deletePreset",
-      "package": "dsh-agent-presets",
+      "endpoint": "account/getBalance",
+      "package": "dsh-deepseek-account",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "client",
+          "wire": "client",
+          "source": "json",
+          "schema": "AccountClientMetadata"
+        }
+      ],
+      "resultSchema": "account/getBalance:result"
+    },
+    {
+      "endpoint": "account/getNotificationContent",
+      "package": "dsh-deepseek-account",
       "mode": "unary",
       "parameters": [
         {
           "name": "id",
           "wire": "id",
           "source": "json",
-          "schema": "agentPresets/deletePreset:id"
+          "schema": "AccountNotificationId"
+        },
+        {
+          "name": "client",
+          "wire": "client",
+          "source": "json",
+          "schema": "AccountClientMetadata"
         }
       ],
-      "resultSchema": "agentPresets/deletePreset:result"
+      "resultSchema": "account/getNotificationContent:result"
+    },
+    {
+      "endpoint": "account/getNotifications",
+      "package": "dsh-deepseek-account",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "client",
+          "wire": "client",
+          "source": "json",
+          "schema": "AccountClientMetadata"
+        }
+      ],
+      "resultSchema": "account/getNotifications:result"
+    },
+    {
+      "endpoint": "account/getProfile",
+      "package": "dsh-deepseek-account",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "client",
+          "wire": "client",
+          "source": "json",
+          "schema": "AccountClientMetadata"
+        }
+      ],
+      "resultSchema": "account/getProfile:result"
+    },
+    {
+      "endpoint": "account/getState",
+      "package": "dsh-deepseek-account",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "AccountView"
+    },
+    {
+      "endpoint": "account/hasRunningAccountTasks",
+      "package": "dsh-deepseek-account",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "account/hasRunningAccountTasks:result"
+    },
+    {
+      "endpoint": "account/reportNotificationEvent",
+      "package": "dsh-deepseek-account",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "AccountNotificationId"
+        },
+        {
+          "name": "event",
+          "wire": "event",
+          "source": "json",
+          "schema": "AccountNotificationEvent"
+        },
+        {
+          "name": "client",
+          "wire": "client",
+          "source": "json",
+          "schema": "AccountClientMetadata"
+        }
+      ],
+      "resultSchema": "account/reportNotificationEvent:result"
+    },
+    {
+      "endpoint": "account/signOut",
+      "package": "dsh-deepseek-account",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "client",
+          "wire": "client",
+          "source": "json",
+          "schema": "AccountClientMetadata"
+        }
+      ],
+      "resultSchema": "AccountView"
+    },
+    {
+      "endpoint": "account/startSignIn",
+      "package": "dsh-deepseek-account",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "client",
+          "wire": "client",
+          "source": "json",
+          "schema": "AccountClientMetadata"
+        },
+        {
+          "name": "callbackOrigin",
+          "wire": "callbackOrigin",
+          "source": "json",
+          "schema": "account/startSignIn:callbackOrigin"
+        },
+        {
+          "name": "loginSource",
+          "wire": "loginSource",
+          "source": "json",
+          "schema": "account/startSignIn:loginSource"
+        }
+      ],
+      "resultSchema": "AccountView"
+    },
+    {
+      "endpoint": "account/watch",
+      "package": "dsh-deepseek-account",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "AccountUpdate"
+    },
+    {
+      "endpoint": "account/watchExpiry",
+      "package": "dsh-deepseek-account",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "account/watchExpiry:result"
+    },
+    {
+      "endpoint": "actionCards/act",
+      "package": "dsh-action-cards",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "cardId",
+          "wire": "cardId",
+          "source": "json",
+          "schema": "ActionCardId"
+        },
+        {
+          "name": "verb",
+          "wire": "verb",
+          "source": "json",
+          "schema": "actionCards/act:verb"
+        },
+        {
+          "name": "payload",
+          "wire": "payload",
+          "source": "json",
+          "schema": "actionCards/act:payload"
+        }
+      ],
+      "resultSchema": "ActionCardResult"
+    },
+    {
+      "endpoint": "agentPresets/composed",
+      "package": "dsh-agent-preset-registry",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "agentPresets/composed:result"
     },
     {
       "endpoint": "agentPresets/list",
-      "package": "dsh-agent-presets",
+      "package": "dsh-agent-preset-registry",
       "mode": "unary",
       "parameters": [],
       "resultSchema": "AgentPresetRoster"
     },
     {
       "endpoint": "agentPresets/read",
-      "package": "dsh-agent-presets",
+      "package": "dsh-agent-preset-registry",
       "mode": "unary",
       "parameters": [
         {
@@ -179,7 +572,7 @@
     },
     {
       "endpoint": "agentPresets/select",
-      "package": "dsh-agent-presets",
+      "package": "dsh-agent-preset-registry",
       "mode": "unary",
       "parameters": [
         {
@@ -198,8 +591,8 @@
       "resultSchema": "agentPresets/select:result"
     },
     {
-      "endpoint": "agentTeams/createTask",
-      "package": "dsh-experimental-agent-team",
+      "endpoint": "agentTeams/setEnabled",
+      "package": "dsh-agent-team",
       "mode": "unary",
       "parameters": [
         {
@@ -209,47 +602,55 @@
           "schema": "SessionId"
         },
         {
-          "name": "request",
-          "wire": "request",
+          "name": "enabled",
+          "wire": "enabled",
           "source": "json",
-          "schema": "CreateTeamTaskRequest"
+          "schema": "agentTeams/setEnabled:enabled"
         }
       ],
-      "resultSchema": "TeamTaskMutationResult"
+      "resultSchema": "agentTeams/setEnabled:result"
     },
     {
-      "endpoint": "agentTeams/updateTask",
-      "package": "dsh-experimental-agent-team",
+      "endpoint": "appCast/dismiss",
+      "package": "dsh-app-cast",
       "mode": "unary",
       "parameters": [
         {
-          "name": "agent",
-          "wire": "agentId",
-          "source": "lookup",
-          "schema": "SessionId"
-        },
-        {
-          "name": "request",
-          "wire": "request",
+          "name": "id",
+          "wire": "id",
           "source": "json",
-          "schema": "UpdateTeamTaskRequest"
+          "schema": "AppCastId"
         }
       ],
-      "resultSchema": "TeamTaskMutationResult"
+      "resultSchema": "appCast/dismiss:result"
     },
     {
-      "endpoint": "agentTeams/view",
-      "package": "dsh-experimental-agent-team",
+      "endpoint": "appCast/events",
+      "package": "dsh-app-cast",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "appCast/events:result"
+    },
+    {
+      "endpoint": "appCast/retry",
+      "package": "dsh-app-cast",
       "mode": "unary",
       "parameters": [
         {
-          "name": "agent",
-          "wire": "agentId",
-          "source": "lookup",
-          "schema": "SessionId"
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "AppCastId"
         }
       ],
-      "resultSchema": "TeamView"
+      "resultSchema": "appCast/retry:result"
     },
     {
       "endpoint": "commands/execute",
@@ -290,6 +691,174 @@
         }
       ],
       "resultSchema": "commands/list:result"
+    },
+    {
+      "endpoint": "connectorAccounts/cancel",
+      "package": "dsh-client-ui-connector-account",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "key",
+          "wire": "key",
+          "source": "json",
+          "schema": "connectorAccounts/cancel:key"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "ConnectorOperationId"
+        }
+      ],
+      "resultSchema": "connectorAccounts/cancel:result"
+    },
+    {
+      "endpoint": "connectorAccounts/start",
+      "package": "dsh-client-ui-connector-account",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "key",
+          "wire": "key",
+          "source": "json",
+          "schema": "connectorAccounts/start:key"
+        },
+        {
+          "name": "operation",
+          "wire": "operation",
+          "source": "json",
+          "schema": "connectorAccounts/start:operation"
+        }
+      ],
+      "resultSchema": "ConnectorOperationId"
+    },
+    {
+      "endpoint": "connectorAccounts/watch",
+      "package": "dsh-client-ui-connector-account",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "ConnectorAccountsView"
+    },
+    {
+      "endpoint": "connectors/importServers",
+      "package": "dsh-client-ui-connectors",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "picks",
+          "wire": "picks",
+          "source": "json",
+          "schema": "connectors/importServers:picks"
+        }
+      ],
+      "resultSchema": "connectors/importServers:result"
+    },
+    {
+      "endpoint": "connectors/removeServer",
+      "package": "dsh-client-ui-connectors",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "connectors/removeServer:id"
+        },
+        {
+          "name": "revision",
+          "wire": "revision",
+          "source": "json",
+          "schema": "connectors/removeServer:revision"
+        }
+      ],
+      "resultSchema": "connectors/removeServer:result"
+    },
+    {
+      "endpoint": "connectors/saveServer",
+      "package": "dsh-client-ui-connectors",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "draft",
+          "wire": "draft",
+          "source": "json",
+          "schema": "ServerDraft"
+        },
+        {
+          "name": "revision",
+          "wire": "revision",
+          "source": "json",
+          "schema": "connectors/saveServer:revision"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "connectors/saveServer:id"
+        }
+      ],
+      "resultSchema": "connectors/saveServer:result"
+    },
+    {
+      "endpoint": "connectors/scanImports",
+      "package": "dsh-client-ui-connectors",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "connectors/scanImports:result"
+    },
+    {
+      "endpoint": "connectors/setServerEnabled",
+      "package": "dsh-client-ui-connectors",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "connectors/setServerEnabled:id"
+        },
+        {
+          "name": "enabled",
+          "wire": "enabled",
+          "source": "json",
+          "schema": "connectors/setServerEnabled:enabled"
+        },
+        {
+          "name": "revision",
+          "wire": "revision",
+          "source": "json",
+          "schema": "connectors/setServerEnabled:revision"
+        }
+      ],
+      "resultSchema": "connectors/setServerEnabled:result"
+    },
+    {
+      "endpoint": "connectors/watchServers",
+      "package": "dsh-client-ui-connectors",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "CustomServersList"
+    },
+    {
+      "endpoint": "cotTranslation/limits",
+      "package": "dsh-experimental-client-ui-cot-translation",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "CotTranslationSnapshot"
+    },
+    {
+      "endpoint": "cotTranslation/translate",
+      "package": "dsh-experimental-client-ui-cot-translation",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "TranslationRequest"
+        }
+      ],
+      "resultSchema": "cotTranslation/translate:result"
     },
     {
       "endpoint": "credentials/describe",
@@ -338,6 +907,282 @@
         }
       ],
       "resultSchema": "credentials/unset:result"
+    },
+    {
+      "endpoint": "cuaAccess/animationsAvailable",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "cuaAccess/animationsAvailable:result"
+    },
+    {
+      "endpoint": "cuaAccess/applicationIcons",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "cuaAccess/applicationIcons:result"
+    },
+    {
+      "endpoint": "cuaAccess/applications",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "CuaApplicationState"
+    },
+    {
+      "endpoint": "cuaAccess/enablePersistentPtc",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "cuaAccess/enablePersistentPtc:result"
+    },
+    {
+      "endpoint": "cuaAccess/openSettings",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "permission",
+          "wire": "permission",
+          "source": "json",
+          "schema": "CuaSystemPermission"
+        },
+        {
+          "name": "locale",
+          "wire": "locale",
+          "source": "json",
+          "schema": "cuaAccess/openSettings:locale"
+        }
+      ],
+      "resultSchema": "cuaAccess/openSettings:result"
+    },
+    {
+      "endpoint": "cuaAccess/previewAvailable",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "cuaAccess/previewAvailable:result"
+    },
+    {
+      "endpoint": "cuaAccess/ptcConfiguration",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "cuaAccess/ptcConfiguration:result"
+    },
+    {
+      "endpoint": "cuaAccess/requestPermission",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "permission",
+          "wire": "permission",
+          "source": "json",
+          "schema": "CuaSystemPermission"
+        },
+        {
+          "name": "locale",
+          "wire": "locale",
+          "source": "json",
+          "schema": "cuaAccess/requestPermission:locale"
+        }
+      ],
+      "resultSchema": "CuaSystemPermissionState"
+    },
+    {
+      "endpoint": "cuaAccess/retryApproval",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "CuaApplicationId"
+        }
+      ],
+      "resultSchema": "cuaAccess/retryApproval:result"
+    },
+    {
+      "endpoint": "cuaAccess/revoke",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "CuaApplicationId"
+        }
+      ],
+      "resultSchema": "cuaAccess/revoke:result"
+    },
+    {
+      "endpoint": "cuaAccess/sessionAppIcon",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "CuaApplicationId"
+        }
+      ],
+      "resultSchema": "cuaAccess/sessionAppIcon:result"
+    },
+    {
+      "endpoint": "cuaAccess/sessionApps",
+      "package": "dsh-cua",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "cuaAccess/sessionApps:result"
+    },
+    {
+      "endpoint": "cuaAccess/setSystemInputBlocked",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "blocked",
+          "wire": "blocked",
+          "source": "json",
+          "schema": "cuaAccess/setSystemInputBlocked:blocked"
+        }
+      ],
+      "resultSchema": "cuaAccess/setSystemInputBlocked:result"
+    },
+    {
+      "endpoint": "cuaAccess/systemInputConfiguration",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "cuaAccess/systemInputConfiguration:result"
+    },
+    {
+      "endpoint": "cuaAccess/systemStatus",
+      "package": "dsh-cua",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "CuaSystemPermissionState"
+    },
+    {
+      "endpoint": "deepseekChatImport/limits",
+      "package": "dsh-deepseek-chat-import",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "DeepseekChatImportLimits"
+    },
+    {
+      "endpoint": "desktopFiles/applications",
+      "package": "dsh-api-workspace-files",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "desktopFiles/applications:request"
+        }
+      ],
+      "resultSchema": "desktopFiles/applications:result"
+    },
+    {
+      "endpoint": "desktopFiles/canOpen",
+      "package": "dsh-api-workspace-files",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "desktopFiles/canOpen:result"
+    },
+    {
+      "endpoint": "desktopFiles/open",
+      "package": "dsh-api-workspace-files",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "DesktopFileOpenRequest"
+        }
+      ],
+      "resultSchema": "DesktopFileOpenValue"
+    },
+    {
+      "endpoint": "deviceHub/list",
+      "package": "dsh-device-hub",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "DeviceList"
+    },
+    {
+      "endpoint": "deviceHub/presence",
+      "package": "dsh-device-hub",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "DevicePresence"
+    },
+    {
+      "endpoint": "deviceHub/reportBrowserDetails",
+      "package": "dsh-device-hub",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "details",
+          "wire": "details",
+          "source": "json",
+          "schema": "BrowserDetailsReport"
+        }
+      ],
+      "resultSchema": "deviceHub/reportBrowserDetails:result"
+    },
+    {
+      "endpoint": "deviceHub/reportRecognition",
+      "package": "dsh-device-hub",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "source",
+          "wire": "source",
+          "source": "json",
+          "schema": "deviceHub/reportRecognition:source"
+        },
+        {
+          "name": "evidence",
+          "wire": "evidence",
+          "source": "json",
+          "schema": "JsonValue"
+        }
+      ],
+      "resultSchema": "deviceHub/reportRecognition:result"
+    },
+    {
+      "endpoint": "deviceHub/requestLogout",
+      "package": "dsh-device-hub",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "deviceId",
+          "wire": "deviceId",
+          "source": "json",
+          "schema": "DeviceId"
+        }
+      ],
+      "resultSchema": "DeviceLogoutResult"
     },
     {
       "endpoint": "directoryPicker/createDirectory",
@@ -515,9 +1360,9 @@
       "mode": "unary",
       "parameters": [
         {
-          "name": "agent",
+          "name": "agentId",
           "wire": "agentId",
-          "source": "lookup",
+          "source": "json",
           "schema": "SessionId"
         },
         {
@@ -680,8 +1525,82 @@
       "resultSchema": "DynamicCordisUndefineReceipt"
     },
     {
+      "endpoint": "execHostOption/clearSelection",
+      "package": "dsh-client-ui-exec-host",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "execHostOption/clearSelection:result"
+    },
+    {
+      "endpoint": "execHostOption/listDirectories",
+      "package": "dsh-client-ui-exec-host",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "handle",
+          "wire": "handle",
+          "source": "json",
+          "schema": "execHostOption/listDirectories:handle"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "execHostOption/listDirectories:path"
+        }
+      ],
+      "resultSchema": "ExecHostOptionListing"
+    },
+    {
+      "endpoint": "execHostOption/setSelection",
+      "package": "dsh-client-ui-exec-host",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "handle",
+          "wire": "handle",
+          "source": "json",
+          "schema": "execHostOption/setSelection:handle"
+        },
+        {
+          "name": "cwd",
+          "wire": "cwd",
+          "source": "json",
+          "schema": "execHostOption/setSelection:cwd"
+        }
+      ],
+      "resultSchema": "ExecHostOptionSelection"
+    },
+    {
+      "endpoint": "execHostOption/state",
+      "package": "dsh-client-ui-exec-host",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "ExecHostOptionState"
+    },
+    {
       "endpoint": "fileReferences/list",
-      "package": "dsh-api-session-controller",
+      "package": "dsh-file-reference",
       "mode": "unary",
       "parameters": [
         {
@@ -718,6 +1637,1352 @@
         }
       ],
       "resultSchema": "FileUploadValue"
+    },
+    {
+      "endpoint": "forgePanel/cancelWorktree",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "forgePanel/cancelWorktree:result"
+    },
+    {
+      "endpoint": "forgePanel/changeRequestChecks",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/changeRequestChecks:url"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/changeRequestChecks:headSha"
+        }
+      ],
+      "resultSchema": "ChangeRequestSnapshot"
+    },
+    {
+      "endpoint": "forgePanel/changeRequestCommits",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/changeRequestCommits:url"
+        }
+      ],
+      "resultSchema": "forgePanel/changeRequestCommits:result"
+    },
+    {
+      "endpoint": "forgePanel/changeRequestDiff",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/changeRequestDiff:url"
+        },
+        {
+          "name": "commits",
+          "wire": "commits",
+          "source": "json",
+          "schema": "forgePanel/changeRequestDiff:commits"
+        }
+      ],
+      "resultSchema": "ForgeChangeRequestDiff"
+    },
+    {
+      "endpoint": "forgePanel/changeRequestReview",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/changeRequestReview:url"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/changeRequestReview:headSha"
+        },
+        {
+          "name": "fresh",
+          "wire": "fresh",
+          "source": "json",
+          "schema": "forgePanel/changeRequestReview:fresh"
+        }
+      ],
+      "resultSchema": "ForgeReviewData"
+    },
+    {
+      "endpoint": "forgePanel/changeRequestReviewWrite",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/changeRequestReviewWrite:url"
+        },
+        {
+          "name": "write",
+          "wire": "write",
+          "source": "json",
+          "schema": "ForgeReviewWrite"
+        }
+      ],
+      "resultSchema": "ForgeReviewWriteResult"
+    },
+    {
+      "endpoint": "forgePanel/changeRequestStates",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "ForgeChangeRequestStatesFrame"
+    },
+    {
+      "endpoint": "forgePanel/changeRequestText",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/changeRequestText:url"
+        },
+        {
+          "name": "commit",
+          "wire": "commit",
+          "source": "json",
+          "schema": "forgePanel/changeRequestText:commit"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "forgePanel/changeRequestText:path"
+        }
+      ],
+      "resultSchema": "forgePanel/changeRequestText:result"
+    },
+    {
+      "endpoint": "forgePanel/changeRequestViewed",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/changeRequestViewed:url"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/changeRequestViewed:headSha"
+        },
+        {
+          "name": "fresh",
+          "wire": "fresh",
+          "source": "json",
+          "schema": "forgePanel/changeRequestViewed:fresh"
+        }
+      ],
+      "resultSchema": "forgePanel/changeRequestViewed:result"
+    },
+    {
+      "endpoint": "forgePanel/changesLens",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ForgeLensRequest"
+        }
+      ],
+      "resultSchema": "ForgeLensFrame"
+    },
+    {
+      "endpoint": "forgePanel/continueInProject",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "forgePanel/continueInProject:result"
+    },
+    {
+      "endpoint": "forgePanel/diffBases",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "head",
+          "wire": "head",
+          "source": "json",
+          "schema": "forgePanel/diffBases:head"
+        },
+        {
+          "name": "query",
+          "wire": "query",
+          "source": "json",
+          "schema": "forgePanel/diffBases:query"
+        }
+      ],
+      "resultSchema": "ForgeBaseBranches"
+    },
+    {
+      "endpoint": "forgePanel/dismiss",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/dismiss:url"
+        }
+      ],
+      "resultSchema": "forgePanel/dismiss:result"
+    },
+    {
+      "endpoint": "forgePanel/extensions",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "ForgeExtensionState"
+    },
+    {
+      "endpoint": "forgePanel/follow",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "ForgePanelState"
+    },
+    {
+      "endpoint": "forgePanel/hostReadiness",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "forge",
+          "wire": "forge",
+          "source": "json",
+          "schema": "forgePanel/hostReadiness:forge"
+        },
+        {
+          "name": "host",
+          "wire": "host",
+          "source": "json",
+          "schema": "forgePanel/hostReadiness:host"
+        }
+      ],
+      "resultSchema": "ForgeReadiness"
+    },
+    {
+      "endpoint": "forgePanel/localCommits",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "head",
+          "wire": "head",
+          "source": "json",
+          "schema": "forgePanel/localCommits:head"
+        },
+        {
+          "name": "base",
+          "wire": "base",
+          "source": "json",
+          "schema": "forgePanel/localCommits:base"
+        }
+      ],
+      "resultSchema": "ForgeLocalCommits"
+    },
+    {
+      "endpoint": "forgePanel/localDiff",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "scope",
+          "wire": "scope",
+          "source": "json",
+          "schema": "ForgeLocalScope"
+        }
+      ],
+      "resultSchema": "ForgeLocalDiff"
+    },
+    {
+      "endpoint": "forgePanel/localText",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "scope",
+          "wire": "scope",
+          "source": "json",
+          "schema": "ForgeLocalScope"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "forgePanel/localText:path"
+        }
+      ],
+      "resultSchema": "forgePanel/localText:result"
+    },
+    {
+      "endpoint": "forgePanel/localWrite",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "write",
+          "wire": "write",
+          "source": "json",
+          "schema": "ForgeLocalWrite"
+        }
+      ],
+      "resultSchema": "ForgeLocalWriteResult"
+    },
+    {
+      "endpoint": "forgePanel/markReady",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/markReady:url"
+        }
+      ],
+      "resultSchema": "forgePanel/markReady:result"
+    },
+    {
+      "endpoint": "forgePanel/merge",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/merge:url"
+        },
+        {
+          "name": "method",
+          "wire": "method",
+          "source": "json",
+          "schema": "MergeMethod"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/merge:headSha"
+        }
+      ],
+      "resultSchema": "forgePanel/merge:result"
+    },
+    {
+      "endpoint": "forgePanel/providerHosts",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "ForgeProviderHostsFrame"
+    },
+    {
+      "endpoint": "forgePanel/refresh",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "forgePanel/refresh:result"
+    },
+    {
+      "endpoint": "forgePanel/requestReviews",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/requestReviews:url"
+        },
+        {
+          "name": "reviewers",
+          "wire": "reviewers",
+          "source": "json",
+          "schema": "forgePanel/requestReviews:reviewers"
+        }
+      ],
+      "resultSchema": "forgePanel/requestReviews:result"
+    },
+    {
+      "endpoint": "forgePanel/requestWorktree",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "from",
+          "wire": "from",
+          "source": "json",
+          "schema": "forgePanel/requestWorktree:from"
+        },
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "forgePanel/requestWorktree:name"
+        }
+      ],
+      "resultSchema": "forgePanel/requestWorktree:result"
+    },
+    {
+      "endpoint": "forgePanel/rerunChecks",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/rerunChecks:url"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ForgeRerunRequest"
+        }
+      ],
+      "resultSchema": "forgePanel/rerunChecks:result"
+    },
+    {
+      "endpoint": "forgePanel/restoreWorktree",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "forgePanel/restoreWorktree:result"
+    },
+    {
+      "endpoint": "forgePanel/retryWorktree",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "fetch",
+          "wire": "fetch",
+          "source": "json",
+          "schema": "forgePanel/retryWorktree:fetch"
+        }
+      ],
+      "resultSchema": "forgePanel/retryWorktree:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewActivity",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewActivity:url"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewActivity:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewChangeRequest",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewChangeRequest:url"
+        }
+      ],
+      "resultSchema": "ForgeReviewChangeRequest"
+    },
+    {
+      "endpoint": "forgePanel/reviewChangeState",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewChangeState:url"
+        },
+        {
+          "name": "change",
+          "wire": "change",
+          "source": "json",
+          "schema": "ChangeRequestStateChange"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewChangeState:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewChecks",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewChecks:url"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/reviewChecks:headSha"
+        }
+      ],
+      "resultSchema": "ChangeRequestSnapshot"
+    },
+    {
+      "endpoint": "forgePanel/reviewComment",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewComment:url"
+        },
+        {
+          "name": "body",
+          "wire": "body",
+          "source": "json",
+          "schema": "forgePanel/reviewComment:body"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewComment:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewCommits",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewCommits:url"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewCommits:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewCount",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "ForgeReviewCountFrame"
+    },
+    {
+      "endpoint": "forgePanel/reviewDescription",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewDescription:url"
+        }
+      ],
+      "resultSchema": "ChangeRequestDescription"
+    },
+    {
+      "endpoint": "forgePanel/reviewDiff",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewDiff:url"
+        },
+        {
+          "name": "commits",
+          "wire": "commits",
+          "source": "json",
+          "schema": "forgePanel/reviewDiff:commits"
+        }
+      ],
+      "resultSchema": "ForgeChangeRequestDiff"
+    },
+    {
+      "endpoint": "forgePanel/reviewerCandidates",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewerCandidates:url"
+        },
+        {
+          "name": "query",
+          "wire": "query",
+          "source": "json",
+          "schema": "forgePanel/reviewerCandidates:query"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewerCandidates:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewLists",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "query",
+          "wire": "query",
+          "source": "json",
+          "schema": "ForgeReviewQuery"
+        }
+      ],
+      "resultSchema": "ForgeReviewFrame"
+    },
+    {
+      "endpoint": "forgePanel/reviewMarkReady",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewMarkReady:url"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewMarkReady:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewMerge",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewMerge:url"
+        },
+        {
+          "name": "method",
+          "wire": "method",
+          "source": "json",
+          "schema": "MergeMethod"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/reviewMerge:headSha"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewMerge:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewPoll",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewPoll:url"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewPoll:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewRefresh",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "forgePanel/reviewRefresh:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewRequestReviews",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewRequestReviews:url"
+        },
+        {
+          "name": "reviewers",
+          "wire": "reviewers",
+          "source": "json",
+          "schema": "forgePanel/reviewRequestReviews:reviewers"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewRequestReviews:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewRerunChecks",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewRerunChecks:url"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ForgeRerunRequest"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewRerunChecks:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewReviewerCandidates",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewReviewerCandidates:url"
+        },
+        {
+          "name": "query",
+          "wire": "query",
+          "source": "json",
+          "schema": "forgePanel/reviewReviewerCandidates:query"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewReviewerCandidates:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewSetAutoMerge",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewSetAutoMerge:url"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "AutoMergeRequest"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewSetAutoMerge:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewSetViewed",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewSetViewed:url"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ForgeViewedRequest"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewSetViewed:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewStage",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewStage:url"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewStage:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewSubmit",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewSubmit:url"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ForgeReviewRequest"
+        }
+      ],
+      "resultSchema": "ForgeReviewResult"
+    },
+    {
+      "endpoint": "forgePanel/reviewText",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewText:url"
+        },
+        {
+          "name": "commit",
+          "wire": "commit",
+          "source": "json",
+          "schema": "forgePanel/reviewText:commit"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "forgePanel/reviewText:path"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewText:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewThreads",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewThreads:url"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/reviewThreads:headSha"
+        },
+        {
+          "name": "fresh",
+          "wire": "fresh",
+          "source": "json",
+          "schema": "forgePanel/reviewThreads:fresh"
+        }
+      ],
+      "resultSchema": "ForgeReviewData"
+    },
+    {
+      "endpoint": "forgePanel/reviewThreadWrite",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewThreadWrite:url"
+        },
+        {
+          "name": "write",
+          "wire": "write",
+          "source": "json",
+          "schema": "ForgeReviewWrite"
+        }
+      ],
+      "resultSchema": "ForgeReviewWriteResult"
+    },
+    {
+      "endpoint": "forgePanel/reviewUpdateBranch",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewUpdateBranch:url"
+        },
+        {
+          "name": "method",
+          "wire": "method",
+          "source": "json",
+          "schema": "BranchUpdateMethod"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/reviewUpdateBranch:headSha"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewUpdateBranch:result"
+    },
+    {
+      "endpoint": "forgePanel/reviewViewed",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/reviewViewed:url"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/reviewViewed:headSha"
+        },
+        {
+          "name": "fresh",
+          "wire": "fresh",
+          "source": "json",
+          "schema": "forgePanel/reviewViewed:fresh"
+        }
+      ],
+      "resultSchema": "forgePanel/reviewViewed:result"
+    },
+    {
+      "endpoint": "forgePanel/revisit",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "forgePanel/revisit:result"
+    },
+    {
+      "endpoint": "forgePanel/setAutoMerge",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/setAutoMerge:url"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "AutoMergeRequest"
+        }
+      ],
+      "resultSchema": "forgePanel/setAutoMerge:result"
+    },
+    {
+      "endpoint": "forgePanel/setFileViewed",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/setFileViewed:url"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ForgeViewedRequest"
+        }
+      ],
+      "resultSchema": "forgePanel/setFileViewed:result"
+    },
+    {
+      "endpoint": "forgePanel/stopCreation",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "forgePanel/stopCreation:result"
+    },
+    {
+      "endpoint": "forgePanel/submitReview",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/submitReview:url"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ForgeReviewRequest"
+        }
+      ],
+      "resultSchema": "ForgeReviewResult"
+    },
+    {
+      "endpoint": "forgePanel/track",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/track:url"
+        }
+      ],
+      "resultSchema": "forgePanel/track:result"
+    },
+    {
+      "endpoint": "forgePanel/updateBranch",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "forgePanel/updateBranch:url"
+        },
+        {
+          "name": "method",
+          "wire": "method",
+          "source": "json",
+          "schema": "BranchUpdateMethod"
+        },
+        {
+          "name": "headSha",
+          "wire": "headSha",
+          "source": "json",
+          "schema": "forgePanel/updateBranch:headSha"
+        }
+      ],
+      "resultSchema": "forgePanel/updateBranch:result"
+    },
+    {
+      "endpoint": "forgePanel/worktreeBases",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "session",
+          "wire": "sessionId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "query",
+          "wire": "query",
+          "source": "json",
+          "schema": "forgePanel/worktreeBases:query"
+        }
+      ],
+      "resultSchema": "ForgeWorktreeBases"
+    },
+    {
+      "endpoint": "forgePanel/worktreeCleanup",
+      "package": "dsh-experimental-client-ui-forge",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        },
+        {
+          "name": "revision",
+          "wire": "revision",
+          "source": "json",
+          "schema": "forgePanel/worktreeCleanup:revision"
+        }
+      ],
+      "resultSchema": "forgePanel/worktreeCleanup:result"
+    },
+    {
+      "endpoint": "frameForwarding/events",
+      "package": "dsh-frame-forwarding",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "FrameForwardingEvent"
+    },
+    {
+      "endpoint": "frameForwarding/viewport",
+      "package": "dsh-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "rx",
+          "wire": "rx",
+          "source": "json",
+          "schema": "FrameRxId"
+        },
+        {
+          "name": "viewport",
+          "wire": "viewport",
+          "source": "json",
+          "schema": "FrameForwardingViewport"
+        }
+      ],
+      "resultSchema": "FrameViewportResult"
     },
     {
       "endpoint": "goals/clear",
@@ -860,6 +3125,244 @@
       "resultSchema": "GoalView"
     },
     {
+      "endpoint": "job/follow",
+      "package": "dsh-api-job-controller",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "JobFollowRequest"
+        }
+      ],
+      "resultSchema": "JobFollowFrame"
+    },
+    {
+      "endpoint": "job/kill",
+      "package": "dsh-api-job-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "JobKillRequest"
+        }
+      ],
+      "resultSchema": "JobKillValue"
+    },
+    {
+      "endpoint": "job/list",
+      "package": "dsh-api-job-controller",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "JobListRequest"
+        }
+      ],
+      "resultSchema": "JobListFrame"
+    },
+    {
+      "endpoint": "liveshareShares/addSessions",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "AddShareSessionsRequest"
+        }
+      ],
+      "resultSchema": "ShareSessions"
+    },
+    {
+      "endpoint": "liveshareShares/audit",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ShareAuditRequest"
+        }
+      ],
+      "resultSchema": "ShareAudit"
+    },
+    {
+      "endpoint": "liveshareShares/capabilities",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "ShareCapabilityOffers"
+    },
+    {
+      "endpoint": "liveshareShares/create",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "CreateShareRequest"
+        }
+      ],
+      "resultSchema": "CreatedShare"
+    },
+    {
+      "endpoint": "liveshareShares/identity",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "OwnerIdentityRequest"
+        }
+      ],
+      "resultSchema": "OwnerIdentityStatus"
+    },
+    {
+      "endpoint": "liveshareShares/list",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "OwnerShareList"
+    },
+    {
+      "endpoint": "liveshareShares/reconnect",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ReconnectShareRequest"
+        }
+      ],
+      "resultSchema": "liveshareShares/reconnect:result"
+    },
+    {
+      "endpoint": "liveshareShares/relay",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "OwnerRelayState"
+    },
+    {
+      "endpoint": "liveshareShares/removeSessions",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "RemoveShareSessionsRequest"
+        }
+      ],
+      "resultSchema": "ShareSessions"
+    },
+    {
+      "endpoint": "liveshareShares/setCapabilities",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SetShareCapabilitiesRequest"
+        }
+      ],
+      "resultSchema": "ShareCapabilities"
+    },
+    {
+      "endpoint": "liveshareShares/setPrimarySession",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SetSharePrimarySessionRequest"
+        }
+      ],
+      "resultSchema": "ShareSessions"
+    },
+    {
+      "endpoint": "liveshareShares/setRelay",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SetRelayRequest"
+        }
+      ],
+      "resultSchema": "OwnerRelayState"
+    },
+    {
+      "endpoint": "liveshareShares/stop",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "StopShareRequest"
+        }
+      ],
+      "resultSchema": "StopShareResult"
+    },
+    {
+      "endpoint": "liveshareShares/testPublish",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "TestPublishRequest"
+        }
+      ],
+      "resultSchema": "RelayPublishView"
+    },
+    {
+      "endpoint": "liveshareShares/testRelay",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "RelayConnectivityView"
+    },
+    {
+      "endpoint": "liveshareShares/updatePermissions",
+      "package": "dsh-experimental-liveshare",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "UpdateSharePermissionsRequest"
+        }
+      ],
+      "resultSchema": "SharePermissions"
+    },
+    {
       "endpoint": "llm/discoverModels",
       "package": "dsh-llm",
       "mode": "unary",
@@ -892,6 +3395,41 @@
       "mode": "unary",
       "parameters": [],
       "resultSchema": "llm/listProviders:result"
+    },
+    {
+      "endpoint": "mcpManager/probe",
+      "package": "dsh-mcp-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "mcpManager/probe:name"
+        }
+      ],
+      "resultSchema": "McpProbeResult"
+    },
+    {
+      "endpoint": "mcpManager/restart",
+      "package": "dsh-mcp-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "mcpManager/restart:name"
+        }
+      ],
+      "resultSchema": "mcpManager/restart:result"
+    },
+    {
+      "endpoint": "mcpManager/watch",
+      "package": "dsh-mcp-manager",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "mcpManager/watch:result"
     },
     {
       "endpoint": "messageFeedback/delete",
@@ -936,15 +3474,29 @@
       "resultSchema": "MessageFeedbackPutResult"
     },
     {
-      "endpoint": "officeToPdf/generation",
-      "package": "dsh-office-to-pdf",
+      "endpoint": "models/catalog",
+      "package": "dsh-api-settings-controller",
       "mode": "unary",
       "parameters": [],
-      "resultSchema": "OfficeToPdfGeneration"
+      "resultSchema": "ModelCatalog"
     },
     {
-      "endpoint": "officeToPdf/render",
-      "package": "dsh-office-to-pdf",
+      "endpoint": "models/initializeDefaultModel",
+      "package": "dsh-api-settings-controller",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "models/initializeDefaultModel:result"
+    },
+    {
+      "endpoint": "officeKit/generation",
+      "package": "dsh-office-kit",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "OfficeKitGeneration"
+    },
+    {
+      "endpoint": "officeKit/render",
+      "package": "dsh-office-kit",
       "mode": "unary",
       "parameters": [
         {
@@ -957,16 +3509,298 @@
           "name": "path",
           "wire": "path",
           "source": "json",
-          "schema": "officeToPdf/render:path"
+          "schema": "officeKit/render:path"
         },
         {
           "name": "priority",
           "wire": "priority",
           "source": "json",
-          "schema": "OfficeToPdfPriority"
+          "schema": "OfficeKitPriority"
         }
       ],
       "resultSchema": "RenderedDocumentBytes"
+    },
+    {
+      "endpoint": "officePreview/availability",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "OfficePreviewAvailability"
+    },
+    {
+      "endpoint": "officePreview/command",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "OfficeSelectionCommand"
+        }
+      ],
+      "resultSchema": "OfficeDocumentStatus"
+    },
+    {
+      "endpoint": "officePreview/events",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "OfficeDocumentEvent"
+    },
+    {
+      "endpoint": "officePreview/info",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        }
+      ],
+      "resultSchema": "OfficeDocumentGeometry"
+    },
+    {
+      "endpoint": "officePreview/input",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "input",
+          "wire": "input",
+          "source": "json",
+          "schema": "OfficeSelectionInput"
+        }
+      ],
+      "resultSchema": "OfficeDocumentStatus"
+    },
+    {
+      "endpoint": "officePreview/open",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "workspaceFileScope",
+          "wire": "workspaceFileScopeId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "OfficeOpenRequest"
+        }
+      ],
+      "resultSchema": "OfficeOpenProgress"
+    },
+    {
+      "endpoint": "officePreview/pagePreview",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "OfficePagePreviewRequest"
+        }
+      ],
+      "resultSchema": "OfficePagePreviewReply"
+    },
+    {
+      "endpoint": "officePreview/paint",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "OfficePaintRequest"
+        }
+      ],
+      "resultSchema": "OfficeFrameReply"
+    },
+    {
+      "endpoint": "officePreview/part",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "part",
+          "wire": "part",
+          "source": "json",
+          "schema": "officePreview/part:part"
+        }
+      ],
+      "resultSchema": "OfficeDocumentGeometry"
+    },
+    {
+      "endpoint": "officePreview/presentation",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "control",
+          "wire": "control",
+          "source": "json",
+          "schema": "OfficePresentationControl"
+        }
+      ],
+      "resultSchema": "OfficeDocumentStatus"
+    },
+    {
+      "endpoint": "officePreview/reconnect",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "trigger",
+          "wire": "trigger",
+          "source": "json",
+          "schema": "OfficeReconnectTrigger"
+        }
+      ],
+      "resultSchema": "OfficeReconnectResult"
+    },
+    {
+      "endpoint": "officePreview/release",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        }
+      ],
+      "resultSchema": "officePreview/release:result"
+    },
+    {
+      "endpoint": "officePreview/retain",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "clientId",
+          "wire": "clientId",
+          "source": "json",
+          "schema": "OfficeClientId"
+        }
+      ],
+      "resultSchema": "OfficeRetentionFrame"
+    },
+    {
+      "endpoint": "officePreview/selection",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "mime",
+          "wire": "mime",
+          "source": "json",
+          "schema": "OfficeSelectionFormat"
+        }
+      ],
+      "resultSchema": "OfficeSelectionText"
+    },
+    {
+      "endpoint": "officePreview/values",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "query",
+          "wire": "query",
+          "source": "json",
+          "schema": "OfficeHeaderQuery"
+        }
+      ],
+      "resultSchema": "OfficeQueryResult"
+    },
+    {
+      "endpoint": "officePreview/viewport",
+      "package": "dsh-client-ui-office-frame-forwarding",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "documentId",
+          "wire": "documentId",
+          "source": "json",
+          "schema": "OfficeDocumentId"
+        },
+        {
+          "name": "viewport",
+          "wire": "viewport",
+          "source": "json",
+          "schema": "OfficeViewport"
+        }
+      ],
+      "resultSchema": "OfficeDocumentStatus"
     },
     {
       "endpoint": "permissionPresets/catalog",
@@ -974,6 +3808,27 @@
       "mode": "unary",
       "parameters": [],
       "resultSchema": "PermissionCatalog"
+    },
+    {
+      "endpoint": "permissionPresets/set",
+      "package": "dsh-permission-presets",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "PermissionPresetSetRequest"
+        }
+      ],
+      "resultSchema": "PermissionSelection"
+    },
+    {
+      "endpoint": "pluginEvents/follow",
+      "package": "dsh-client-hmr",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "PluginsEventFrame"
     },
     {
       "endpoint": "pluginInventory/list",
@@ -1006,6 +3861,12 @@
           "wire": "spec",
           "source": "json",
           "schema": "pluginManager/inspect:spec"
+        },
+        {
+          "name": "options",
+          "wire": "options",
+          "source": "json",
+          "schema": "InspectOptions"
         }
       ],
       "resultSchema": "PluginSpecInspection"
@@ -1034,7 +3895,14 @@
       "endpoint": "pluginManager/listBundles",
       "package": "dsh-plugin-manager",
       "mode": "unary",
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "options",
+          "wire": "options",
+          "source": "json",
+          "schema": "ListBundlesOptions"
+        }
+      ],
       "resultSchema": "pluginManager/listBundles:result"
     },
     {
@@ -1043,6 +3911,66 @@
       "mode": "unary",
       "parameters": [],
       "resultSchema": "pluginManager/listPlugins:result"
+    },
+    {
+      "endpoint": "pluginManager/listVersionExemptions",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "pluginManager/listVersionExemptions:result"
+    },
+    {
+      "endpoint": "pluginManager/listVersions",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "pluginManager/listVersions:name"
+        },
+        {
+          "name": "options",
+          "wire": "options",
+          "source": "json",
+          "schema": "ListVersionsOptions"
+        }
+      ],
+      "resultSchema": "PluginVersionList"
+    },
+    {
+      "endpoint": "pluginManager/readBundleDetail",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "pluginManager/readBundleDetail:name"
+        },
+        {
+          "name": "language",
+          "wire": "language",
+          "source": "json",
+          "schema": "pluginManager/readBundleDetail:language"
+        },
+        {
+          "name": "options",
+          "wire": "options",
+          "source": "json",
+          "schema": "pluginManager/readBundleDetail:options"
+        }
+      ],
+      "resultSchema": "BundleDetail"
+    },
+    {
+      "endpoint": "pluginManager/registries",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "PluginRegistries"
     },
     {
       "endpoint": "pluginManager/removeBundle",
@@ -1099,6 +4027,456 @@
       "resultSchema": "ChangeResult"
     },
     {
+      "endpoint": "pluginManager/setVersionExemption",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "packageVersion",
+          "wire": "packageVersion",
+          "source": "json",
+          "schema": "pluginManager/setVersionExemption:packageVersion"
+        },
+        {
+          "name": "runtimeVersion",
+          "wire": "runtimeVersion",
+          "source": "json",
+          "schema": "pluginManager/setVersionExemption:runtimeVersion"
+        },
+        {
+          "name": "enabled",
+          "wire": "enabled",
+          "source": "json",
+          "schema": "pluginManager/setVersionExemption:enabled"
+        },
+        {
+          "name": "acceptRisk",
+          "wire": "acceptRisk",
+          "source": "json",
+          "schema": "pluginManager/setVersionExemption:acceptRisk"
+        }
+      ],
+      "resultSchema": "ChangeResult"
+    },
+    {
+      "endpoint": "pluginManager/updateBundle",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "pluginManager/updateBundle:name"
+        },
+        {
+          "name": "version",
+          "wire": "version",
+          "source": "json",
+          "schema": "pluginManager/updateBundle:version"
+        },
+        {
+          "name": "options",
+          "wire": "options",
+          "source": "json",
+          "schema": "UpdateBundleOptions"
+        }
+      ],
+      "resultSchema": "PluginUpdateResult"
+    },
+    {
+      "endpoint": "pluginManager/waitForInstall",
+      "package": "dsh-plugin-manager",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "requestId",
+          "wire": "requestId",
+          "source": "json",
+          "schema": "PluginInstallRequestId"
+        }
+      ],
+      "resultSchema": "pluginManager/waitForInstall:result"
+    },
+    {
+      "endpoint": "pluginMarket/listIndexes",
+      "package": "dsh-plugin-market",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "pluginMarket/listIndexes:result"
+    },
+    {
+      "endpoint": "pluginMarket/readEntryDetail",
+      "package": "dsh-plugin-market",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "pluginMarket/readEntryDetail:url"
+        },
+        {
+          "name": "name",
+          "wire": "name",
+          "source": "json",
+          "schema": "pluginMarket/readEntryDetail:name"
+        },
+        {
+          "name": "version",
+          "wire": "version",
+          "source": "json",
+          "schema": "pluginMarket/readEntryDetail:version"
+        },
+        {
+          "name": "language",
+          "wire": "language",
+          "source": "json",
+          "schema": "pluginMarket/readEntryDetail:language"
+        },
+        {
+          "name": "options",
+          "wire": "options",
+          "source": "json",
+          "schema": "pluginMarket/readEntryDetail:options"
+        }
+      ],
+      "resultSchema": "PluginDetail"
+    },
+    {
+      "endpoint": "pluginMarket/search",
+      "package": "dsh-plugin-market",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "url",
+          "wire": "url",
+          "source": "json",
+          "schema": "pluginMarket/search:url"
+        },
+        {
+          "name": "query",
+          "wire": "query",
+          "source": "json",
+          "schema": "MarketQuery"
+        }
+      ],
+      "resultSchema": "MarketSearchResult"
+    },
+    {
+      "endpoint": "pluginMarket/setIndexes",
+      "package": "dsh-plugin-market",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "urls",
+          "wire": "urls",
+          "source": "json",
+          "schema": "pluginMarket/setIndexes:urls"
+        }
+      ],
+      "resultSchema": "pluginMarket/setIndexes:result"
+    },
+    {
+      "endpoint": "pluginRecommendations/describe",
+      "package": "dsh-plugin-recommendations",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "cardId",
+          "wire": "cardId",
+          "source": "json",
+          "schema": "ActionCardId"
+        }
+      ],
+      "resultSchema": "RecommendationDetails"
+    },
+    {
+      "endpoint": "pluginRegistryProbe/fastest",
+      "package": "dsh-client-ui-plugin-manager",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "pluginRegistryProbe/fastest:result"
+    },
+    {
+      "endpoint": "productAnalytics/enabled",
+      "package": "dsh-client-product-analytics",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "productAnalytics/enabled:result"
+    },
+    {
+      "endpoint": "productAnalytics/report",
+      "package": "dsh-client-product-analytics",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "event",
+          "wire": "event",
+          "source": "json",
+          "schema": "ProductEvent"
+        }
+      ],
+      "resultSchema": "productAnalytics/report:result"
+    },
+    {
+      "endpoint": "productAnalytics/watchPolicy",
+      "package": "dsh-client-product-analytics",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "productAnalytics/watchPolicy:result"
+    },
+    {
+      "endpoint": "readAloud/configure",
+      "package": "dsh-read-aloud",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "selection",
+          "wire": "selection",
+          "source": "json",
+          "schema": "VoiceSelection"
+        }
+      ],
+      "resultSchema": "readAloud/configure:result"
+    },
+    {
+      "endpoint": "readAloud/follow",
+      "package": "dsh-read-aloud",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "ReadAloudStatus"
+    },
+    {
+      "endpoint": "readAloud/plan",
+      "package": "dsh-read-aloud",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "target",
+          "wire": "target",
+          "source": "json",
+          "schema": "ReadingTarget"
+        }
+      ],
+      "resultSchema": "ReadingPlan"
+    },
+    {
+      "endpoint": "readAloud/sample",
+      "package": "dsh-read-aloud",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SampleRequest"
+        }
+      ],
+      "resultSchema": "AudioFrame"
+    },
+    {
+      "endpoint": "readAloud/synthesize",
+      "package": "dsh-read-aloud",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SegmentRequest"
+        }
+      ],
+      "resultSchema": "AudioFrame"
+    },
+    {
+      "endpoint": "remoteAccess/follow",
+      "package": "dsh-api-remote-access",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "RemoteAccessFrame"
+    },
+    {
+      "endpoint": "remoteConnection/cancel",
+      "package": "dsh-client-remote-connection",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "RemoteLoginId"
+        }
+      ],
+      "resultSchema": "RemoteLoginState"
+    },
+    {
+      "endpoint": "remoteConnection/create",
+      "package": "dsh-client-remote-connection",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "RemoteLoginTicket"
+    },
+    {
+      "endpoint": "remoteConnection/decidePairing",
+      "package": "dsh-client-remote-connection",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "PairingRequestId"
+        },
+        {
+          "name": "decision",
+          "wire": "decision",
+          "source": "json",
+          "schema": "PairingDecision"
+        }
+      ],
+      "resultSchema": "PairingDecisionResult"
+    },
+    {
+      "endpoint": "remoteConnection/loginUrl",
+      "package": "dsh-client-remote-connection",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "remoteConnection/loginUrl:result"
+    },
+    {
+      "endpoint": "remoteConnection/pairingRequests",
+      "package": "dsh-client-remote-connection",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "PairingRequestsValue"
+    },
+    {
+      "endpoint": "remoteConnection/status",
+      "package": "dsh-client-remote-connection",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "remoteConnection/status:id"
+        }
+      ],
+      "resultSchema": "RemoteConnectionStatus"
+    },
+    {
+      "endpoint": "schedule/catalog",
+      "package": "dsh-schedule",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "schedule/catalog:result"
+    },
+    {
+      "endpoint": "schedule/create",
+      "package": "dsh-schedule",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ScheduleCreateRequest"
+        }
+      ],
+      "resultSchema": "ScheduleCatalogEntry"
+    },
+    {
+      "endpoint": "schedule/deleteInactive",
+      "package": "dsh-schedule",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "ScheduleDeleteInactiveResult"
+    },
+    {
+      "endpoint": "schedule/deliveryLimits",
+      "package": "dsh-schedule",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "schedule/deliveryLimits:result"
+    },
+    {
+      "endpoint": "schedule/edit",
+      "package": "dsh-schedule",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ScheduleEditRequest"
+        }
+      ],
+      "resultSchema": "ScheduleEditResult"
+    },
+    {
+      "endpoint": "schedule/history",
+      "package": "dsh-schedule",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ScheduleDeliveryHistoryRequest"
+        }
+      ],
+      "resultSchema": "ScheduleDeliveryHistoryResult"
+    },
+    {
+      "endpoint": "schedule/list",
+      "package": "dsh-schedule",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ScheduleListRequest"
+        }
+      ],
+      "resultSchema": "ScheduleListResult"
+    },
+    {
+      "endpoint": "schedule/run",
+      "package": "dsh-schedule",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ScheduleRunRequest"
+        }
+      ],
+      "resultSchema": "ScheduleRunResult"
+    },
+    {
+      "endpoint": "schedule/view",
+      "package": "dsh-schedule",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "ScheduleViewRequest"
+        }
+      ],
+      "resultSchema": "ScheduleViewResult"
+    },
+    {
       "endpoint": "session/attachment",
       "package": "dsh-api-session-controller",
       "mode": "unary",
@@ -1127,13 +4505,6 @@
       "resultSchema": "SessionCancelValue"
     },
     {
-      "endpoint": "session/canOpenWorkspacePath",
-      "package": "dsh-api-session-controller",
-      "mode": "unary",
-      "parameters": [],
-      "resultSchema": "session/canOpenWorkspacePath:result"
-    },
-    {
       "endpoint": "session/control",
       "package": "dsh-api-session-controller",
       "mode": "stream",
@@ -1153,6 +4524,20 @@
         }
       ],
       "resultSchema": "SessionCreateValue"
+    },
+    {
+      "endpoint": "session/events",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionPageRequest"
+        }
+      ],
+      "resultSchema": "SessionEventsPage"
     },
     {
       "endpoint": "session/follow",
@@ -1197,25 +4582,46 @@
       "resultSchema": "SessionListValue"
     },
     {
-      "endpoint": "session/modelCatalog",
+      "endpoint": "session/observeEvent",
       "package": "dsh-api-session-controller",
-      "mode": "unary",
-      "parameters": [],
-      "resultSchema": "ModelCatalog"
-    },
-    {
-      "endpoint": "session/openWorkspacePath",
-      "package": "dsh-api-session-controller",
-      "mode": "unary",
+      "mode": "stream",
       "parameters": [
         {
           "name": "request",
           "wire": "request",
           "source": "json",
-          "schema": "SessionOpenWorkspacePathRequest"
+          "schema": "SessionObserveEventRequest"
         }
       ],
-      "resultSchema": "SessionOpenWorkspacePathValue"
+      "resultSchema": "SessionEventFrame"
+    },
+    {
+      "endpoint": "session/observeProjections",
+      "package": "dsh-api-session-controller",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionProjectionsRequest"
+        }
+      ],
+      "resultSchema": "SessionProjectionFrame"
+    },
+    {
+      "endpoint": "session/observeState",
+      "package": "dsh-api-session-controller",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionStateRequest"
+        }
+      ],
+      "resultSchema": "SessionState"
     },
     {
       "endpoint": "session/page",
@@ -1229,7 +4635,21 @@
           "schema": "SessionPageRequest"
         }
       ],
-      "resultSchema": "SessionPage"
+      "resultSchema": "SessionEventsPage"
+    },
+    {
+      "endpoint": "session/projections",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionProjectionsRequest"
+        }
+      ],
+      "resultSchema": "SessionProjectionsValue"
     },
     {
       "endpoint": "session/prompt",
@@ -1288,6 +4708,20 @@
       "resultSchema": "SessionSelectModelValue"
     },
     {
+      "endpoint": "session/state",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionStateRequest"
+        }
+      ],
+      "resultSchema": "SessionState"
+    },
+    {
       "endpoint": "session/updateQueue",
       "package": "dsh-api-session-controller",
       "mode": "unary",
@@ -1300,6 +4734,41 @@
         }
       ],
       "resultSchema": "SessionUpdateQueueValue"
+    },
+    {
+      "endpoint": "session/wait",
+      "package": "dsh-api-session-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionWaitRequest"
+        }
+      ],
+      "resultSchema": "SessionWaitValue"
+    },
+    {
+      "endpoint": "sessionAutoResume/decide",
+      "package": "dsh-session-auto-resume",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "decision",
+          "wire": "decision",
+          "source": "json",
+          "schema": "SessionAutoResumeDecision"
+        }
+      ],
+      "resultSchema": "sessionAutoResume/decide:result"
+    },
+    {
+      "endpoint": "sessionAutoResume/watch",
+      "package": "dsh-session-auto-resume",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "SessionAutoResumeView"
     },
     {
       "endpoint": "sessionFeedback/record",
@@ -1336,11 +4805,31 @@
       "resultSchema": "sessionReferenceResolver/candidates:result"
     },
     {
-      "endpoint": "settings/canOpenAgentPresetDirectory",
-      "package": "dsh-api-settings-controller",
-      "mode": "unary",
+      "endpoint": "sessionStatus/follow",
+      "package": "dsh-client-ui-session-status",
+      "mode": "stream",
       "parameters": [],
-      "resultSchema": "settings/canOpenAgentPresetDirectory:result"
+      "resultSchema": "SessionReadFrame"
+    },
+    {
+      "endpoint": "sessionStatus/mark",
+      "package": "dsh-client-ui-session-status",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        },
+        {
+          "name": "action",
+          "wire": "action",
+          "source": "json",
+          "schema": "SessionReadAction"
+        }
+      ],
+      "resultSchema": "sessionStatus/mark:result"
     },
     {
       "endpoint": "settings/describe",
@@ -1374,20 +4863,6 @@
         }
       ],
       "resultSchema": "SettingsNamespaceView"
-    },
-    {
-      "endpoint": "settings/openAgentPresetDirectory",
-      "package": "dsh-api-settings-controller",
-      "mode": "unary",
-      "parameters": [
-        {
-          "name": "agentPreset",
-          "wire": "agentPreset",
-          "source": "json",
-          "schema": "settings/openAgentPresetDirectory:agentPreset"
-        }
-      ],
-      "resultSchema": "AgentPresetDirectoryOpenValue"
     },
     {
       "endpoint": "settings/openSettingsDocument",
@@ -1463,7 +4938,83 @@
       "resultSchema": "SkillListValue"
     },
     {
-      "endpoint": "subagents/interruptByParent",
+      "endpoint": "speech/cancelPreparation",
+      "package": "dsh-experimental-api-speech-to-text",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "providerId",
+          "wire": "providerId",
+          "source": "json",
+          "schema": "SpeechProviderId"
+        }
+      ],
+      "resultSchema": "speech/cancelPreparation:result"
+    },
+    {
+      "endpoint": "speech/catalog",
+      "package": "dsh-experimental-api-speech-to-text",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "SpeechCatalog"
+    },
+    {
+      "endpoint": "speech/configure",
+      "package": "dsh-experimental-api-speech-to-text",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "patch",
+          "wire": "patch",
+          "source": "json",
+          "schema": "SpeechSelectionPatch"
+        }
+      ],
+      "resultSchema": "speech/configure:result"
+    },
+    {
+      "endpoint": "speech/follow",
+      "package": "dsh-experimental-api-speech-to-text",
+      "mode": "stream",
+      "parameters": [],
+      "resultSchema": "SpeechCatalog"
+    },
+    {
+      "endpoint": "speech/prepare",
+      "package": "dsh-experimental-api-speech-to-text",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "providerId",
+          "wire": "providerId",
+          "source": "json",
+          "schema": "SpeechProviderId"
+        },
+        {
+          "name": "options",
+          "wire": "options",
+          "source": "json",
+          "schema": "SpeechPreparationOptions"
+        }
+      ],
+      "resultSchema": "speech/prepare:result"
+    },
+    {
+      "endpoint": "speech/transcribe",
+      "package": "dsh-experimental-api-speech-to-text",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "TranscriptionRequest"
+        }
+      ],
+      "resultSchema": "Transcript"
+    },
+    {
+      "endpoint": "subagents/interruptByUser",
       "package": "dsh-subagent",
       "mode": "unary",
       "parameters": [
@@ -1472,35 +5023,9 @@
           "wire": "childSessionId",
           "source": "json",
           "schema": "SessionId"
-        },
-        {
-          "name": "parentSessionId",
-          "wire": "parentSessionId",
-          "source": "json",
-          "schema": "SessionId"
-        },
-        {
-          "name": "mode",
-          "wire": "mode",
-          "source": "json",
-          "schema": "subagents/interruptByParent:mode"
         }
       ],
       "resultSchema": "SubagentInterruptReceipt"
-    },
-    {
-      "endpoint": "subagents/list",
-      "package": "dsh-subagent",
-      "mode": "unary",
-      "parameters": [
-        {
-          "name": "parentSessionId",
-          "wire": "parentSessionId",
-          "source": "json",
-          "schema": "SessionId"
-        }
-      ],
-      "resultSchema": "SubagentCatalog"
     },
     {
       "endpoint": "subagents/prompt",
@@ -1515,6 +5040,40 @@
         }
       ],
       "resultSchema": "SubagentPromptReceipt"
+    },
+    {
+      "endpoint": "subagents/selectModelByUser",
+      "package": "dsh-subagent",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SubagentSelectModelRequest"
+        }
+      ],
+      "resultSchema": "SubagentSelectModelReceipt"
+    },
+    {
+      "endpoint": "terminal/attach",
+      "package": "dsh-api-terminal-controller",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "id",
+          "wire": "id",
+          "source": "json",
+          "schema": "WebTerminalId"
+        }
+      ],
+      "resultSchema": "TerminalFrame"
     },
     {
       "endpoint": "terminal/close",
@@ -1571,9 +5130,9 @@
       "resultSchema": "TerminalEnvironment"
     },
     {
-      "endpoint": "terminal/follow",
+      "endpoint": "terminal/handBack",
       "package": "dsh-api-terminal-controller",
-      "mode": "stream",
+      "mode": "unary",
       "parameters": [
         {
           "name": "agent",
@@ -1588,13 +5147,13 @@
           "schema": "WebTerminalId"
         },
         {
-          "name": "attachmentId",
-          "wire": "attachmentId",
+          "name": "confirmed",
+          "wire": "confirmed",
           "source": "json",
-          "schema": "TerminalAttachmentId"
+          "schema": "terminal/handBack:confirmed"
         }
       ],
-      "resultSchema": "TerminalFrame"
+      "resultSchema": "TerminalHandBackOutcome"
     },
     {
       "endpoint": "terminal/list",
@@ -1637,44 +5196,6 @@
       "resultSchema": "terminal/rename:result"
     },
     {
-      "endpoint": "terminal/resize",
-      "package": "dsh-api-terminal-controller",
-      "mode": "unary",
-      "parameters": [
-        {
-          "name": "agent",
-          "wire": "agentId",
-          "source": "lookup",
-          "schema": "SessionId"
-        },
-        {
-          "name": "id",
-          "wire": "id",
-          "source": "json",
-          "schema": "WebTerminalId"
-        },
-        {
-          "name": "attachmentId",
-          "wire": "attachmentId",
-          "source": "json",
-          "schema": "TerminalAttachmentId"
-        },
-        {
-          "name": "cols",
-          "wire": "cols",
-          "source": "json",
-          "schema": "terminal/resize:cols"
-        },
-        {
-          "name": "rows",
-          "wire": "rows",
-          "source": "json",
-          "schema": "terminal/resize:rows"
-        }
-      ],
-      "resultSchema": "terminal/resize:result"
-    },
-    {
       "endpoint": "terminal/retain",
       "package": "dsh-api-terminal-controller",
       "mode": "stream",
@@ -1709,8 +5230,36 @@
       "resultSchema": "terminal/shells:result"
     },
     {
-      "endpoint": "terminal/write",
+      "endpoint": "terminal/watch",
       "package": "dsh-api-terminal-controller",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "sessionId",
+          "wire": "sessionId",
+          "source": "json",
+          "schema": "SessionId"
+        }
+      ],
+      "resultSchema": "terminal/watch:result"
+    },
+    {
+      "endpoint": "toolResults/watch",
+      "package": "dsh-client-ui-trajectory",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "SessionToolResultRequest"
+        }
+      ],
+      "resultSchema": "SessionToolResultValue"
+    },
+    {
+      "endpoint": "userQuestions/answer",
+      "package": "dsh-user-questions",
       "mode": "unary",
       "parameters": [
         {
@@ -1720,25 +5269,60 @@
           "schema": "SessionId"
         },
         {
-          "name": "id",
-          "wire": "id",
+          "name": "callId",
+          "wire": "callId",
           "source": "json",
-          "schema": "WebTerminalId"
+          "schema": "ToolCallId"
         },
         {
-          "name": "attachmentId",
-          "wire": "attachmentId",
+          "name": "answer",
+          "wire": "answer",
           "source": "json",
-          "schema": "TerminalAttachmentId"
-        },
-        {
-          "name": "data",
-          "wire": "data",
-          "source": "json",
-          "schema": "terminal/write:data"
+          "schema": "AskUserQuestionAnswer"
         }
       ],
-      "resultSchema": "terminal/write:result"
+      "resultSchema": "userQuestions/answer:result"
+    },
+    {
+      "endpoint": "userQuestions/attachWait",
+      "package": "dsh-user-questions",
+      "mode": "stream",
+      "parameters": [
+        {
+          "name": "agent",
+          "wire": "agentId",
+          "source": "lookup",
+          "schema": "SessionId"
+        },
+        {
+          "name": "callId",
+          "wire": "callId",
+          "source": "json",
+          "schema": "ToolCallId"
+        }
+      ],
+      "resultSchema": "userQuestions/attachWait:result"
+    },
+    {
+      "endpoint": "web/listProviders",
+      "package": "dsh-web",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "WebProviderList"
+    },
+    {
+      "endpoint": "workspace/archiveAllSessions",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspaceArchiveAllSessionsRequest"
+        }
+      ],
+      "resultSchema": "WorkspaceArchiveAllSessionsValue"
     },
     {
       "endpoint": "workspace/archiveSession",
@@ -1790,6 +5374,13 @@
       "resultSchema": "WorkspaceFollowFrame"
     },
     {
+      "endpoint": "workspace/initializeDefault",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [],
+      "resultSchema": "workspace/initializeDefault:result"
+    },
+    {
       "endpoint": "workspace/insertBefore",
       "package": "dsh-api-workspace-controller",
       "mode": "unary",
@@ -1816,6 +5407,20 @@
         }
       ],
       "resultSchema": "WorkspaceValue"
+    },
+    {
+      "endpoint": "workspace/pinSession",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspacePinSessionRequest"
+        }
+      ],
+      "resultSchema": "WorkspacePinValue"
     },
     {
       "endpoint": "workspace/rename",
@@ -1846,6 +5451,20 @@
       "resultSchema": "WorkspaceArchiveValue"
     },
     {
+      "endpoint": "workspace/unpinSession",
+      "package": "dsh-api-workspace-controller",
+      "mode": "unary",
+      "parameters": [
+        {
+          "name": "request",
+          "wire": "request",
+          "source": "json",
+          "schema": "WorkspaceUnpinSessionRequest"
+        }
+      ],
+      "resultSchema": "WorkspacePinValue"
+    },
+    {
       "endpoint": "workspaceFiles/changes",
       "package": "dsh-api-workspace-files",
       "mode": "stream",
@@ -1855,6 +5474,12 @@
           "wire": "workspaceFileScopeId",
           "source": "lookup",
           "schema": "SessionId"
+        },
+        {
+          "name": "path",
+          "wire": "path",
+          "source": "json",
+          "schema": "workspaceFiles/changes:path"
         }
       ],
       "resultSchema": "WorkspaceFileWatchFrame"
@@ -1906,26 +5531,6 @@
       "resultSchema": "WorkspaceFileText"
     },
     {
-      "endpoint": "workspaceFiles/readAll",
-      "package": "dsh-api-workspace-files",
-      "mode": "unary",
-      "parameters": [
-        {
-          "name": "workspaceFileScope",
-          "wire": "workspaceFileScopeId",
-          "source": "lookup",
-          "schema": "SessionId"
-        },
-        {
-          "name": "path",
-          "wire": "path",
-          "source": "json",
-          "schema": "workspaceFiles/readAll:path"
-        }
-      ],
-      "resultSchema": "WorkspaceFileBytes"
-    },
-    {
       "endpoint": "workspaceFiles/readBytes",
       "package": "dsh-api-workspace-files",
       "mode": "unary",
@@ -1943,16 +5548,16 @@
           "schema": "workspaceFiles/readBytes:path"
         },
         {
-          "name": "range",
-          "wire": "range",
+          "name": "options",
+          "wire": "options",
           "source": "json",
-          "schema": "WorkspaceByteRange"
+          "schema": "WorkspaceByteReadOptions"
         }
       ],
       "resultSchema": "WorkspaceFileBytes"
     },
     {
-      "endpoint": "workspaceFiles/readRelated",
+      "endpoint": "workspaceFiles/search",
       "package": "dsh-api-workspace-files",
       "mode": "unary",
       "parameters": [
@@ -1963,19 +5568,13 @@
           "schema": "SessionId"
         },
         {
-          "name": "path",
-          "wire": "path",
+          "name": "request",
+          "wire": "request",
           "source": "json",
-          "schema": "workspaceFiles/readRelated:path"
-        },
-        {
-          "name": "relativePath",
-          "wire": "relativePath",
-          "source": "json",
-          "schema": "workspaceFiles/readRelated:relativePath"
+          "schema": "WorkspaceFileSearchRequest"
         }
       ],
-      "resultSchema": "WorkspaceFileBytes"
+      "resultSchema": "WorkspaceFileSearchResult"
     },
     {
       "endpoint": "workspaceFiles/stat",
@@ -1999,27 +5598,47 @@
     }
   ],
   "modules": {
-    "agent-presets": [
+    "action-cards": [
+      "ActionCardId",
+      "ActionCardResult",
+      "ActionCardsActArgs",
+      "SessionId",
+      "actionCards/act:payload",
+      "actionCards/act:verb"
+    ],
+    "agent-preset-registry": [
       "AgentPresetDocument",
       "AgentPresetRoster",
-      "AgentPresetsCopyArgs",
-      "AgentPresetsDeletePresetArgs",
+      "AgentPresetsComposedArgs",
       "AgentPresetsReadArgs",
       "AgentPresetsSelectArgs",
       "SessionId",
-      "agentPresets/copy:from",
-      "agentPresets/copy:id",
-      "agentPresets/copy:name",
-      "agentPresets/copy:result",
-      "agentPresets/deletePreset:id",
-      "agentPresets/deletePreset:result",
+      "agentPresets/composed:result",
       "agentPresets/read:agentPreset",
       "agentPresets/select:agentPreset",
       "agentPresets/select:result"
     ],
+    "agent-team": [
+      "AgentTeamsSetEnabledArgs",
+      "SessionId",
+      "agentTeams/setEnabled:enabled",
+      "agentTeams/setEnabled:result"
+    ],
+    "api-job-controller": [
+      "JobFollowArgs",
+      "JobFollowFrame",
+      "JobFollowRequest",
+      "JobKillArgs",
+      "JobKillRequest",
+      "JobKillValue",
+      "JobListArgs",
+      "JobListFrame",
+      "JobListRequest"
+    ],
+    "api-remote-access": [
+      "RemoteAccessFrame"
+    ],
     "api-session-controller": [
-      "FileReferencesListArgs",
-      "ModelCatalog",
       "SessionAttachmentArgs",
       "SessionAttachmentRequest",
       "SessionAttachmentValue",
@@ -2030,22 +5649,28 @@
       "SessionCreateArgs",
       "SessionCreateRequest",
       "SessionCreateValue",
+      "SessionEventFrame",
+      "SessionEventsArgs",
+      "SessionEventsPage",
       "SessionFollowArgs",
       "SessionFollowFrame",
       "SessionFollowRequest",
       "SessionForkArgs",
       "SessionForkRequest",
       "SessionForkValue",
-      "SessionId",
       "SessionListArgs",
       "SessionListRequest",
       "SessionListValue",
-      "SessionOpenWorkspacePathArgs",
-      "SessionOpenWorkspacePathRequest",
-      "SessionOpenWorkspacePathValue",
-      "SessionPage",
+      "SessionObserveEventArgs",
+      "SessionObserveEventRequest",
+      "SessionObserveProjectionsArgs",
+      "SessionObserveStateArgs",
       "SessionPageArgs",
       "SessionPageRequest",
+      "SessionProjectionFrame",
+      "SessionProjectionsArgs",
+      "SessionProjectionsRequest",
+      "SessionProjectionsValue",
       "SessionPromptArgs",
       "SessionPromptRequest",
       "SessionPromptValue",
@@ -2058,26 +5683,28 @@
       "SessionSelectModelArgs",
       "SessionSelectModelRequest",
       "SessionSelectModelValue",
+      "SessionState",
+      "SessionStateArgs",
+      "SessionStateRequest",
       "SessionUpdateQueueArgs",
       "SessionUpdateQueueRequest",
       "SessionUpdateQueueValue",
+      "SessionWaitArgs",
+      "SessionWaitRequest",
+      "SessionWaitValue",
       "SkillListRequest",
       "SkillListValue",
-      "SkillsListArgs",
-      "fileReferences/list:query",
-      "fileReferences/list:result",
-      "session/canOpenWorkspacePath:result"
+      "SkillsListArgs"
     ],
     "api-settings-controller": [
-      "AgentPresetDirectoryOpenValue",
       "CredentialsDescribeArgs",
       "CredentialsSetArgs",
       "CredentialsUnsetArgs",
+      "ModelCatalog",
       "SettingsDescribeValue",
       "SettingsDocumentOpenValue",
       "SettingsMutateArgs",
       "SettingsNamespaceView",
-      "SettingsOpenAgentPresetDirectoryArgs",
       "SettingsReplaceArgs",
       "SettingsUpdateArgs",
       "credentials/describe:refs",
@@ -2087,11 +5714,10 @@
       "credentials/set:value",
       "credentials/unset:ref",
       "credentials/unset:result",
-      "settings/canOpenAgentPresetDirectory:result",
+      "models/initializeDefaultModel:result",
       "settings/mutate:expectedRevision",
       "settings/mutate:ns",
       "settings/mutate:ops",
-      "settings/openAgentPresetDirectory:agentPreset",
       "settings/replace:expectedRevision",
       "settings/replace:ns",
       "settings/replace:section",
@@ -2101,38 +5727,38 @@
     ],
     "api-terminal-controller": [
       "SessionId",
-      "TerminalAttachmentId",
+      "TerminalAttachArgs",
       "TerminalCloseArgs",
       "TerminalCreateArgs",
       "TerminalCreateRequest",
       "TerminalEnvironment",
       "TerminalEnvironmentArgs",
-      "TerminalFollowArgs",
       "TerminalFrame",
+      "TerminalHandBackArgs",
+      "TerminalHandBackOutcome",
       "TerminalListArgs",
       "TerminalRenameArgs",
-      "TerminalResizeArgs",
       "TerminalRetainArgs",
       "TerminalRetentionFrame",
       "TerminalShellsArgs",
-      "TerminalWriteArgs",
+      "TerminalWatchArgs",
       "WebTerminalId",
       "WebTerminalInfo",
       "terminal/close:result",
+      "terminal/handBack:confirmed",
       "terminal/list:result",
       "terminal/rename:result",
       "terminal/rename:title",
-      "terminal/resize:cols",
-      "terminal/resize:result",
-      "terminal/resize:rows",
       "terminal/shells:result",
-      "terminal/write:data",
-      "terminal/write:result"
+      "terminal/watch:result"
     ],
     "api-workspace-controller": [
       "DirectoryListing",
       "DirectoryPickerCreateDirectoryArgs",
       "DirectoryPickerListArgs",
+      "WorkspaceArchiveAllSessionsArgs",
+      "WorkspaceArchiveAllSessionsRequest",
+      "WorkspaceArchiveAllSessionsValue",
       "WorkspaceArchiveSessionArgs",
       "WorkspaceArchiveSessionRequest",
       "WorkspaceArchiveValue",
@@ -2148,46 +5774,196 @@
       "WorkspaceInsertSessionBeforeArgs",
       "WorkspaceInsertSessionBeforeRequest",
       "WorkspaceOrderValue",
+      "WorkspacePinSessionArgs",
+      "WorkspacePinSessionRequest",
+      "WorkspacePinValue",
       "WorkspaceRenameArgs",
       "WorkspaceRenameRequest",
       "WorkspaceUnarchiveSessionArgs",
       "WorkspaceUnarchiveSessionRequest",
+      "WorkspaceUnpinSessionArgs",
+      "WorkspaceUnpinSessionRequest",
       "WorkspaceValue",
       "directoryPicker/createDirectory:name",
       "directoryPicker/createDirectory:path",
       "directoryPicker/createDirectory:result",
       "directoryPicker/list:path",
-      "directoryPicker/pick:result"
+      "directoryPicker/pick:result",
+      "workspace/initializeDefault:result"
     ],
     "api-workspace-files": [
+      "DesktopFileOpenRequest",
+      "DesktopFileOpenValue",
+      "DesktopFilesApplicationsArgs",
+      "DesktopFilesOpenArgs",
       "SessionId",
-      "WorkspaceByteRange",
+      "WorkspaceByteReadOptions",
       "WorkspaceDirectoryListing",
       "WorkspaceFileBytes",
       "WorkspaceFileRange",
+      "WorkspaceFileSearchRequest",
+      "WorkspaceFileSearchResult",
       "WorkspaceFileStat",
       "WorkspaceFileText",
       "WorkspaceFileWatchFrame",
       "WorkspaceFilesChangesArgs",
       "WorkspaceFilesListArgs",
-      "WorkspaceFilesReadAllArgs",
       "WorkspaceFilesReadArgs",
       "WorkspaceFilesReadBytesArgs",
-      "WorkspaceFilesReadRelatedArgs",
+      "WorkspaceFilesSearchArgs",
       "WorkspaceFilesStatArgs",
+      "desktopFiles/applications:request",
+      "desktopFiles/applications:result",
+      "desktopFiles/canOpen:result",
+      "workspaceFiles/changes:path",
       "workspaceFiles/list:path",
       "workspaceFiles/read:path",
-      "workspaceFiles/readAll:path",
       "workspaceFiles/readBytes:path",
-      "workspaceFiles/readRelated:path",
-      "workspaceFiles/readRelated:relativePath",
       "workspaceFiles/stat:path"
+    ],
+    "app-cast": [
+      "AppCastDismissArgs",
+      "AppCastEventsArgs",
+      "AppCastId",
+      "AppCastRetryArgs",
+      "SessionId",
+      "appCast/dismiss:result",
+      "appCast/events:result",
+      "appCast/retry:result"
     ],
     "client-file-upload": [
       "EncodedFileUploadRequest",
       "FileUploadValue",
       "FileUploadsUploadArgs",
       "SessionId"
+    ],
+    "client-hmr": [
+      "PluginsEventFrame"
+    ],
+    "client-product-analytics": [
+      "ProductAnalyticsReportArgs",
+      "ProductEvent",
+      "productAnalytics/enabled:result",
+      "productAnalytics/report:result",
+      "productAnalytics/watchPolicy:result"
+    ],
+    "client-remote-connection": [
+      "PairingDecision",
+      "PairingDecisionResult",
+      "PairingRequestId",
+      "PairingRequestsValue",
+      "RemoteConnectionCancelArgs",
+      "RemoteConnectionDecidePairingArgs",
+      "RemoteConnectionStatus",
+      "RemoteConnectionStatusArgs",
+      "RemoteLoginId",
+      "RemoteLoginState",
+      "RemoteLoginTicket",
+      "remoteConnection/loginUrl:result",
+      "remoteConnection/status:id"
+    ],
+    "client-ui-connector-account": [
+      "ConnectorAccountsCancelArgs",
+      "ConnectorAccountsStartArgs",
+      "ConnectorAccountsView",
+      "ConnectorOperationId",
+      "connectorAccounts/cancel:key",
+      "connectorAccounts/cancel:result",
+      "connectorAccounts/start:key",
+      "connectorAccounts/start:operation"
+    ],
+    "client-ui-connectors": [
+      "ConnectorsImportServersArgs",
+      "ConnectorsRemoveServerArgs",
+      "ConnectorsSaveServerArgs",
+      "ConnectorsSetServerEnabledArgs",
+      "CustomServersList",
+      "ServerDraft",
+      "connectors/importServers:picks",
+      "connectors/importServers:result",
+      "connectors/removeServer:id",
+      "connectors/removeServer:result",
+      "connectors/removeServer:revision",
+      "connectors/saveServer:id",
+      "connectors/saveServer:result",
+      "connectors/saveServer:revision",
+      "connectors/scanImports:result",
+      "connectors/setServerEnabled:enabled",
+      "connectors/setServerEnabled:id",
+      "connectors/setServerEnabled:result",
+      "connectors/setServerEnabled:revision"
+    ],
+    "client-ui-exec-host": [
+      "ExecHostOptionClearSelectionArgs",
+      "ExecHostOptionListDirectoriesArgs",
+      "ExecHostOptionListing",
+      "ExecHostOptionSelection",
+      "ExecHostOptionSetSelectionArgs",
+      "ExecHostOptionState",
+      "ExecHostOptionStateArgs",
+      "SessionId",
+      "execHostOption/clearSelection:result",
+      "execHostOption/listDirectories:handle",
+      "execHostOption/listDirectories:path",
+      "execHostOption/setSelection:cwd",
+      "execHostOption/setSelection:handle"
+    ],
+    "client-ui-office-frame-forwarding": [
+      "OfficeClientId",
+      "OfficeDocumentEvent",
+      "OfficeDocumentGeometry",
+      "OfficeDocumentId",
+      "OfficeDocumentStatus",
+      "OfficeFrameReply",
+      "OfficeHeaderQuery",
+      "OfficeOpenProgress",
+      "OfficeOpenRequest",
+      "OfficePagePreviewReply",
+      "OfficePagePreviewRequest",
+      "OfficePaintRequest",
+      "OfficePresentationControl",
+      "OfficePreviewAvailability",
+      "OfficePreviewCommandArgs",
+      "OfficePreviewInfoArgs",
+      "OfficePreviewInputArgs",
+      "OfficePreviewOpenArgs",
+      "OfficePreviewPagePreviewArgs",
+      "OfficePreviewPaintArgs",
+      "OfficePreviewPartArgs",
+      "OfficePreviewPresentationArgs",
+      "OfficePreviewReconnectArgs",
+      "OfficePreviewReleaseArgs",
+      "OfficePreviewRetainArgs",
+      "OfficePreviewSelectionArgs",
+      "OfficePreviewValuesArgs",
+      "OfficePreviewViewportArgs",
+      "OfficeQueryResult",
+      "OfficeReconnectResult",
+      "OfficeReconnectTrigger",
+      "OfficeRetentionFrame",
+      "OfficeSelectionCommand",
+      "OfficeSelectionFormat",
+      "OfficeSelectionInput",
+      "OfficeSelectionText",
+      "OfficeViewport",
+      "SessionId",
+      "officePreview/part:part",
+      "officePreview/release:result"
+    ],
+    "client-ui-plugin-manager": [
+      "pluginRegistryProbe/fastest:result"
+    ],
+    "client-ui-session-status": [
+      "SessionId",
+      "SessionReadAction",
+      "SessionReadFrame",
+      "SessionStatusMarkArgs",
+      "sessionStatus/mark:result"
+    ],
+    "client-ui-trajectory": [
+      "SessionToolResultRequest",
+      "SessionToolResultValue",
+      "ToolResultsWatchArgs"
     ],
     "command-feedback": [
       "SessionFeedbackRecordArgs",
@@ -2244,15 +6020,362 @@
       "dynamicCordisRunner/syncInspectManifest:providers",
       "dynamicCordisRunner/syncInspectManifest:result"
     ],
-    "experimental-agent-team": [
-      "AgentTeamsCreateTaskArgs",
-      "AgentTeamsUpdateTaskArgs",
-      "AgentTeamsViewArgs",
-      "CreateTeamTaskRequest",
+    "cua": [
+      "CuaAccessOpenSettingsArgs",
+      "CuaAccessRequestPermissionArgs",
+      "CuaAccessRetryApprovalArgs",
+      "CuaAccessRevokeArgs",
+      "CuaAccessSessionAppIconArgs",
+      "CuaAccessSessionAppsArgs",
+      "CuaAccessSetSystemInputBlockedArgs",
+      "CuaApplicationId",
+      "CuaApplicationState",
+      "CuaSystemPermission",
+      "CuaSystemPermissionState",
       "SessionId",
-      "TeamTaskMutationResult",
-      "TeamView",
-      "UpdateTeamTaskRequest"
+      "cuaAccess/animationsAvailable:result",
+      "cuaAccess/applicationIcons:result",
+      "cuaAccess/enablePersistentPtc:result",
+      "cuaAccess/openSettings:locale",
+      "cuaAccess/openSettings:result",
+      "cuaAccess/previewAvailable:result",
+      "cuaAccess/ptcConfiguration:result",
+      "cuaAccess/requestPermission:locale",
+      "cuaAccess/retryApproval:result",
+      "cuaAccess/revoke:result",
+      "cuaAccess/sessionAppIcon:result",
+      "cuaAccess/sessionApps:result",
+      "cuaAccess/setSystemInputBlocked:blocked",
+      "cuaAccess/setSystemInputBlocked:result",
+      "cuaAccess/systemInputConfiguration:result"
+    ],
+    "deepseek-account": [
+      "AccountCancelSignInArgs",
+      "AccountClientMetadata",
+      "AccountGetBalanceArgs",
+      "AccountGetNotificationContentArgs",
+      "AccountGetNotificationsArgs",
+      "AccountGetProfileArgs",
+      "AccountNotificationEvent",
+      "AccountNotificationId",
+      "AccountReportNotificationEventArgs",
+      "AccountSignOutArgs",
+      "AccountStartSignInArgs",
+      "AccountUpdate",
+      "AccountView",
+      "SignInAttemptId",
+      "account/getBalance:result",
+      "account/getNotificationContent:result",
+      "account/getNotifications:result",
+      "account/getProfile:result",
+      "account/hasRunningAccountTasks:result",
+      "account/reportNotificationEvent:result",
+      "account/startSignIn:callbackOrigin",
+      "account/startSignIn:loginSource",
+      "account/watchExpiry:result"
+    ],
+    "deepseek-chat-import": [
+      "DeepseekChatImportLimits"
+    ],
+    "device-hub": [
+      "BrowserDetailsReport",
+      "DeviceHubReportBrowserDetailsArgs",
+      "DeviceHubReportRecognitionArgs",
+      "DeviceHubRequestLogoutArgs",
+      "DeviceId",
+      "DeviceList",
+      "DeviceLogoutResult",
+      "DevicePresence",
+      "JsonValue",
+      "deviceHub/reportBrowserDetails:result",
+      "deviceHub/reportRecognition:result",
+      "deviceHub/reportRecognition:source"
+    ],
+    "experimental-api-speech-to-text": [
+      "SpeechCancelPreparationArgs",
+      "SpeechCatalog",
+      "SpeechConfigureArgs",
+      "SpeechPreparationOptions",
+      "SpeechPrepareArgs",
+      "SpeechProviderId",
+      "SpeechSelectionPatch",
+      "SpeechTranscribeArgs",
+      "Transcript",
+      "TranscriptionRequest",
+      "speech/cancelPreparation:result",
+      "speech/configure:result",
+      "speech/prepare:result"
+    ],
+    "experimental-client-ui-cot-translation": [
+      "CotTranslationSnapshot",
+      "CotTranslationTranslateArgs",
+      "TranslationRequest",
+      "cotTranslation/translate:result"
+    ],
+    "experimental-client-ui-forge": [
+      "AutoMergeRequest",
+      "BranchUpdateMethod",
+      "ChangeRequestDescription",
+      "ChangeRequestSnapshot",
+      "ChangeRequestStateChange",
+      "ForgeBaseBranches",
+      "ForgeChangeRequestDiff",
+      "ForgeChangeRequestStatesFrame",
+      "ForgeExtensionState",
+      "ForgeLensFrame",
+      "ForgeLensRequest",
+      "ForgeLocalCommits",
+      "ForgeLocalDiff",
+      "ForgeLocalScope",
+      "ForgeLocalWrite",
+      "ForgeLocalWriteResult",
+      "ForgePanelCancelWorktreeArgs",
+      "ForgePanelChangeRequestChecksArgs",
+      "ForgePanelChangeRequestCommitsArgs",
+      "ForgePanelChangeRequestDiffArgs",
+      "ForgePanelChangeRequestReviewArgs",
+      "ForgePanelChangeRequestReviewWriteArgs",
+      "ForgePanelChangeRequestTextArgs",
+      "ForgePanelChangeRequestViewedArgs",
+      "ForgePanelChangesLensArgs",
+      "ForgePanelContinueInProjectArgs",
+      "ForgePanelDiffBasesArgs",
+      "ForgePanelDismissArgs",
+      "ForgePanelFollowArgs",
+      "ForgePanelHostReadinessArgs",
+      "ForgePanelLocalCommitsArgs",
+      "ForgePanelLocalDiffArgs",
+      "ForgePanelLocalTextArgs",
+      "ForgePanelLocalWriteArgs",
+      "ForgePanelMarkReadyArgs",
+      "ForgePanelMergeArgs",
+      "ForgePanelRefreshArgs",
+      "ForgePanelRequestReviewsArgs",
+      "ForgePanelRequestWorktreeArgs",
+      "ForgePanelRerunChecksArgs",
+      "ForgePanelRestoreWorktreeArgs",
+      "ForgePanelRetryWorktreeArgs",
+      "ForgePanelReviewActivityArgs",
+      "ForgePanelReviewChangeRequestArgs",
+      "ForgePanelReviewChangeStateArgs",
+      "ForgePanelReviewChecksArgs",
+      "ForgePanelReviewCommentArgs",
+      "ForgePanelReviewCommitsArgs",
+      "ForgePanelReviewDescriptionArgs",
+      "ForgePanelReviewDiffArgs",
+      "ForgePanelReviewListsArgs",
+      "ForgePanelReviewMarkReadyArgs",
+      "ForgePanelReviewMergeArgs",
+      "ForgePanelReviewPollArgs",
+      "ForgePanelReviewRequestReviewsArgs",
+      "ForgePanelReviewRerunChecksArgs",
+      "ForgePanelReviewReviewerCandidatesArgs",
+      "ForgePanelReviewSetAutoMergeArgs",
+      "ForgePanelReviewSetViewedArgs",
+      "ForgePanelReviewStageArgs",
+      "ForgePanelReviewSubmitArgs",
+      "ForgePanelReviewTextArgs",
+      "ForgePanelReviewThreadWriteArgs",
+      "ForgePanelReviewThreadsArgs",
+      "ForgePanelReviewUpdateBranchArgs",
+      "ForgePanelReviewViewedArgs",
+      "ForgePanelReviewerCandidatesArgs",
+      "ForgePanelRevisitArgs",
+      "ForgePanelSetAutoMergeArgs",
+      "ForgePanelSetFileViewedArgs",
+      "ForgePanelState",
+      "ForgePanelStopCreationArgs",
+      "ForgePanelSubmitReviewArgs",
+      "ForgePanelTrackArgs",
+      "ForgePanelUpdateBranchArgs",
+      "ForgePanelWorktreeBasesArgs",
+      "ForgePanelWorktreeCleanupArgs",
+      "ForgeProviderHostsFrame",
+      "ForgeReadiness",
+      "ForgeRerunRequest",
+      "ForgeReviewChangeRequest",
+      "ForgeReviewCountFrame",
+      "ForgeReviewData",
+      "ForgeReviewFrame",
+      "ForgeReviewQuery",
+      "ForgeReviewRequest",
+      "ForgeReviewResult",
+      "ForgeReviewWrite",
+      "ForgeReviewWriteResult",
+      "ForgeViewedRequest",
+      "ForgeWorktreeBases",
+      "MergeMethod",
+      "SessionId",
+      "forgePanel/cancelWorktree:result",
+      "forgePanel/changeRequestChecks:headSha",
+      "forgePanel/changeRequestChecks:url",
+      "forgePanel/changeRequestCommits:result",
+      "forgePanel/changeRequestCommits:url",
+      "forgePanel/changeRequestDiff:commits",
+      "forgePanel/changeRequestDiff:url",
+      "forgePanel/changeRequestReview:fresh",
+      "forgePanel/changeRequestReview:headSha",
+      "forgePanel/changeRequestReview:url",
+      "forgePanel/changeRequestReviewWrite:url",
+      "forgePanel/changeRequestText:commit",
+      "forgePanel/changeRequestText:path",
+      "forgePanel/changeRequestText:result",
+      "forgePanel/changeRequestText:url",
+      "forgePanel/changeRequestViewed:fresh",
+      "forgePanel/changeRequestViewed:headSha",
+      "forgePanel/changeRequestViewed:result",
+      "forgePanel/changeRequestViewed:url",
+      "forgePanel/continueInProject:result",
+      "forgePanel/diffBases:head",
+      "forgePanel/diffBases:query",
+      "forgePanel/dismiss:result",
+      "forgePanel/dismiss:url",
+      "forgePanel/hostReadiness:forge",
+      "forgePanel/hostReadiness:host",
+      "forgePanel/localCommits:base",
+      "forgePanel/localCommits:head",
+      "forgePanel/localText:path",
+      "forgePanel/localText:result",
+      "forgePanel/markReady:result",
+      "forgePanel/markReady:url",
+      "forgePanel/merge:headSha",
+      "forgePanel/merge:result",
+      "forgePanel/merge:url",
+      "forgePanel/refresh:result",
+      "forgePanel/requestReviews:result",
+      "forgePanel/requestReviews:reviewers",
+      "forgePanel/requestReviews:url",
+      "forgePanel/requestWorktree:from",
+      "forgePanel/requestWorktree:name",
+      "forgePanel/requestWorktree:result",
+      "forgePanel/rerunChecks:result",
+      "forgePanel/rerunChecks:url",
+      "forgePanel/restoreWorktree:result",
+      "forgePanel/retryWorktree:fetch",
+      "forgePanel/retryWorktree:result",
+      "forgePanel/reviewActivity:result",
+      "forgePanel/reviewActivity:url",
+      "forgePanel/reviewChangeRequest:url",
+      "forgePanel/reviewChangeState:result",
+      "forgePanel/reviewChangeState:url",
+      "forgePanel/reviewChecks:headSha",
+      "forgePanel/reviewChecks:url",
+      "forgePanel/reviewComment:body",
+      "forgePanel/reviewComment:result",
+      "forgePanel/reviewComment:url",
+      "forgePanel/reviewCommits:result",
+      "forgePanel/reviewCommits:url",
+      "forgePanel/reviewDescription:url",
+      "forgePanel/reviewDiff:commits",
+      "forgePanel/reviewDiff:url",
+      "forgePanel/reviewMarkReady:result",
+      "forgePanel/reviewMarkReady:url",
+      "forgePanel/reviewMerge:headSha",
+      "forgePanel/reviewMerge:result",
+      "forgePanel/reviewMerge:url",
+      "forgePanel/reviewPoll:result",
+      "forgePanel/reviewPoll:url",
+      "forgePanel/reviewRefresh:result",
+      "forgePanel/reviewRequestReviews:result",
+      "forgePanel/reviewRequestReviews:reviewers",
+      "forgePanel/reviewRequestReviews:url",
+      "forgePanel/reviewRerunChecks:result",
+      "forgePanel/reviewRerunChecks:url",
+      "forgePanel/reviewReviewerCandidates:query",
+      "forgePanel/reviewReviewerCandidates:result",
+      "forgePanel/reviewReviewerCandidates:url",
+      "forgePanel/reviewSetAutoMerge:result",
+      "forgePanel/reviewSetAutoMerge:url",
+      "forgePanel/reviewSetViewed:result",
+      "forgePanel/reviewSetViewed:url",
+      "forgePanel/reviewStage:result",
+      "forgePanel/reviewStage:url",
+      "forgePanel/reviewSubmit:url",
+      "forgePanel/reviewText:commit",
+      "forgePanel/reviewText:path",
+      "forgePanel/reviewText:result",
+      "forgePanel/reviewText:url",
+      "forgePanel/reviewThreadWrite:url",
+      "forgePanel/reviewThreads:fresh",
+      "forgePanel/reviewThreads:headSha",
+      "forgePanel/reviewThreads:url",
+      "forgePanel/reviewUpdateBranch:headSha",
+      "forgePanel/reviewUpdateBranch:result",
+      "forgePanel/reviewUpdateBranch:url",
+      "forgePanel/reviewViewed:fresh",
+      "forgePanel/reviewViewed:headSha",
+      "forgePanel/reviewViewed:result",
+      "forgePanel/reviewViewed:url",
+      "forgePanel/reviewerCandidates:query",
+      "forgePanel/reviewerCandidates:result",
+      "forgePanel/reviewerCandidates:url",
+      "forgePanel/revisit:result",
+      "forgePanel/setAutoMerge:result",
+      "forgePanel/setAutoMerge:url",
+      "forgePanel/setFileViewed:result",
+      "forgePanel/setFileViewed:url",
+      "forgePanel/stopCreation:result",
+      "forgePanel/submitReview:url",
+      "forgePanel/track:result",
+      "forgePanel/track:url",
+      "forgePanel/updateBranch:headSha",
+      "forgePanel/updateBranch:result",
+      "forgePanel/updateBranch:url",
+      "forgePanel/worktreeBases:query",
+      "forgePanel/worktreeCleanup:result",
+      "forgePanel/worktreeCleanup:revision"
+    ],
+    "experimental-liveshare": [
+      "AddShareSessionsRequest",
+      "CreateShareRequest",
+      "CreatedShare",
+      "LiveshareSharesAddSessionsArgs",
+      "LiveshareSharesAuditArgs",
+      "LiveshareSharesCreateArgs",
+      "LiveshareSharesIdentityArgs",
+      "LiveshareSharesReconnectArgs",
+      "LiveshareSharesRemoveSessionsArgs",
+      "LiveshareSharesSetCapabilitiesArgs",
+      "LiveshareSharesSetPrimarySessionArgs",
+      "LiveshareSharesSetRelayArgs",
+      "LiveshareSharesStopArgs",
+      "LiveshareSharesTestPublishArgs",
+      "LiveshareSharesUpdatePermissionsArgs",
+      "OwnerIdentityRequest",
+      "OwnerIdentityStatus",
+      "OwnerRelayState",
+      "OwnerShareList",
+      "ReconnectShareRequest",
+      "RelayConnectivityView",
+      "RelayPublishView",
+      "RemoveShareSessionsRequest",
+      "SetRelayRequest",
+      "SetShareCapabilitiesRequest",
+      "SetSharePrimarySessionRequest",
+      "ShareAudit",
+      "ShareAuditRequest",
+      "ShareCapabilities",
+      "ShareCapabilityOffers",
+      "SharePermissions",
+      "ShareSessions",
+      "StopShareRequest",
+      "StopShareResult",
+      "TestPublishRequest",
+      "UpdateSharePermissionsRequest",
+      "liveshareShares/reconnect:result"
+    ],
+    "file-reference": [
+      "FileReferencesListArgs",
+      "SessionId",
+      "fileReferences/list:query",
+      "fileReferences/list:result"
+    ],
+    "frame-forwarding": [
+      "FrameForwardingEvent",
+      "FrameForwardingViewport",
+      "FrameForwardingViewportArgs",
+      "FrameRxId",
+      "FrameViewportResult"
     ],
     "goal": [
       "CreateGoalRequest",
@@ -2281,6 +6404,15 @@
       "llm/listConfigurableProviders:result",
       "llm/listProviders:result"
     ],
+    "mcp-manager": [
+      "McpManagerProbeArgs",
+      "McpManagerRestartArgs",
+      "McpProbeResult",
+      "mcpManager/probe:name",
+      "mcpManager/restart:name",
+      "mcpManager/restart:result",
+      "mcpManager/watch:result"
+    ],
     "message-feedback": [
       "MessageFeedbackDeleteArgs",
       "MessageFeedbackDeleteRequest",
@@ -2292,38 +6424,133 @@
       "MessageFeedbackPutRequest",
       "MessageFeedbackPutResult"
     ],
-    "office-to-pdf": [
-      "OfficeToPdfGeneration",
-      "OfficeToPdfPriority",
-      "OfficeToPdfRenderArgs",
+    "office-kit": [
+      "OfficeKitGeneration",
+      "OfficeKitPriority",
+      "OfficeKitRenderArgs",
       "RenderedDocumentBytes",
       "SessionId",
-      "officeToPdf/render:path"
+      "officeKit/render:path"
     ],
     "permission-presets": [
-      "PermissionCatalog"
+      "PermissionCatalog",
+      "PermissionPresetSetRequest",
+      "PermissionPresetsSetArgs",
+      "PermissionSelection"
     ],
     "plugin-manager": [
+      "BundleDetail",
       "ChangeResult",
+      "InspectOptions",
       "InstallBundleOptions",
+      "ListBundlesOptions",
+      "ListVersionsOptions",
       "PluginEntryId",
       "PluginInstallCancellation",
       "PluginInstallRequestId",
       "PluginManagerCancelInstallArgs",
       "PluginManagerInspectArgs",
       "PluginManagerInstallBundleArgs",
+      "PluginManagerListBundlesArgs",
+      "PluginManagerListVersionsArgs",
+      "PluginManagerReadBundleDetailArgs",
       "PluginManagerRemoveBundleArgs",
       "PluginManagerSetBundleEnabledArgs",
       "PluginManagerSetPluginEnabledArgs",
+      "PluginManagerSetVersionExemptionArgs",
+      "PluginManagerUpdateBundleArgs",
+      "PluginManagerWaitForInstallArgs",
+      "PluginRegistries",
       "PluginSpecInspection",
+      "PluginUpdateResult",
+      "PluginVersionList",
+      "UpdateBundleOptions",
       "pluginManager/inspect:spec",
       "pluginManager/installBundle:spec",
       "pluginManager/listBundles:result",
       "pluginManager/listPlugins:result",
+      "pluginManager/listVersionExemptions:result",
+      "pluginManager/listVersions:name",
+      "pluginManager/readBundleDetail:language",
+      "pluginManager/readBundleDetail:name",
+      "pluginManager/readBundleDetail:options",
       "pluginManager/removeBundle:name",
       "pluginManager/setBundleEnabled:enabled",
       "pluginManager/setBundleEnabled:name",
-      "pluginManager/setPluginEnabled:enabled"
+      "pluginManager/setPluginEnabled:enabled",
+      "pluginManager/setVersionExemption:acceptRisk",
+      "pluginManager/setVersionExemption:enabled",
+      "pluginManager/setVersionExemption:packageVersion",
+      "pluginManager/setVersionExemption:runtimeVersion",
+      "pluginManager/updateBundle:name",
+      "pluginManager/updateBundle:version",
+      "pluginManager/waitForInstall:result"
+    ],
+    "plugin-market": [
+      "MarketQuery",
+      "MarketSearchResult",
+      "PluginDetail",
+      "PluginMarketReadEntryDetailArgs",
+      "PluginMarketSearchArgs",
+      "PluginMarketSetIndexesArgs",
+      "pluginMarket/listIndexes:result",
+      "pluginMarket/readEntryDetail:language",
+      "pluginMarket/readEntryDetail:name",
+      "pluginMarket/readEntryDetail:options",
+      "pluginMarket/readEntryDetail:url",
+      "pluginMarket/readEntryDetail:version",
+      "pluginMarket/search:url",
+      "pluginMarket/setIndexes:result",
+      "pluginMarket/setIndexes:urls"
+    ],
+    "plugin-recommendations": [
+      "ActionCardId",
+      "PluginRecommendationsDescribeArgs",
+      "RecommendationDetails",
+      "SessionId"
+    ],
+    "read-aloud": [
+      "AudioFrame",
+      "ReadAloudConfigureArgs",
+      "ReadAloudPlanArgs",
+      "ReadAloudSampleArgs",
+      "ReadAloudStatus",
+      "ReadAloudSynthesizeArgs",
+      "ReadingPlan",
+      "ReadingTarget",
+      "SampleRequest",
+      "SegmentRequest",
+      "VoiceSelection",
+      "readAloud/configure:result"
+    ],
+    "schedule": [
+      "ScheduleCatalogEntry",
+      "ScheduleCreateArgs",
+      "ScheduleCreateRequest",
+      "ScheduleDeleteInactiveResult",
+      "ScheduleDeliveryHistoryRequest",
+      "ScheduleDeliveryHistoryResult",
+      "ScheduleEditArgs",
+      "ScheduleEditRequest",
+      "ScheduleEditResult",
+      "ScheduleHistoryArgs",
+      "ScheduleListArgs",
+      "ScheduleListRequest",
+      "ScheduleListResult",
+      "ScheduleRunArgs",
+      "ScheduleRunRequest",
+      "ScheduleRunResult",
+      "ScheduleViewArgs",
+      "ScheduleViewRequest",
+      "ScheduleViewResult",
+      "schedule/catalog:result",
+      "schedule/deliveryLimits:result"
+    ],
+    "session-auto-resume": [
+      "SessionAutoResumeDecideArgs",
+      "SessionAutoResumeDecision",
+      "SessionAutoResumeView",
+      "sessionAutoResume/decide:result"
     ],
     "session-reference": [
       "SessionId",
@@ -2333,14 +6560,26 @@
     ],
     "subagent": [
       "SessionId",
-      "SubagentCatalog",
       "SubagentInterruptReceipt",
       "SubagentPromptReceipt",
       "SubagentPromptRequest",
-      "SubagentsInterruptByParentArgs",
-      "SubagentsListArgs",
+      "SubagentSelectModelReceipt",
+      "SubagentSelectModelRequest",
+      "SubagentsInterruptByUserArgs",
       "SubagentsPromptArgs",
-      "subagents/interruptByParent:mode"
+      "SubagentsSelectModelByUserArgs"
+    ],
+    "user-questions": [
+      "AskUserQuestionAnswer",
+      "SessionId",
+      "ToolCallId",
+      "UserQuestionsAnswerArgs",
+      "UserQuestionsAttachWaitArgs",
+      "userQuestions/answer:result",
+      "userQuestions/attachWait:result"
+    ],
+    "web": [
+      "WebProviderList"
     ]
   }
 }

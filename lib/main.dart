@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
+import 'package:singleman/connection/connectivity_wake.dart';
 import 'package:singleman/connection/credentials.dart';
 import 'package:singleman/connection/credentials_path.dart';
 import 'package:singleman/connection/device_identity.dart';
@@ -18,8 +19,10 @@ import 'package:singleman/connection/host_info.dart';
 import 'package:singleman/connection/relay/relay_link.dart';
 import 'package:singleman/connection/remote_link.dart';
 import 'package:singleman/connection/remote_auth.dart';
+import 'package:singleman/connection/remote_token.dart';
 import 'package:singleman/sessions/agent_preset_store.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
+import 'package:singleman/sessions/workspace_file_reader.dart';
 import 'package:singleman/sessions/attachments.dart';
 import 'package:singleman/sessions/command_store.dart';
 import 'package:singleman/sessions/cordis_store.dart';
@@ -35,6 +38,7 @@ import 'package:singleman/sessions/settings_store.dart';
 import 'package:singleman/sessions/snapshot_cache.dart';
 import 'package:singleman/sessions/subagent_store.dart';
 import 'package:singleman/sessions/theme_store.dart';
+import 'package:singleman/sessions/ui_prefs_store.dart';
 import 'package:singleman/sessions/workspace_store.dart';
 import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/ui/app_theme.dart';
@@ -70,23 +74,36 @@ final SnapshotCache snapshotCache = SnapshotCache();
 /// 路径,移动端典型代价 = 退避最长 8s + 中转 10s 的干等)。
 /// - resumed:回前台快连 —— mux(controller.wake:down 清退避立即重建
 ///   / ready 只读活性探测防半开)+ relay(link.wake 同语义)。
+/// - 网络可达性变化:同款双唤醒(P2;断网恢复即连,不等退避/看门狗;
+///   OHOS 插件缺席自降级,relay 入站看门狗兜底)。
 /// - paused/hidden/detached:快照缓存强制冲刷(进程可能即被杀/冻结,
 ///   防抖窗口不再可靠 —— 这是落盘的最后可靠窗口)。
 class _LifecycleHost with WidgetsBindingObserver {
   _LifecycleHost._() {
     WidgetsBinding.instance.addObserver(this);
+    if (Platform.operatingSystem != 'ohos') {
+      connectivity = ConnectivityWake(onNetworkChange: _wakeActiveConnection)
+        ..start();
+    }
   }
 
   static _LifecycleHost? _instance;
 
+  /// 可达性唤醒宿主引用(持引用 = 持订阅生命周期;App 进程级,不释放)。
+  ConnectivityWake? connectivity;
+
   static void install() => _instance ??= _LifecycleHost._();
+
+  void _wakeActiveConnection() {
+    _activeConnection?.wake();
+    _activePlan?.link?.wake();
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
-        _activeConnection?.wake();
-        _activePlan?.link?.wake();
+        _wakeActiveConnection();
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
@@ -167,6 +184,8 @@ Future<void> main() async {
   await deviceNames.load();
   // 会话草稿装载(跨主机全局;位置对齐 deviceNames.load())。
   await drafts.load();
+  // 设备级界面偏好(多选是否含思考/工具):同名全局单例,设置页开关即时生效。
+  await uiPrefsStore.load();
   // 手机形态(Android/iOS/OHOS)首启即网关配对 —— loopback 默认地址在手机上
   // 永远不可达;桌面保持 loopback 直连零摩擦。
   // OHOS 判定必须走 operatingSystem 而非 Platform.isOhos:后者是 OHOS fork
@@ -176,12 +195,28 @@ Future<void> main() async {
       Platform.isAndroid ||
       Platform.isIOS ||
       Platform.operatingSystem == 'ohos';
-  unawaited(_reboot(
-    planForBook(hosts.book.value, mobileFirst: mobileFirst),
-    hosts,
-    mobileFirst,
-    deviceNames,
-  ));
+  unawaited(
+    _reboot(
+      planForBook(hosts.book.value, mobileFirst: mobileFirst),
+      hosts,
+      mobileFirst,
+      deviceNames,
+    ),
+  );
+}
+
+/// 配对页顶部提示文案:按 plan 的挡回原因 + 令牌 exp 算出(在 boot 里算好
+/// 传给门卫,门卫不碰凭证)。
+String? loginNoticeText(ConnectionPlan plan) {
+  switch (plan.loginBlock) {
+    case LoginBlockReason.tokenExpired:
+      final exp = tokenExpiry(plan.tokenProvider.token ?? '') ?? DateTime.now();
+      return tr.pairing.tokenExpiredNotice(tokenExpiryLabel(exp));
+    case LoginBlockReason.tokenRejected:
+      return tr.pairing.tokenRejectedNotice;
+    case null:
+      return null;
+  }
 }
 
 /// 上一次 boot 的活动连接(换 base 整代重装时释放,防旧退避循环永驻)。
@@ -199,11 +234,26 @@ Uri? _linkRejectedFor;
 /// 办公网/蜂窝不可用,2026-09-10 还原):baseUri 换成本地代理地址(恒定
 /// 端口),真实网关记入 gatewayUri。loopback 桌面/待配对 plan 原样返回;
 /// 令牌已被拒的网关直接退配对页。
-Future<ConnectionPlan> _withTunnel(ConnectionPlan plan, HostCoordinator hosts) async {
-  if (plan.needsLogin || isLoopbackBase(plan.baseUri)) return plan;
+Future<ConnectionPlan> _withTunnel(
+  ConnectionPlan plan,
+  HostCoordinator hosts,
+) async {
+  if (plan.needsLogin || plan.isDirect || isLoopbackBase(plan.baseUri)) {
+    return plan;
+  }
+  // 令牌本地可判过期 → 不拨腿直接退配对页(省一轮握手 + reboot,且能给出
+  // 「已过期」的明确提示而非只看网关 401)。
+  final block =
+      plan.loginBlock ?? tokenBlockReason(plan.tokenProvider.token ?? '');
+  if (block != null) {
+    debugPrint('relay: token blocked ($block), back to pairing');
+    return plan.invalidated(reason: block);
+  }
   if (_linkRejectedFor == plan.baseUri) {
-    debugPrint('relay: gateway $_linkRejectedFor rejected before, back to pairing');
-    return plan.invalidated();
+    debugPrint(
+      'relay: gateway $_linkRejectedFor rejected before, back to pairing',
+    );
+    return plan.invalidated(reason: LoginBlockReason.tokenRejected);
   }
   final gateway = plan.baseUri;
   final tokenProvider = plan.tokenProvider;
@@ -238,8 +288,9 @@ Future<void> _reboot(
   bool mobileFirst,
   DeviceNameStore deviceNames,
 ) {
-  final run = _rebootQueue
-      .then((_) => _rebootGeneration(plan, hosts, mobileFirst, deviceNames));
+  final run = _rebootQueue.then(
+    (_) => _rebootGeneration(plan, hosts, mobileFirst, deviceNames),
+  );
   // 队列自身吞错续行(一次装配失败不得卡死后续重启);错误照常抛给当次调用方。
   _rebootQueue = run.then<void>((_) {}, onError: (Object _) {});
   return run;
@@ -276,8 +327,11 @@ Future<void> _rebootGeneration(
 /// 「重试」动作;重试再失败会再次提示,由用户判断是否重复操作(创建类
 /// 操作首次可能已在宿主侧生效,自动重发会重复 —— 手动重试把决定权
 /// 留给用户,列表刷新即可看到首次结果)。
-void _notifyActionError(GlobalKey<NavigatorState> navKey, Object error,
-    {Future<void> Function()? onRetry}) {
+void _notifyActionError(
+  GlobalKey<NavigatorState> navKey,
+  Object error, {
+  Future<void> Function()? onRetry,
+}) {
   final ctx = navKey.currentContext;
   if (ctx == null) {
     debugPrint('action failed (no context): ' + error.toString());
@@ -352,7 +406,11 @@ void boot({
 
   // alpha cookie 铸造(HTTP/WS 共用同一把;代理端口代内恒定,authority 绑定稳定)。
   final hostAuth = HostAuth(baseUri: base, bearer: authHeaders);
-  final api = ApiClient(baseUri: base, authHeaders: authHeaders, hostAuth: hostAuth);
+  final api = ApiClient(
+    baseUri: base,
+    authHeaders: authHeaders,
+    hostAuth: hostAuth,
+  );
   final connection = ConnectionController(
     baseUri: base,
     authHeaders: authHeaders,
@@ -372,13 +430,16 @@ void boot({
   );
   final settings = SettingsStore(api: api, connection: connection);
   // 工作模式域(Agent 预设;composer 上方行 + web hero agentPreset 对齐)。
-  final agentPresets = AgentPresetStore(api: api, connection: connection);
+  // 缓存进程级常驻:不再接 connection(重连/事件均不失效,仅重启重拉)。
+  final agentPresets = AgentPresetStore(api: api);
   // 围栏/特权面判定用真实连接身份(远程形态 baseUri 已是 127.0.0.1 代理,
   // isLoopbackBase(base) 恒真 —— 语义真相在 gatewayUri)。
   final remote = !isLoopbackBase(plan.remoteBase);
+  // 直连形态:桥把 Host 头改写为 loopback,dsh 侧呈现同中转形态,特权面可用。
   final scope = scopeFor(
     plan.remoteBase,
-    authenticatedRemote: remote && plan.tokenProvider.hasToken,
+    authenticatedRemote:
+        remote && (plan.tokenProvider.hasToken || plan.isDirect),
   );
   // W2 集成:命令目录(斜杠菜单)/目录浏览(添加 workspace)/附件拉取(图片消息)。
   final commands = CommandStore(
@@ -388,10 +449,16 @@ void boot({
   );
   final directory = DirectoryBrowserStore(api: api);
   final attachments = AttachmentFetcher(api: api);
+  // 文件查看器下行(0.2.1 workspaceFiles/read;markdown 文件链接与
+  // 产出文件 chip 的应用内查看)。
+  final fileReader = WorkspaceFileReader(api: api);
   // markdown 内嵌图片取回门面(代际挂载:同源/宿主 loopback URL 经网关
   // 重放,真外网直连;见 ui/markdown_image.dart 头注)。
   // P2P 隧道形态:图片路由身份用真实网关(base 已是 127.0.0.1 代理)。
-  markdownImages.attach(api, remoteBase: plan.needsTunnel ? plan.remoteBase : null);
+  markdownImages.attach(
+    api,
+    remoteBase: plan.needsTunnel ? plan.remoteBase : null,
+  );
   // W4 动态 Cordis 插件域(web ui-cordis 面板对齐:侧栏底部入口 +
   // 弹层面板 + 会话内联审批卡;清单空/老主机(rc.6 无端点)零渲染)。
   final cordis = CordisStore(api: api, connection: connection);
@@ -421,12 +488,18 @@ void boot({
     link.states.listen((s) {
       if (s.phase == LinkPhase.rejected && _linkRejectedFor != gateway) {
         _linkRejectedFor = gateway;
-        unawaited(_reboot(
-          plan.invalidated(),
-          hosts,
-          mobileFirst,
-          deviceNames ?? DeviceNameStore(),
-        ));
+        // 401/403 不带原因:本地 exp 能证明过期就说过期,否则只能泛称被拒。
+        final reason =
+            tokenBlockReason(plan.tokenProvider.token ?? '') ??
+            LoginBlockReason.tokenRejected;
+        unawaited(
+          _reboot(
+            plan.invalidated(reason: reason),
+            hosts,
+            mobileFirst,
+            deviceNames ?? DeviceNameStore(),
+          ),
+        );
       }
     });
   }
@@ -438,7 +511,9 @@ void boot({
     snapshots: connection.snapshots,
     current: () => connection.current,
     api: api,
-    authed: () => !isLoopbackBase(plan.remoteBase) && plan.tokenProvider.hasToken,
+    authed: () =>
+        !isLoopbackBase(plan.remoteBase) &&
+        (plan.tokenProvider.hasToken || plan.isDirect),
     seedMachine: plan.seedMachine,
   )..start();
 
@@ -471,6 +546,8 @@ void boot({
     _linkRejectedFor = null;
     final activeChanged = hosts.book.value.active?.id != previousActiveId;
     plan.tokenProvider.token = success.token;
+    // 直连重扫(同 base 无重装):把桥钥匙补给当前代际供给器。
+    plan.tokenProvider.directKey ??= success.directKey;
     hostStatus.seedMachine(success.hostLabel);
     hostStatus.refreshAuthed();
     if (success.baseUri != plan.remoteBase || activeChanged) {
@@ -527,11 +604,12 @@ void boot({
 
   _activeConnection = connection;
 
-  // M6.1:配对是唯一远程鉴权渠道(网关密码登录已禁用);
+  // 配对是唯一远程鉴权渠道;密码登录兜底已拆除(2026-10-24:CF 网关对
+  // /auth/login 恒 403,表单属中转时代死 UI,l10n 键一并清除)。
   // 手机首启后的配置处、桌面加远程/换网关处都在这里。
   final gatewayAuth = RemoteAuthClient();
 
-  // 设置中心「连接」分区:发起配对(主鉴权入口,RemoteAuthClient 同源双角色)。
+  // 设置中心「连接」分区:发起配对(主鉴权入口)。
   void openPairing() {
     final ctx = navKey.currentContext;
     if (ctx == null) return;
@@ -543,7 +621,6 @@ void boot({
           initialUrl: isLoopbackBase(plan.remoteBase)
               ? kDefaultGatewayBase
               : plan.remoteBase.toString(),
-          auth: gatewayAuth,
           deviceName: deviceNames?.listenable,
           onSetDeviceName: deviceNames?.set,
           onDone: onLoginDone,
@@ -557,9 +634,7 @@ void boot({
   // 连接未就绪/读失败/切主机回落都会反复弹)。
   // 远程首登形态跳过(登录页已承担引导职责)。
   if (!plan.needsLogin) {
-    final onboarding = WelcomeOnboardingController(
-      LocalOnboardingShownStore(),
-    );
+    final onboarding = WelcomeOnboardingController(LocalOnboardingShownStore());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final ctx = navKey.currentContext;
       if (ctx != null) {
@@ -583,11 +658,11 @@ void boot({
           selectionProvider: () => vm.selectedId,
         )
         .then((restored) {
-      if (restored == null) return;
-      if (vm.sessions.any((s) => s.sessionId == restored)) {
-        vm.select(restored);
-      }
-    }),
+          if (restored == null) return;
+          if (vm.sessions.any((s) => s.sessionId == restored)) {
+            vm.select(restored);
+          }
+        }),
   );
   runApp(
     // 键 = 本代连接的活动主机身份。二次 runApp 会按类型复用元素树:
@@ -600,6 +675,7 @@ void boot({
       connection: connection,
       baseUri: plan.remoteBase,
       needsLogin: plan.needsLogin,
+      loginNotice: loginNoticeText(plan),
       onLoginDone: onLoginDone,
       // 令牌失效被配对页挡住时,其他已配对主机仍可一键切换(不必重配)。
       otherHosts: [
@@ -651,11 +727,11 @@ void boot({
             );
             if (result == null) return;
             Future<void> apply() => store.selectModel(
-                  sid,
-                  provider: result.provider,
-                  model: result.model,
-                  reasoningEffort: result.reasoningEffort,
-                );
+              sid,
+              provider: result.provider,
+              model: result.model,
+              reasoningEffort: result.reasoningEffort,
+            );
             try {
               await apply();
             } on Object catch (e) {
@@ -669,8 +745,11 @@ void boot({
               await store.renameSession(sessionId, title);
             } on Object catch (e) {
               debugPrint('rename failed: ' + e.toString());
-              _notifyActionError(navKey, e,
-                  onRetry: () => store.renameSession(sessionId, title));
+              _notifyActionError(
+                navKey,
+                e,
+                onRetry: () => store.renameSession(sessionId, title),
+              );
             }
           },
           onFork: (sessionId) async {
@@ -727,6 +806,7 @@ void boot({
         commands: commands,
         directory: directory,
         attachments: attachments,
+        fileReader: fileReader,
         // M4:composer 添加图片(拾取器生产实现;限额取选中会话投影)。
         imageIntake: const ImageIntake(),
         imageLimits: (sid) =>
@@ -763,6 +843,7 @@ class _ConnectionGate extends StatefulWidget {
     required this.baseUri,
     required this.needsLogin,
     required this.onLoginDone,
+    this.loginNotice,
     this.otherHosts = const [],
     this.onSwitchHost,
     this.deviceName,
@@ -773,6 +854,9 @@ class _ConnectionGate extends StatefulWidget {
   final ConnectionController connection;
   final Uri baseUri;
   final bool needsLogin;
+
+  /// 退回配对页的原因文案(令牌过期/被拒);null = 首次配对无提示。
+  final String? loginNotice;
   final Future<void> Function(RemoteLoginSuccess) onLoginDone;
   final List<StoredCredentials> otherHosts;
   final Future<void> Function(String hostId)? onSwitchHost;
@@ -814,7 +898,7 @@ class _ConnectionGateState extends State<_ConnectionGate> {
     if (!_showLogin) return widget.child;
     // 首次移动端启动时门卫位于 SinglemanApp 外层,因此这里必须提供
     // MaterialApp(Directionality/Theme/Navigator) 作为配对页根壳。
-    // 配对是唯一鉴权渠道(网关密码登录已禁用)。
+    // 配对是唯一鉴权渠道(密码登录死 UI 已拆除)。
     return LocaleShell(
       builder: (context, locale) => MaterialApp(
         title: 'DshAPP',
@@ -825,7 +909,7 @@ class _ConnectionGateState extends State<_ConnectionGate> {
           pairing: _auth,
           initialUrl: widget.baseUri.toString(),
           popOnDone: false,
-          auth: _auth,
+          notice: widget.loginNotice,
           otherHosts: widget.otherHosts,
           onSwitchHost: widget.onSwitchHost,
           deviceName: widget.deviceName,
@@ -860,6 +944,7 @@ class SinglemanApp extends StatelessWidget {
     this.imageLimits,
     this.directory,
     this.attachments,
+    this.fileReader,
     this.draftStore,
     this.theme,
     this.cordis,
@@ -911,6 +996,9 @@ class SinglemanApp extends StatelessWidget {
   final CommandStore? commands;
   final DirectoryBrowserStore? directory;
   final AttachmentFetcher? attachments;
+
+  /// 文件查看器下行(0.2.1 workspaceFiles/read;透传 ChatScreen)。
+  final WorkspaceFileReadView? fileReader;
 
   /// composer 添加图片(M4:拾取器 + 限额提供者,透传 ChatScreen)。
   final ImageIntakeView? imageIntake;
@@ -983,6 +1071,7 @@ class SinglemanApp extends StatelessWidget {
               commands: commands,
               directory: directory,
               attachments: attachments,
+              fileReader: fileReader,
               imageIntake: imageIntake,
               imageLimits: imageLimits,
               draftStore: draftStore,

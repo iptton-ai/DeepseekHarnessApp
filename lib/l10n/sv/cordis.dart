@@ -9,9 +9,7 @@ class CordisSv implements CordisL10n {
   String get pluginsTitle => 'Insticksprogram';
 
   @override
-  String runningCountShort(int count) => count == 1
-      ? '1 kör'
-      : '$count kör';
+  String runningCountShort(int count) => count == 1 ? '1 kör' : '$count kör';
 
   @override
   String get pendingApprovalChip => 'Väntar på godkännande';
@@ -75,8 +73,7 @@ class CordisSv implements CordisL10n {
 
   @override
   String removePluginBody(String pluginId, int versionCount) {
-    final versionWord =
-        versionCount == 1 ? 'version' : 'versioner';
+    final versionWord = versionCount == 1 ? 'version' : 'versioner';
     return 'Tar bort $pluginId och alla $versionCount $versionWord. '
         'Detta går inte att ångra.';
   }
@@ -171,8 +168,7 @@ class CordisSv implements CordisL10n {
   String get emptyEventText => '(ingen text)';
 
   @override
-  String truncatedEventText(int total) =>
-      '…($total tecken totalt, förkortat)';
+  String truncatedEventText(int total) => '…($total tecken totalt, förkortat)';
 
   @override
   String get roleUser => 'Användare';
@@ -211,8 +207,7 @@ class CordisSv implements CordisL10n {
   String get menuTitleAll => 'Kommandon, färdigheter och insticksprogram';
 
   @override
-  String get searchCommandsSkillsHint =>
-      'Sök kommandon eller färdigheter';
+  String get searchCommandsSkillsHint => 'Sök kommandon eller färdigheter';
 
   @override
   String get searchAllHint =>
@@ -232,8 +227,7 @@ class CordisSv implements CordisL10n {
   String get groupPluginsHeader => 'Insticksprogram';
 
   @override
-  String get emptyNoCommands =>
-      'Inga kommandon eller färdigheter tillgängliga';
+  String get emptyNoCommands => 'Inga kommandon eller färdigheter tillgängliga';
 
   @override
   String get emptyNoMatches => 'Inga träffar';
@@ -246,8 +240,7 @@ class CordisSv implements CordisL10n {
       'Sessionen erbjuder inga kommandon (underagentsession)';
 
   @override
-  String get degradedCatalogPrefix =>
-      'Kommandokatalogen kunde inte läsas in';
+  String get degradedCatalogPrefix => 'Kommandokatalogen kunde inte läsas in';
 
   @override
   String get approvalRespondFailed =>
@@ -293,6 +286,6 @@ class CordisSv implements CordisL10n {
   @override
   String get previewNonTextMessage => '(meddelande som inte är text)';
   @override
-  String get degradedSkills => 'Kunskapskatalogen kunde inte läsas in; endast kommandon';
-
+  String get degradedSkills =>
+      'Kunskapskatalogen kunde inte läsas in; endast kommandon';
 }

@@ -111,8 +111,7 @@ class TrajectoryDa implements TrajectoryL10n {
   String get maxTokensTitle => 'Outputtet nåede længdegrænsen';
 
   @override
-  String get sessionInterruptedTitle =>
-      'Sessionen blev uventet afbrudt';
+  String get sessionInterruptedTitle => 'Sessionen blev uventet afbrudt';
 
   @override
   String get hostCrashedDetail =>
@@ -128,8 +127,7 @@ class TrajectoryDa implements TrajectoryL10n {
   String get hookStopped => 'Stoppet af hook';
 
   @override
-  String hookStoppedReason(String reason) =>
-      'Stoppet af hook: $reason';
+  String hookStoppedReason(String reason) => 'Stoppet af hook: $reason';
 
   @override
   String get sessionDisposedDetail => 'Sessionen er frigjort';
@@ -161,8 +159,7 @@ class TrajectoryDa implements TrajectoryL10n {
       '(unknown-command)';
 
   @override
-  String get errCommandError =>
-      'Kommandoen mislykkedes (command-error)';
+  String get errCommandError => 'Kommandoen mislykkedes (command-error)';
 
   @override
   String get errModelUnavailable =>
@@ -181,15 +178,13 @@ class TrajectoryDa implements TrajectoryL10n {
   String get errCancelled => 'Handlingen annulleret (cancelled)';
 
   @override
-  String get errInternal =>
-      'Intern fejl; prøv igen senere (internal)';
+  String get errInternal => 'Intern fejl; prøv igen senere (internal)';
 
   @override
   String get errSendFailedFallback => 'Kunne ikke sende';
 
   @override
-  String errSendFailedCode(String code) =>
-      'Kunne ikke sende ($code)';
+  String errSendFailedCode(String code) => 'Kunne ikke sende ($code)';
 
   static String _turns(int n) => n == 1 ? '1 runde' : '$n runder';
 

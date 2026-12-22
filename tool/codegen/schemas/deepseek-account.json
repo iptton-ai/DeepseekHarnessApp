@@ -1,0 +1,1083 @@
+{
+  "module": "deepseek-account",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "SignInAttemptId": {
+      "type": "string"
+    },
+    "AccountCancelSignInArgs": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attemptId"
+      ],
+      "additionalProperties": false
+    },
+    "AccountView": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "signed-out"
+            },
+            {
+              "type": "string",
+              "const": "credential-stored"
+            }
+          ]
+        },
+        "links": {
+          "type": "object",
+          "properties": {
+            "usageUrl": {
+              "type": "string"
+            },
+            "topUpUrl": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "usageUrl",
+            "topUpUrl"
+          ],
+          "additionalProperties": false
+        },
+        "attempt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "phase": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "failed"
+                    },
+                    {
+                      "type": "string",
+                      "const": "expired"
+                    },
+                    {
+                      "type": "string",
+                      "const": "cancelled"
+                    },
+                    {
+                      "type": "string",
+                      "const": "initializing"
+                    },
+                    {
+                      "type": "string",
+                      "const": "waiting-browser"
+                    },
+                    {
+                      "type": "string",
+                      "const": "exchanging"
+                    },
+                    {
+                      "type": "string",
+                      "const": "committing"
+                    },
+                    {
+                      "type": "string",
+                      "const": "succeeded"
+                    }
+                  ]
+                },
+                "authorizeUrl": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "number"
+                },
+                "errorCode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "expired"
+                    },
+                    {
+                      "type": "string",
+                      "const": "no-response"
+                    },
+                    {
+                      "type": "string",
+                      "const": "network"
+                    },
+                    {
+                      "type": "string",
+                      "const": "protocol"
+                    },
+                    {
+                      "type": "string",
+                      "const": "storage"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "phase"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "links",
+        "attempt"
+      ],
+      "additionalProperties": false
+    },
+    "AccountClientMetadata": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "locale": {
+          "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+          "type": "string"
+        },
+        "timezoneOffsetSeconds": {
+          "description": "Offset from UTC in seconds, positive east of Greenwich.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "version",
+        "locale",
+        "timezoneOffsetSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "AccountGetBalanceArgs": {
+      "type": "object",
+      "properties": {
+        "client": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "locale": {
+              "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+              "type": "string"
+            },
+            "timezoneOffsetSeconds": {
+              "description": "Offset from UTC in seconds, positive east of Greenwich.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "version",
+            "locale",
+            "timezoneOffsetSeconds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "client"
+      ],
+      "additionalProperties": false
+    },
+    "account/getBalance:result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "ready"
+            },
+            "value": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "CNY"
+                      },
+                      {
+                        "type": "string",
+                        "const": "USD"
+                      }
+                    ]
+                  },
+                  "balance": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "balance"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "bonusWallets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "CNY"
+                      },
+                      {
+                        "type": "string",
+                        "const": "USD"
+                      }
+                    ]
+                  },
+                  "balance": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "currency",
+                  "balance"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "value",
+            "bonusWallets"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "AccountNotificationId": {
+      "type": "string"
+    },
+    "AccountGetNotificationContentArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "client": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "locale": {
+              "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+              "type": "string"
+            },
+            "timezoneOffsetSeconds": {
+              "description": "Offset from UTC in seconds, positive east of Greenwich.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "version",
+            "locale",
+            "timezoneOffsetSeconds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "client",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "account/getNotificationContent:result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "displayUntil": {
+              "description": "Display deadline; null means the notification never expires.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "style": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "primary"
+                      },
+                      {
+                        "type": "string",
+                        "const": "secondary"
+                      }
+                    ]
+                  },
+                  "target": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "app_route"
+                          },
+                          "name": {
+                            "type": "string",
+                            "const": "account"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "dismiss"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "label",
+                  "style",
+                  "target"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "data": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {}
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "createdAt",
+            "displayUntil",
+            "title",
+            "body",
+            "actions"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "AccountGetNotificationsArgs": {
+      "type": "object",
+      "properties": {
+        "client": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "locale": {
+              "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+              "type": "string"
+            },
+            "timezoneOffsetSeconds": {
+              "description": "Offset from UTC in seconds, positive east of Greenwich.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "version",
+            "locale",
+            "timezoneOffsetSeconds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "client"
+      ],
+      "additionalProperties": false
+    },
+    "account/getNotifications:result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "nextPollAfterSeconds": {
+              "description": "Positive delay in seconds before querying again, within the browser timer range.",
+              "type": "number"
+            },
+            "notifications": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "displayUntil": {
+                    "description": "Display deadline; null means the notification never expires.",
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  },
+                  "actions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "style": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "primary"
+                            },
+                            {
+                              "type": "string",
+                              "const": "secondary"
+                            }
+                          ]
+                        },
+                        "target": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "app_route"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "const": "account"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "const": "dismiss"
+                                }
+                              },
+                              "required": [
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "style",
+                        "target"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "data": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "array",
+                        "items": {}
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "createdAt",
+                  "displayUntil",
+                  "title",
+                  "body",
+                  "actions"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "nextPollAfterSeconds",
+            "notifications"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "AccountGetProfileArgs": {
+      "type": "object",
+      "properties": {
+        "client": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "locale": {
+              "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+              "type": "string"
+            },
+            "timezoneOffsetSeconds": {
+              "description": "Offset from UTC in seconds, positive east of Greenwich.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "version",
+            "locale",
+            "timezoneOffsetSeconds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "client"
+      ],
+      "additionalProperties": false
+    },
+    "account/getProfile:result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "ready"
+            },
+            "value": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "contact": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "avatarUrl": {
+                  "description": "Profile image URL supplied by Platform, absent when no picture is configured.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "contact"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "status",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "account/hasRunningAccountTasks:result": {
+      "type": "boolean"
+    },
+    "AccountNotificationEvent": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "displayed"
+        },
+        {
+          "type": "string",
+          "const": "cta_clicked"
+        },
+        {
+          "type": "string",
+          "const": "dismissed"
+        }
+      ]
+    },
+    "AccountReportNotificationEventArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "event": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "displayed"
+            },
+            {
+              "type": "string",
+              "const": "cta_clicked"
+            },
+            {
+              "type": "string",
+              "const": "dismissed"
+            }
+          ]
+        },
+        "client": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "locale": {
+              "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+              "type": "string"
+            },
+            "timezoneOffsetSeconds": {
+              "description": "Offset from UTC in seconds, positive east of Greenwich.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "version",
+            "locale",
+            "timezoneOffsetSeconds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "client",
+        "event",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "account/reportNotificationEvent:result": {
+      "type": "boolean"
+    },
+    "AccountSignOutArgs": {
+      "type": "object",
+      "properties": {
+        "client": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "locale": {
+              "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+              "type": "string"
+            },
+            "timezoneOffsetSeconds": {
+              "description": "Offset from UTC in seconds, positive east of Greenwich.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "version",
+            "locale",
+            "timezoneOffsetSeconds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "client"
+      ],
+      "additionalProperties": false
+    },
+    "account/startSignIn:callbackOrigin": {
+      "type": "string"
+    },
+    "account/startSignIn:loginSource": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "web"
+        },
+        {
+          "type": "string",
+          "const": "desktop"
+        }
+      ]
+    },
+    "AccountStartSignInArgs": {
+      "type": "object",
+      "properties": {
+        "client": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "locale": {
+              "description": "Active UI language; only its primary subtag selects the Platform wire locale.",
+              "type": "string"
+            },
+            "timezoneOffsetSeconds": {
+              "description": "Offset from UTC in seconds, positive east of Greenwich.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "version",
+            "locale",
+            "timezoneOffsetSeconds"
+          ],
+          "additionalProperties": false
+        },
+        "callbackOrigin": {
+          "type": "string"
+        },
+        "loginSource": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "web"
+            },
+            {
+              "type": "string",
+              "const": "desktop"
+            }
+          ]
+        }
+      },
+      "required": [
+        "callbackOrigin",
+        "client",
+        "loginSource"
+      ],
+      "additionalProperties": false
+    },
+    "AccountUpdate": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Initial state and progress use snapshot; credential writes and removal use credentials-changed.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "snapshot"
+            },
+            {
+              "type": "string",
+              "const": "credentials-changed"
+            }
+          ]
+        },
+        "state": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "signed-out"
+                },
+                {
+                  "type": "string",
+                  "const": "credential-stored"
+                }
+              ]
+            },
+            "links": {
+              "type": "object",
+              "properties": {
+                "usageUrl": {
+                  "type": "string"
+                },
+                "topUpUrl": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "usageUrl",
+                "topUpUrl"
+              ],
+              "additionalProperties": false
+            },
+            "attempt": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "phase": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "failed"
+                        },
+                        {
+                          "type": "string",
+                          "const": "expired"
+                        },
+                        {
+                          "type": "string",
+                          "const": "cancelled"
+                        },
+                        {
+                          "type": "string",
+                          "const": "initializing"
+                        },
+                        {
+                          "type": "string",
+                          "const": "waiting-browser"
+                        },
+                        {
+                          "type": "string",
+                          "const": "exchanging"
+                        },
+                        {
+                          "type": "string",
+                          "const": "committing"
+                        },
+                        {
+                          "type": "string",
+                          "const": "succeeded"
+                        }
+                      ]
+                    },
+                    "authorizeUrl": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "number"
+                    },
+                    "errorCode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "expired"
+                        },
+                        {
+                          "type": "string",
+                          "const": "no-response"
+                        },
+                        {
+                          "type": "string",
+                          "const": "network"
+                        },
+                        {
+                          "type": "string",
+                          "const": "protocol"
+                        },
+                        {
+                          "type": "string",
+                          "const": "storage"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "phase"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "links",
+            "attempt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "account/watchExpiry:result": {
+      "type": "string",
+      "const": "session-expired"
+    }
+  }
+}

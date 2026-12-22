@@ -1,12 +1,16 @@
 // SubagentStore — W1-C subagent 域:子代理目录 + 子会话 transcript 的装载与续聊/中断。
 //
 // 契约(DSH-PROTOCOL §3 subagent 组 + subagents.schema.js):
-// - subagent.list({parentSessionId}) → {entries, parentAvailable};目录按 parent 缓存,
+// - 0.1.7-alpha.2:subagents/list 退役,目录种子改走 session/projections 的
+//   subagentCatalog 投影({id, createdAt, mode, label?});目录按 parent 缓存,
 //   失效点 = 代际 ready(重连=全量重取);host 帧行内维护(见下)
+//   (0.2.2-alpha.3 起条目另有可选 name —— 同父下唯一的代理名;App 不消费)
 // - subagent.history({parentSessionId, childSessionId, mode, beforeSeq?, maxMessages?})
 //   → {events, hasMore};mode 取自目录行('one-shot'|'continuable'),store 不假设
-// - subagent.prompt / subagent.interrupt 的 mode 恒为 'continuable';仅当目录行
-//   parentAvailable==true 时 UI 才暴露续聊入口(store 不复查,服务端仍权威)
+// - subagent.prompt:0.2.1-rc.2 起请求不含 parentSessionId/mode(strictObject,
+//   见 promptChild);subagent.interrupt 同批改 subagents/interruptByUser(child);
+//   store 调用面 mode 恒 'continuable';仅当目录行 parentAvailable==true 时 UI
+//   才暴露续聊入口(store 不复查,服务端仍权威)
 // - transcript 是只读事件日志(复用 SessionEvent):分页装载 + seq 去重,缓存跨代际
 //   保留;mux session/event 帧到达已缓存 child 时增量追加(运行中子会话实时更新)
 //
@@ -368,10 +372,79 @@ class SubagentStore implements SubagentStoreView {
 
   Future<void> _fetchCatalog(String parentSessionId) async {
     try {
-      final value = await api.call(
-        RpcMethods.subagentList,
-        <String, dynamic>{'parentSessionId': parentSessionId},
-        parse: SubagentListValue.fromJson,
+      // 0.1.7-alpha.2:subagents/list 退役,目录事实源 = session/projections
+      // 的 subagentCatalog 投影({id, createdAt, mode, label?})。投影不再
+      // 携带 activity/hasChildren/parentAvailable —— activity 以摘要行
+      // (running)优先、缺席时沿用本地行内维护值(host/session-status 帧
+      // 维护),hasChildren 沿用本地值(孙出生帧 _markExpandable 维护),
+      // parentAvailable 仅在投影整体缺席(会话未知)时判 false。
+      final value = await api.callValue<Map<String, dynamic>?>(
+        'session/projections',
+        <String, dynamic>{
+          'args': <String, dynamic>{
+            'request': <String, dynamic>{'sessionId': parentSessionId},
+          },
+        },
+        parse: (dynamic v) => v is Map<String, dynamic> ? v : null,
+      );
+      if (_disposed) return;
+      final values = value?['values'];
+      if (values is! Map<String, dynamic>) {
+        // 投影整体缺席:会话未知/已退役 → parentAvailable 翻 false(保留旧行)。
+        final previous = _catalogs[parentSessionId];
+        if (previous == null || previous.parentAvailable) {
+          _catalogs[parentSessionId] = SubagentCatalogState(
+            entries: previous?.entries ?? const <SubagentListEntry>[],
+            parentAvailable: false,
+            phase: SubagentCatalogPhase.ready,
+          );
+          _emitCatalogs();
+        }
+        return;
+      }
+      final prevCatalog = _catalogs[parentSessionId];
+      final prevById = <String, SubagentListEntryChild>{
+        for (final e in prevCatalog?.entries ?? const <SubagentListEntry>[])
+          if (e is SubagentListEntryChild) e.id: e,
+      };
+      final rawCatalog = values['subagentCatalog'];
+      final entries = <SubagentListEntry>[];
+      if (rawCatalog is List) {
+        final rows = <(int, SubagentListEntryChild)>[];
+        for (final raw in rawCatalog) {
+          if (raw is! Map<String, dynamic>) continue;
+          final id = raw['id'];
+          final mode = raw['mode'];
+          if (id is! String || mode is! String) continue;
+          final label = raw['label'] is String ? raw['label'] as String? : null;
+          final createdAt =
+              raw['createdAt'] is num ? (raw['createdAt'] as num).toInt() : 0;
+          final prev = prevById[id];
+          final summary = _summariesById[id];
+          rows.add((
+            createdAt,
+            SubagentListEntryChild(
+              id: id,
+              mode: mode,
+              activity: (summary?.running ?? false)
+                  ? 'running'
+                  : (prev?.activity ?? 'inactive'),
+              hasChildren: prev?.hasChildren ?? false,
+              label: label,
+            ),
+          ));
+        }
+        // createdAt 升序(毫秒并列保投影帧内顺序;稳定排序)。
+        final indexed = [for (var i = 0; i < rows.length; i++) (i, rows[i])];
+        indexed.sort((a, b) {
+          final c = a.$2.$1.compareTo(b.$2.$1);
+          return c != 0 ? c : a.$1.compareTo(b.$1);
+        });
+        entries.addAll([for (final r in indexed) r.$2.$2]);
+      }
+      final parsed = SubagentListValue(
+        entries: entries,
+        parentAvailable: true,
       );
       // 增量合并:按 id diff,未变行保留原对象引用(UI identical 判断成立 →
       // 未变目录零 rebuild);整个目录零变化时保留旧 state 对象且不 emit
@@ -386,16 +459,16 @@ class SubagentStore implements SubagentStoreView {
               : null);
       final (changed, merged) = _mergeCatalogEntries(
           basis?.entries ?? previous?.entries ?? const <SubagentListEntry>[],
-          value.entries);
+          parsed.entries);
       if (!changed &&
           basis != null &&
-          basis.parentAvailable == value.parentAvailable) {
+          basis.parentAvailable == parsed.parentAvailable) {
         _catalogs[parentSessionId] = basis; // 引用稳定:零变化不广播
         return;
       }
       _catalogs[parentSessionId] = SubagentCatalogState(
         entries: merged,
-        parentAvailable: value.parentAvailable,
+        parentAvailable: parsed.parentAvailable,
         phase: SubagentCatalogPhase.ready,
       );
     } on Object catch (e) {
@@ -481,7 +554,9 @@ class SubagentStore implements SubagentStoreView {
       'parentSessionId': parentSessionId,
       'childSessionId': childSessionId,
       'mode': mode,
-      'throughSeq': transcript.cursor > 0 ? transcript.cursor : 1 << 40,
+      // 同 SessionStore:0.3.0 起 throughSeq 可选,cursor 未知时省略
+      // (大哨兵会被真宿主以 cut ≤ cursor 校验拒绝)。
+      if (transcript.cursor > 0) 'throughSeq': transcript.cursor,
       'maxMessages': maxMessages,
       'beforeSeq': beforeSeq,
     };
@@ -500,6 +575,11 @@ class SubagentStore implements SubagentStoreView {
   /// delivery 恒 'queue':0.1.3-alpha.2 起该字段在 wire 上必填(区分 web 的
   /// 「排队下一轮 vs 插话进最近 step」),而 App 的 composer 在 child 运行中
   /// 恒禁用(见 SubagentTranscriptPage),故只可能排队 —— 'steer' 无触达路径。
+  ///
+  /// dsh 0.2.1-rc.2 起请求为 strictObject `{requestId, childSessionId,
+  /// delivery, content, clientTimeZone?}`:parentSessionId 与 mode 已删除,
+  /// **不得上 wire**(宿主只寻址目标会话;谱系仍留在 history 地址与创建
+  /// 记录里)。[parentSessionId] 仅为调用方上下文,不进请求。
   @override
   Future<SubagentPromptValue> promptChild(
     String parentSessionId,
@@ -508,9 +588,7 @@ class SubagentStore implements SubagentStoreView {
     String? clientTimeZone,
   }) {
     final request = <String, dynamic>{
-      'parentSessionId': parentSessionId,
       'childSessionId': childSessionId,
-      'mode': 'continuable',
       'delivery': 'queue',
       'content': <Map<String, dynamic>>[
         <String, dynamic>{'type': 'text', 'text': text},
@@ -529,16 +607,16 @@ class SubagentStore implements SubagentStoreView {
 
   int _requestSeq = 0;
 
-  /// 中断运行中的可继续子会话。
+  /// 中断运行中的可继续子会话。dsh 0.2.1-rc.2:`subagents/interruptByParent
+  /// (child, parent, mode)` → `subagents/interruptByUser(child)` —— wire 上
+  /// 只有 childSessionId([parentSessionId] 仅调用方上下文)。
   @override
   Future<SubagentInterruptValue> interruptChild(
           String parentSessionId, String childSessionId) =>
       api.call(
         RpcMethods.subagentInterrupt,
         <String, dynamic>{
-          'parentSessionId': parentSessionId,
           'childSessionId': childSessionId,
-          'mode': 'continuable',
         },
         parse: SubagentInterruptValue.fromJson,
       );

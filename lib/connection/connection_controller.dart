@@ -1,8 +1,11 @@
 // ConnectionController — 整代重建状态机(M1 核心;dsh 0.1.2-alpha 形态)。
 //
 // 语义(DSH-PROTOCOL §2):
-// - 就绪握手 = cookie 就绪 + HTTP 探测过鉴权 + remote.mux WS 打开
-//   **且** $events ready 帧到达,缺一不可
+// - 就绪握手 = cookie 就绪 + remote.mux WS 打开 **且** $events ready 帧到达。
+//   HTTP 探测腿(modelCatalog)与 WS 腿并行竞速:**先败先停** —— 探测失败
+//   先到(401/载波)即判握手失败;ready 帧先到即就绪,探测结果作废
+//   (同一把 cookie 已过 WS 升级鉴权,HTTP 腿不再携带新信息;宿主忙时
+//   modelCatalog 慢不再拖住就绪)。
 // - 任一腿断(socket done / 流错误)→ 当前代际失效 → 重建 + 重新握手
 // - 重取 history 是上层(M2)的职责;控制器只广播代际翻转
 // - 旧双下行(events.mux/events.host)在 alpha 已删除:控制器在
@@ -16,6 +19,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/alpha_wire.dart';
 import 'package:singleman/connection/host_auth.dart';
@@ -23,6 +28,15 @@ import 'package:singleman/connection/remote_mux.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 enum ConnectionPhase { connecting, ready, down }
+
+/// session/follow 是否显式请求后台激活冷会话的 Agent。dsh 0.2.1-rc.3 起
+/// follow 不再隐式激活(只读快照 + 追加事件);显式 activate 保持升级前的
+/// 打开行为 —— 打开即后台恢复(web 客户端 transport 对每条 follow 都发
+/// activate:true)。快照到达**不代表** Agent 就绪:激活在快照算出后才
+/// 开始;App 的写端点(prompt/selectModel/updateQueue/goals/commands/…)
+/// 本就经 typert lookup 自行解析或恢复会话,不依赖此标志的正确性。
+/// subagent 地址宿主侧自动忽略该标志(与 web 一致,故无条件携带)。
+const bool _kFollowActivate = true;
 
 class ConnectionSnapshot {
   const ConnectionSnapshot({
@@ -62,25 +76,36 @@ class ConnectionController {
     Duration initialBackoff = const Duration(milliseconds: 300),
     Duration maxBackoff = const Duration(seconds: 8),
     Duration probeTimeout = const Duration(seconds: 10),
+    Duration activeTrafficWindow = const Duration(seconds: 10),
     ApiClient? apiClient,
     Map<String, String> Function()? authHeaders,
     HostAuth? hostAuth,
-  })  : _baseUri = baseUri,
-        _initialBackoff = initialBackoff,
-        _maxBackoff = maxBackoff,
-        _probeTimeout = probeTimeout,
-        _authHeaders = authHeaders {
+  }) : _baseUri = baseUri,
+       _initialBackoff = initialBackoff,
+       _maxBackoff = maxBackoff,
+       _probeTimeout = probeTimeout,
+       _activeTrafficWindow = activeTrafficWindow,
+       _authHeaders = authHeaders {
     // cookie 供给默认与内置 ApiClient 共享(探测腿也过同一道鉴权;
     // 显式传入的 apiClient 由调用方负责接同一把 —— main.boot 即如此)。
     _hostAuth = hostAuth ?? HostAuth(baseUri: baseUri, bearer: authHeaders);
-    _api = apiClient ??
-        ApiClient(baseUri: baseUri, authHeaders: authHeaders, hostAuth: _hostAuth);
+    _api =
+        apiClient ??
+        ApiClient(
+          baseUri: baseUri,
+          authHeaders: authHeaders,
+          hostAuth: _hostAuth,
+        );
   }
 
   final Uri _baseUri;
   final Duration _initialBackoff;
   final Duration _maxBackoff;
   final Duration _probeTimeout;
+
+  /// wake 活性探测的免打扰窗:窗口内有入站 mux 帧即免探测(帧在流动
+  /// = 链路活着;宿主忙时 modelCatalog 慢不再误拆健康连接)。
+  final Duration _activeTrafficWindow;
 
   /// 远程网关形态:请求携带 Authorization(M6;alpha 宿主忽略它,
   /// dsh-mobile 的 /pair/api/* 仍按它做鉴权语义)。
@@ -91,6 +116,7 @@ class ConnectionController {
   HostAuth get hostAuth => _hostAuth;
   late final ApiClient _api;
   ApiClient get apiClient => _api;
+
   /// WS 专用直连 client(WebSocket.connect 不吃 ApiClient 的 HttpClient,
   /// 必须显式注入,否则系统代理会拦截 upgrade 请求)。
   final HttpClient _wsClient = createDirectHttpClient();
@@ -123,13 +149,16 @@ class ConnectionController {
     start();
   }
 
-  /// 回前台快连(AppLifecycle resumed;main._LifecycleHost 调用)。
+  /// 回前台快连(AppLifecycle resumed / 网络可达性变化;调用方:
+  /// main._LifecycleHost、ConnectivityWake)。
   ///
   /// - down:取消挂起的退避计时、退避清零、立即重建代际 —— 移动端
   ///   退后台回前台不必再等指数退避(最长 8s)。
-  /// - ready:廉价活性探测(3s modelCatalog)。OS 冻结期的半开连接
+  /// - ready:廉价活性探测(5s modelCatalog)。OS 冻结期的半开连接
   ///   不会立刻触发 socket.done,假 ready 要等用户下次操作才暴露;
   ///   探测失败立即走代际失效(退避重建),健康连接只花一次只读 RPC。
+  ///   流式活跃(_activeTrafficWindow 内有入站帧)时免探测:帧在流动
+  ///   即链路活着,顺带规避宿主忙时 RPC 慢被误判死亡。
   /// - connecting:在飞握手自会出结果,不动。
   /// isActive 判定:计时器触发后字段仍持过期引用,非 active 即视为
   /// 在飞/已通,此时重入 _spawnGeneration 会叠代际。
@@ -147,6 +176,11 @@ class ConnectionController {
         _attempt = 0;
         _spawnGeneration();
       case ConnectionPhase.ready:
+        final lastFrameAt = _live?.lastFrameAt;
+        if (lastFrameAt != null &&
+            DateTime.now().difference(lastFrameAt) < _activeTrafficWindow) {
+          break;
+        }
         unawaited(_probeLiveness());
       case ConnectionPhase.connecting:
         break;
@@ -154,16 +188,24 @@ class ConnectionController {
   }
 
   /// 活性探测:失败 → 代际失效(退避重建)。探测腿与握手共用
-  /// modelCatalog(幂等只读);期间代际已翻转则放弃(新代自会收敛)。
+  /// models/catalog(dsh 0.2.3-alpha.3 起自 session/modelCatalog 迁入 models
+  /// 命名空间;幂等只读);期间代际已翻转则放弃(新代自会收敛)。
+  /// 超时 5s:比握手腿(10s)严 —— 探测的目的是「判死」,但也不至于
+  /// 严到把慢而健康的链路(宿主忙/网络瞬慢)误判成死亡。
+  ///
+  /// 探测腿用斜杠端点直连(不经翻译表):端点改名必须两处同步(握手腿
+  /// [_spawnGeneration] + 本方法),endpoint_registry_test 钉其在册。
+  static const String kProbeEndpoint = 'models/catalog';
+
   Future<void> _probeLiveness() async {
     final gen = _current?.generation;
     if (gen == null) return;
     try {
       await apiClient.callValue<dynamic>(
-        'session/modelCatalog',
+        kProbeEndpoint,
         <String, dynamic>{},
         parse: (dynamic v) => v,
-        timeout: const Duration(seconds: 3),
+        timeout: const Duration(seconds: 5),
       );
     } on Object catch (e) {
       if (_disposed || _authBlocked) return;
@@ -201,7 +243,10 @@ class ConnectionController {
   ConnectionSnapshot? get current => _current;
   ConnectionSnapshot? _current;
 
-  Uri _wsUri(String path) => _baseUri.replace(scheme: _baseUri.scheme == 'https' ? 'wss' : 'ws', path: path);
+  Uri _wsUri(String path) => _baseUri.replace(
+    scheme: _baseUri.scheme == 'https' ? 'wss' : 'ws',
+    path: path,
+  );
 
   void start() {
     if (_started || _disposed) return;
@@ -236,15 +281,18 @@ class ConnectionController {
     _retryTimer = null; // 由计时器触发的重建:清过期引用(wake 判 isActive)
     _generation += 1;
     final gen = _generation;
-    _emit(ConnectionSnapshot(generation: gen, phase: ConnectionPhase.connecting));
+    _emit(
+      ConnectionSnapshot(generation: gen, phase: ConnectionPhase.connecting),
+    );
+    debugPrint('connection: gen $gen spawn');
 
     // 各腿错误旁路登记:eagerError 只抛先到的错,晚到的 401(如探测)
     // 会被吞掉 —— 401 判定必须看全部腿。
     final legErrors = <Object>[];
     Future<T> tracked<T>(Future<T> f) => f.catchError((Object e) {
-          legErrors.add(e);
-          throw e;
-        });
+      legErrors.add(e);
+      throw e;
+    });
 
     // cookie 就绪(alpha 前置鉴权)。铸造失败**不阻断**代际:宿主可能
     // 不需要 cookie(旧版宿主/无鉴权形态);真需要时探测腿 401 →
@@ -257,36 +305,37 @@ class ConnectionController {
     );
 
     // HTTP 探测:过鉴权的廉价 unary(alpha 无 host.describe,以
-    // session/modelCatalog 充当探测腿;401 → unauthorized 停循环)。
-    final probeFuture = tracked(authFuture.then(
-      (_) => apiClient.callValue<dynamic>(
-        'session/modelCatalog',
-        <String, dynamic>{},
-        parse: (dynamic v) => v,
-        timeout: _probeTimeout,
+    // models/catalog 充当探测腿;401 → unauthorized 停循环)。
+    final probeFuture = tracked(
+      authFuture.then(
+        (_) => apiClient.callValue<dynamic>(
+          kProbeEndpoint,
+          <String, dynamic>{},
+          parse: (dynamic v) => v,
+          timeout: _probeTimeout,
+        ),
       ),
-    ));
+    );
 
-    // WS 腿:cookie 就绪后连 remote.mux。
-    final socketFuture = tracked(authFuture.then(
-      (_) => RemoteMuxSocket.connect(
-        _wsUri('/api/remote.mux'),
-        customClient: _wsClient,
-        headers: {
-          ...?_authHeaders?.call(),
-          ...hostAuth.headers(),
-        },
+    // WS 腿:cookie 就绪后连 remote.mux;socket 一开即等 $events ready
+    // —— 与探测腿并行竞速,不再等探测先完成。
+    final socketFuture = tracked(
+      authFuture.then(
+        (_) => RemoteMuxSocket.connect(
+          _wsUri('/api/remote.mux'),
+          customClient: _wsClient,
+          headers: {...?_authHeaders?.call(), ...hostAuth.headers()},
+        ),
       ),
-    ));
+    );
     // 立即挂 no-op 监听:WS 腿(单往返)常先于探测腿(含 401 重铸重试)
     // 拒绝 —— rejected future 长时间无监听者会触发 zone 未处理错误报告,
     // 判死测试/污染生产日志。正式消费在下方 try 与 catch 中。
     socketFuture.ignore();
 
-    try {
-      await authFuture;
-      await probeFuture;
-      final socket = await socketFuture;
+    // ready-wins 竞速腿:socket → live → $events ready。失败在闭包内
+    // 自行 teardown(live 不外泄),再原样上抛。
+    final wsReadyFuture = socketFuture.then((socket) async {
       final live = _LiveGeneration(
         gen,
         socket,
@@ -297,34 +346,70 @@ class ConnectionController {
         _activity,
         _protocolError,
       );
-      // $events ready 帧到达才算就绪(带超时;socket 断/超时先到即抛)。
-      final ready = await live.awaitReady(_probeTimeout);
+      try {
+        final ready = await live.awaitReady(_probeTimeout);
+        return (live, ready);
+      } on Object {
+        await live.teardown('ready failed');
+        rethrow;
+      }
+    });
+
+    try {
+      await authFuture;
+      // 竞速:探测失败(401/载波)先到 → 抛(握手失败);ready 先到 →
+      // 就绪,探测结果作废(同一把 cookie 已过 WS 升级鉴权,HTTP 腿的
+      // 迟到失败只剩诊断价值 —— 挂 no-op 监听防孤儿错误即可)。
+      // 探测腿映射为 null 哨兵:其真实返回值(modelCatalog 值)与
+      // ready-wins 记录类型不可区分。
+      final first = await Future.any<Object?>([
+        probeFuture.then((_) => null),
+        wsReadyFuture,
+      ]);
+      final (_LiveGeneration live, AlphaEventReady ready) = first == null
+          ? await wsReadyFuture
+          : first as (_LiveGeneration, AlphaEventReady);
+      probeFuture.ignore();
       if (_disposed || _generation != gen) {
         await live.teardown('superseded');
         return;
       }
       _live = live;
       _attempt = 0;
-      _emit(ConnectionSnapshot(
-        generation: gen,
-        phase: ConnectionPhase.ready,
-        // describe 已无 RPC 对应物:home 来自 ready 帧,其余字段给
-        // 恒真占位(消费方仅剩 attachedSessions >= 0 的兜底判定)。
-        describe: HostDescribeValue(
-          version: 'alpha',
-          cwd: '/',
-          attachedSessions: 0,
-          home: ready.home,
-          canOpenPath: false,
+      debugPrint('connection: gen $gen ready');
+      _emit(
+        ConnectionSnapshot(
+          generation: gen,
+          phase: ConnectionPhase.ready,
+          // describe 已无 RPC 对应物:home 来自 ready 帧,其余字段给
+          // 恒真占位(消费方仅剩 attachedSessions >= 0 的兜底判定)。
+          describe: HostDescribeValue(
+            version: 'alpha',
+            cwd: '/',
+            attachedSessions: 0,
+            home: ready.home,
+            canOpenPath: false,
+          ),
         ),
-      ));
-      live.watchInvalidations((reason) => _invalidate(gen, reason, legErrors: const []));
+      );
+      live.watchInvalidations(
+        (reason) => _invalidate(gen, reason, legErrors: const []),
+      );
     } catch (e) {
-      // 握手失败:socket 可能开了一半,拆掉退避重试。close 不阻塞
+      // 握手失败:WS 腿可能已开/在飞,拆掉退避重试。teardown 不阻塞
       // (WebSocket.close 的 future 在对端不完成挥手时可长期悬置,
       // 不能让它卡住退避重建)。
-      unawaited(socketFuture.then((s) => s.close(), onError: (_) {}));
-      _invalidate(gen, 'handshake failed: ' + e.toString(), legErrors: legErrors);
+      unawaited(
+        wsReadyFuture.then(
+          (r) => r.$1.teardown('handshake failed'),
+          onError: (Object _) {},
+        ),
+      );
+      _invalidate(
+        gen,
+        'handshake failed: ' + e.toString(),
+        legErrors: legErrors,
+      );
       return;
     }
   }
@@ -333,24 +418,38 @@ class ConnectionController {
     if (!_protocolErrors.isClosed) _protocolErrors.add(e);
   }
 
-  void _invalidate(int gen, String reason, {List<Object> legErrors = const []}) {
+  void _invalidate(
+    int gen,
+    String reason, {
+    List<Object> legErrors = const [],
+  }) {
     if (_disposed || _generation != gen) return;
+    // 诊断锚点(release 亦进 logcat `flutter` tag):代际失效原因是远程
+    // 形态排障的唯一一手证据(2026-12-16 隧道 401/停更排障实锤缺位)。
+    debugPrint(
+      'connection: gen $gen invalidated: $reason'
+      '${legErrors.isEmpty ? '' : ' legs=${legErrors.map((e) => e.toString()).join(' | ')}'}',
+    );
     // 401:凭据被拒(cookie 失效/令牌吊销),退避重试没有意义 ——
     // 停循环等重新铸造(ApiClient 已重试过一次)或重新登录。
     if (_isAuthRejection(reason, legErrors)) {
       _authBlocked = true;
-      _emit(ConnectionSnapshot(
-        generation: gen,
-        phase: ConnectionPhase.down,
-        failureReason: 'unauthorized',
-      ));
+      _emit(
+        ConnectionSnapshot(
+          generation: gen,
+          phase: ConnectionPhase.down,
+          failureReason: 'unauthorized',
+        ),
+      );
       return;
     }
-    _emit(ConnectionSnapshot(
-      generation: gen,
-      phase: ConnectionPhase.down,
-      failureReason: reason,
-    ));
+    _emit(
+      ConnectionSnapshot(
+        generation: gen,
+        phase: ConnectionPhase.down,
+        failureReason: reason,
+      ),
+    );
     final backoff = _nextBackoff();
     _retryTimer?.cancel();
     _retryTimer = Timer(backoff, _spawnGeneration);
@@ -383,70 +482,91 @@ class ConnectionController {
   ///
   /// 追加事件同时合成为旧 MuxFrameSessionEvent 流入 muxFrames ——
   /// SessionStore/SubagentStore 的懒注册投递(只向已打开日志追加)照旧。
-  AlphaStreamHandle<AlphaFollowFrame> openFollow(String sessionId,
-          {int? maxMessages}) {
+  AlphaStreamHandle<AlphaFollowFrame> openFollow(
+    String sessionId, {
+    int? maxMessages,
+  }) {
     final live = _live;
     if (live == null) {
       return AlphaStreamHandle<AlphaFollowFrame>.closed();
     }
     final id = 'f${_streamSeq += 1}';
+    final request = <String, dynamic>{
+      'address': <String, dynamic>{'kind': 'session', 'sessionId': sessionId},
+      // 见 [_kFollowActivate]。
+      'activate': _kFollowActivate,
+      if (maxMessages != null) 'maxMessages': maxMessages,
+    };
     final handle = live.openStream<AlphaFollowFrame>(
       id,
       'session/follow',
       <String, dynamic>{
-        'args': <String, dynamic>{
-          'request': <String, dynamic>{
-            'address': <String, dynamic>{'kind': 'session', 'sessionId': sessionId},
-            if (maxMessages != null) 'maxMessages': maxMessages,
-          },
-        },
+        'args': <String, dynamic>{'request': request},
       },
       decodeAlphaFollow,
     );
-    live._watchers.add(handle.frames.listen((frame) {
-      if (frame is AlphaFollowEvent) {
-        live._emitMux(MuxFrameSessionEvent(sessionId: sessionId, event: frame.event));
-      }
-    }, onError: (Object _) {
-      // 错误由消费方句柄处理;合成订阅只吞掉,防未处理广播错误。
-    }));
+    live._watchers.add(
+      handle.frames.listen(
+        (frame) {
+          if (frame is AlphaFollowEvent) {
+            live._emitMux(
+              MuxFrameSessionEvent(sessionId: sessionId, event: frame.event),
+            );
+          }
+        },
+        onError: (Object _) {
+          // 错误由消费方句柄处理;合成订阅只吞掉,防未处理广播错误。
+        },
+      ),
+    );
     return handle;
   }
 
   /// 开一条 subagent 地址的 session/follow 流(子会话实时增量;
   /// address = {kind:'subagent', parentSessionId, childSessionId, mode})。
   AlphaStreamHandle<AlphaFollowFrame> openFollowAddress(
-      Map<String, dynamic> address,
-      {int? maxMessages}) {
+    Map<String, dynamic> address, {
+    int? maxMessages,
+  }) {
     final live = _live;
     if (live == null) {
       return AlphaStreamHandle<AlphaFollowFrame>.closed();
     }
     final id = 'f${_streamSeq += 1}';
-    final owner = (address['kind'] == 'subagent'
-            ? address['childSessionId']
-            : address['sessionId']) as String? ??
+    final owner =
+        (address['kind'] == 'subagent'
+                ? address['childSessionId']
+                : address['sessionId'])
+            as String? ??
         '';
+    final request = <String, dynamic>{
+      'address': address,
+      // 见 [_kFollowActivate]。
+      'activate': _kFollowActivate,
+      if (maxMessages != null) 'maxMessages': maxMessages,
+    };
     final handle = live.openStream<AlphaFollowFrame>(
       id,
       'session/follow',
       <String, dynamic>{
-        'args': <String, dynamic>{
-          'request': <String, dynamic>{
-            'address': address,
-            if (maxMessages != null) 'maxMessages': maxMessages,
-          },
-        },
+        'args': <String, dynamic>{'request': request},
       },
       decodeAlphaFollow,
     );
-    live._watchers.add(handle.frames.listen((frame) {
-      if (frame is AlphaFollowEvent) {
-        live._emitMux(MuxFrameSessionEvent(sessionId: owner, event: frame.event));
-      }
-    }, onError: (Object _) {
-      // 同上:错误由消费方句柄处理。
-    }));
+    live._watchers.add(
+      handle.frames.listen(
+        (frame) {
+          if (frame is AlphaFollowEvent) {
+            live._emitMux(
+              MuxFrameSessionEvent(sessionId: owner, event: frame.event),
+            );
+          }
+        },
+        onError: (Object _) {
+          // 同上:错误由消费方句柄处理。
+        },
+      ),
+    );
     return handle;
   }
 
@@ -462,6 +582,27 @@ class ConnectionController {
       'workspace/follow',
       const <String, dynamic>{'args': <String, dynamic>{}},
       decodeAlphaWorkspace,
+    );
+  }
+
+  /// 开一条 job/list 流(0.1.7-alpha.2:session/control baseline 不再带
+  /// jobs,后台任务快照迁至 job/* 域;rows 帧整帧收敛,语义同旧 session/jobs)。
+  /// 帧保持原始 Map(防御解析在 JobStore 侧)。
+  AlphaStreamHandle<Map<String, dynamic>> openJobList(String sessionId) {
+    final live = _live;
+    if (live == null) {
+      return AlphaStreamHandle<Map<String, dynamic>>.closed();
+    }
+    final id = 'jl${_streamSeq += 1}';
+    return live.openStream<Map<String, dynamic>>(
+      id,
+      'job/list',
+      <String, dynamic>{
+        'args': <String, dynamic>{
+          'request': <String, dynamic>{'sessionId': sessionId},
+        },
+      },
+      (Object? v) => v is Map<String, dynamic> ? v : null,
     );
   }
 
@@ -513,22 +654,39 @@ class _LiveGeneration {
   /// 本代 $events clientId($events/result 应答回带)。
   String? clientId;
 
+  /// 最近一次收到 remote.mux 帧的时刻(wake 活性探测的免打扰判定:
+  /// 窗口内有帧 = 流式活跃 = 链路活着)。
+  DateTime _lastFrameAt = DateTime.now();
+  DateTime get lastFrameAt => _lastFrameAt;
+
   /// 握手:开 $events + session/control,等 ready 帧。
   Future<AlphaEventReady> awaitReady(Duration timeout) async {
-    _socket.open('ev', r'$events', const <String, dynamic>{'args': <String, dynamic>{}});
-    _socket.open('ctl', 'session/control', const <String, dynamic>{'args': <String, dynamic>{}});
-    _watchers.add(_socket.frames.listen(_onFrame, onError: _onProtocolError));
-    _watchers.add(_socket.done.then((_) {
-      if (!_readyCompleter.isCompleted) {
-        _readyCompleter.completeError(
-          _socket.failure ?? const CarrierError('remote.mux closed'),
-        );
-      }
-      _notify('remote.mux down');
-    }).asStream().listen((_) {}));
-    return _readyCompleter.future.timeout(timeout, onTimeout: () {
-      throw CarrierError('events ready timeout');
+    _socket.open('ev', r'$events', const <String, dynamic>{
+      'args': <String, dynamic>{},
     });
+    _socket.open('ctl', 'session/control', const <String, dynamic>{
+      'args': <String, dynamic>{},
+    });
+    _watchers.add(_socket.frames.listen(_onFrame, onError: _onProtocolError));
+    _watchers.add(
+      _socket.done
+          .then((_) {
+            if (!_readyCompleter.isCompleted) {
+              _readyCompleter.completeError(
+                _socket.failure ?? const CarrierError('remote.mux closed'),
+              );
+            }
+            _notify('remote.mux down');
+          })
+          .asStream()
+          .listen((_) {}),
+    );
+    return _readyCompleter.future.timeout(
+      timeout,
+      onTimeout: () {
+        throw CarrierError('events ready timeout');
+      },
+    );
   }
 
   void watchInvalidations(void Function(String reason) onInvalid) {
@@ -544,6 +702,7 @@ class _LiveGeneration {
 
   void _onFrame(RemoteMuxFrame frame) {
     if (_tearingDown) return;
+    _lastFrameAt = DateTime.now();
     switch (frame) {
       case RemoteMuxItem(:final streamId, :final value):
         if (streamId == 'ev') {
@@ -558,17 +717,21 @@ class _LiveGeneration {
         if (streamId == 'ev' || streamId == 'ctl') {
           // 握手腿的流错误 = 代际失效(host 拒绝/内部错)。
           final code = error['code'];
-          _onProtocolError(CarrierError('stream $streamId error: ' + code.toString()));
+          _onProtocolError(
+            CarrierError('stream $streamId error: ' + code.toString()),
+          );
           _notify('stream $streamId error: ' + code.toString());
         } else {
           final sink = _streams[streamId];
           if (sink != null && !sink.isClosed) {
             // 业务码原样携带(store 侧折叠为 RpcBusinessError)。
-            sink.addError(CarrierError(
-              (error['code']?.toString() ?? 'stream-error') +
-                  ':' +
-                  (error['message']?.toString() ?? ''),
-            ));
+            sink.addError(
+              CarrierError(
+                (error['code']?.toString() ?? 'stream-error') +
+                    ':' +
+                    (error['message']?.toString() ?? ''),
+              ),
+            );
           }
         }
       case RemoteMuxEnd(:final streamId):
@@ -598,12 +761,17 @@ class _LiveGeneration {
       case AlphaEventEmit(:final event, :final args):
         _routeEmit(event, args);
       case AlphaEventWaterfall(
-          :final event, :final eventId, :final agentId, :final request):
+        :final event,
+        :final eventId,
+        :final agentId,
+        :final request,
+      ):
         _routeWaterfall(event, eventId, agentId, request);
       case AlphaEventCancel(:final eventId):
         if (!_waterfallCancelSink.isClosed) _waterfallCancelSink.add(eventId);
     }
   }
+
   void _routeEmit(String event, List<dynamic> args) {
     try {
       switch (event) {
@@ -611,37 +779,47 @@ class _LiveGeneration {
           final summary = args.isNotEmpty && args[0] is Map<String, dynamic>
               ? args[0] as Map<String, dynamic>
               : const <String, dynamic>{};
-          _emitHost(HostFrameHostSessionAdded(
-            sessionId: summary['sessionId'] as String? ?? '',
-            blank: summary['blank'] as bool? ?? true,
-            parentSessionId: summary['parentSessionId'] as String?,
-            origin: summary['origin'] as String?,
-            cwd: summary['cwd'] as String?,
-            agentPreset: summary['agentPreset'] as String?,
-          ));
+          _emitHost(
+            HostFrameHostSessionAdded(
+              sessionId: summary['sessionId'] as String? ?? '',
+              blank: summary['blank'] as bool? ?? true,
+              parentSessionId: summary['parentSessionId'] as String?,
+              origin: summary['origin'] as String?,
+              cwd: summary['cwd'] as String?,
+              agentPreset: summary['agentPreset'] as String?,
+            ),
+          );
         case 'api-session/removed':
-          _emitHost(HostFrameHostSessionRemoved(
-            sessionId: args.isNotEmpty ? args[0].toString() : '',
-          ));
+          _emitHost(
+            HostFrameHostSessionRemoved(
+              sessionId: args.isNotEmpty ? args[0].toString() : '',
+            ),
+          );
         case 'api-session/status':
-          _emitHost(HostFrameHostSessionStatus(
-            sessionId: args.isNotEmpty ? args[0].toString() : '',
-            running: args.length > 1 && args[1] == true,
-          ));
+          _emitHost(
+            HostFrameHostSessionStatus(
+              sessionId: args.isNotEmpty ? args[0].toString() : '',
+              running: args.length > 1 && args[1] == true,
+            ),
+          );
         case 'api-session/error':
-          _emitHost(HostFrameHostAgentError(
-            sessionId: args.isNotEmpty ? args[0].toString() : '',
-            message: args.length > 1 ? args[1].toString() : '',
-          ));
+          _emitHost(
+            HostFrameHostAgentError(
+              sessionId: args.isNotEmpty ? args[0].toString() : '',
+              message: args.length > 1 ? args[1].toString() : '',
+            ),
+          );
         case 'api-session/activity':
           if (!_activitySink.isClosed &&
               args.length >= 2 &&
               args[0] is String &&
               args[1] is num) {
-            _activitySink.add(AlphaActivity(
-              sessionId: args[0] as String,
-              updatedAt: (args[1] as num).toDouble(),
-            ));
+            _activitySink.add(
+              AlphaActivity(
+                sessionId: args[0] as String,
+                updatedAt: (args[1] as num).toDouble(),
+              ),
+            );
           }
         default:
           // settings/document-updated、credentials/reference-updated、
@@ -706,25 +884,29 @@ class _LiveGeneration {
           final queues = value['queues'];
           if (queues is Map<String, dynamic>) {
             queues.forEach((sid, items) {
-              _emitMux(MuxFrameSessionQueue(
-                sessionId: sid,
-                items: [
-                  for (final e in items is List ? items : const <dynamic>[])
-                    if (e is Map<String, dynamic>) e,
-                ],
-              ));
+              _emitMux(
+                MuxFrameSessionQueue(
+                  sessionId: sid,
+                  items: [
+                    for (final e in items is List ? items : const <dynamic>[])
+                      if (e is Map<String, dynamic>) e,
+                  ],
+                ),
+              );
             });
           }
           final jobs = value['jobs'];
           if (jobs is Map<String, dynamic>) {
             jobs.forEach((sid, list) {
-              _emitMux(MuxFrameSessionJobs(
-                sessionId: sid,
-                jobs: [
-                  for (final e in list is List ? list : const <dynamic>[])
-                    if (e is Map<String, dynamic>) TaskView.fromJson(e),
-                ],
-              ));
+              _emitMux(
+                MuxFrameSessionJobs(
+                  sessionId: sid,
+                  jobs: [
+                    for (final e in list is List ? list : const <dynamic>[])
+                      if (e is Map<String, dynamic>) TaskView.fromJson(e),
+                  ],
+                ),
+              );
             });
           }
           final projections = value['projections'];
@@ -748,18 +930,28 @@ class _LiveGeneration {
         case AlphaControlQueue(:final sessionId, :final items):
           _emitMux(MuxFrameSessionQueue(sessionId: sessionId, items: items));
         case AlphaControlJobs(:final sessionId, :final jobs):
-          _emitMux(MuxFrameSessionJobs(
-            sessionId: sessionId,
-            jobs: [for (final j in jobs) TaskView.fromJson(j)],
-          ));
-        case AlphaControlProjection(
-            :final sessionId, :final key, :final value, :final seq):
-          _emitProjection(
-            sessionId: sessionId,
-            key: key,
-            value: value,
-            seq: seq,
+          _emitMux(
+            MuxFrameSessionJobs(
+              sessionId: sessionId,
+              jobs: [for (final j in jobs) TaskView.fromJson(j)],
+            ),
           );
+        case AlphaControlProjection(
+          :final sessionId,
+          :final seq,
+          :final changes,
+        ):
+          // dsh 0.2.2-alpha.2 起一帧携带同一事件改动的全部键:逐键下发
+          // (同 seq),下游按键整值收敛 —— 与旧「一帧一键、同 seq 多帧」
+          // 的可观测行为等价。
+          for (final change in changes) {
+            _emitProjection(
+              sessionId: sessionId,
+              key: change.key,
+              value: change.value,
+              seq: seq,
+            );
+          }
       }
     } on Object catch (e) {
       _onProtocolError(CarrierError('control synth: ' + e.toString()));
@@ -779,12 +971,14 @@ class _LiveGeneration {
     required Object? value,
     required int seq,
   }) {
-    _emitMux(MuxFrameSessionProjection(
-      sessionId: sessionId,
-      key: key,
-      value: value,
-      seq: seq,
-    ));
+    _emitMux(
+      MuxFrameSessionProjection(
+        sessionId: sessionId,
+        key: key,
+        value: value,
+        seq: seq,
+      ),
+    );
     if (key != 'inbox' || value is! Map<String, dynamic>) return;
     final items = <Map<String, dynamic>>[
       ..._inboxItems(value['next-turn'], 'queued'),
@@ -793,12 +987,19 @@ class _LiveGeneration {
     _emitMux(MuxFrameSessionQueue(sessionId: sessionId, items: items));
   }
 
-  static List<Map<String, dynamic>> _inboxItems(Object? list, String placement) {
+  static List<Map<String, dynamic>> _inboxItems(
+    Object? list,
+    String placement,
+  ) {
     if (list is! List) return const [];
     return [
       for (final m in list)
         if (m is Map<String, dynamic> && m['id'] is String)
-          <String, dynamic>{'id': m['id'], 'placement': placement, 'message': m},
+          <String, dynamic>{
+            'id': m['id'],
+            'placement': placement,
+            'message': m,
+          },
     ];
   }
 

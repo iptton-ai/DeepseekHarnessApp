@@ -33,3 +33,7 @@ linter:
 analyzer:
   exclude:
     - third_party/**
+    # 软著登记用的源码冻结副本(2026-10-24 生成,PDF 已出件):按提交时刻的
+    # lib 原样拷贝且 import 真实包 —— 包的 API 演进后它必然失配,属生成物
+    # 不追主仓 lint 基线(同 third_party 理由),不随代码演进重生成。
+    - register/**

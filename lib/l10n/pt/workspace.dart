@@ -49,10 +49,9 @@ class WorkspacePt implements WorkspaceL10n {
   String get deleteAction => 'Eliminar';
 
   @override
-  String subagentsRunningTooltip(int count) =>
-      count == 1
-          ? '$count subagente em execução'
-          : '$count subagentes em execução';
+  String subagentsRunningTooltip(int count) => count == 1
+      ? '$count subagente em execução'
+      : '$count subagentes em execução';
 
   @override
   String get collapse => 'Recolher';
@@ -113,6 +112,6 @@ class WorkspacePt implements WorkspaceL10n {
   @override
   String get noJobs => 'Sem tarefas em segundo plano';
   @override
-  String get loadFailedSessions => 'A lista de sessões está temporariamente indisponível';
-
+  String get loadFailedSessions =>
+      'A lista de sessões está temporariamente indisponível';
 }

@@ -65,7 +65,7 @@ class _WindowedHost with AlphaMuxServer {
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
     if (await handleAlphaCommon(req)) return;
-    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+    if (req.method == 'POST' && path == '/api/models/catalog') {
       await handleProbe(req);
       return;
     }

@@ -4,10 +4,17 @@
 // - 能力探测:404 → missing(入口隐藏,本代际不重探);瞬态 500 →
 //   error(入口可见,可重试);refresh 成功回 ready;
 // - 事件触发:team/* 日志事件 → 防抖重拉;非 team 事件不触发;
-// - createTask/updateTask wire 形状与业务信封({ok,value}|{ok:false,
-//   error:team-task-conflict});冲突回执 conflict 位 + 自动重拉;
+// - 0.1.7-alpha.2:任务板只读(Remote 仅 view;createTask/updateTask 已
+//   退役,假主机同步 404);
+// - 0.2.1-rc.2 起(含 0.3.0):agentTeam 投影 = {enabled, tasks, failure?},
+//   members 已移除;任务滤 deleted 墓碑、ownerName 缺席回退 ownerId(假主机
+//   默认发 0.3.0 形态,rc.1 旧形状按测试显式切换);
+// - 0.3.0 模式开关:投影在场即 ready(enabled=false 不再视同缺席 → 入口
+//   即开启入口);setEnabled 走 agentTeams/setEnabled {args:{agentId,enabled}}
+//   并权威重拉;子会话焦点/无 enabled 键的旧形状不出开关;failure 透传;
+//   conversationStarted 由 modelSelection.lastUsed 决定;
 // - setFocus 换 root:旧快照失效并重新探测。
-// 模式:自建最小假主机(describe + 3 个 agentTeams 端点 + mux 流),
+// 模式:自建最小假主机(describe + agentTeams/view + mux 流),
 // 镜像真实路由形状;SessionStoreView 用持有真 SessionLog 的假实现。
 import 'dart:async';
 import 'dart:convert';
@@ -40,14 +47,30 @@ class _FakeHost with AlphaMuxServer {
   List<Map<String, dynamic>> members = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> tasks = <Map<String, dynamic>>[];
 
-  /// 下一次 createTask/updateTask 的业务失败信封(null = 成功)。
-  Map<String, dynamic>? nextMutationError;
-
   /// 接下来 N 次 view 返回 500(载波故障注入)。
   int viewFailTimes = 0;
   int viewRequests = 0;
   Map<String, dynamic>? lastViewArgs;
-  Map<String, dynamic>? lastMutationArgs;
+
+  /// 0.2.1 形态:agentTeams/view 退役(404),数据走 session/projections
+  /// 的 agentTeam 投影。
+  bool viewRetired = false;
+  bool projectionHasTeam = true;
+  /// agentTeam.enabled 的下发值:null = 不带该键(0.2.1-rc.1 旧形状)。
+  bool? projectionEnabled = true;
+  /// 仅 0.2.1-rc.1 旧形状下发 members;空 = 不带该键(0.2.1-rc.2+ 形态)。
+  List<Map<String, dynamic>> projectionMembers = <Map<String, dynamic>>[];
+  int projectionRequests = 0;
+  Map<String, dynamic>? lastProjectionArgs;
+
+  /// agentTeams/setEnabled(0.3.0 唯一 agentTeams 端点;view 未退役的旧
+  /// 宿主没有它 → 404)。
+  int setEnabledRequests = 0;
+  Map<String, dynamic>? lastSetEnabledArgs;
+  int setEnabledFailTimes = 0;
+
+  /// 投影 agentTeam.failure(任务记录无效)。
+  String? projectionFailure;
 
   Uri get baseUri => Uri.parse('http://127.0.0.1:${_server.port}');
 
@@ -62,7 +85,7 @@ class _FakeHost with AlphaMuxServer {
     final path = req.uri.path;
     // cookie 铸造链路 + remote.mux WS($events ready 等内建端点)。
     if (await handleAlphaCommon(req)) return;
-    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+    if (req.method == 'POST' && path == '/api/models/catalog') {
       await handleProbe(req);
       return;
     }
@@ -78,7 +101,7 @@ class _FakeHost with AlphaMuxServer {
         await req.response.close();
         return;
       }
-      if (!teamEnabled) {
+      if (!teamEnabled || viewRetired) {
         req.response.statusCode = 404;
         await req.response.close();
         return;
@@ -89,58 +112,51 @@ class _FakeHost with AlphaMuxServer {
       });
       return;
     }
-    if (req.method == 'POST' &&
-        (path == '/api/agentTeams/createTask' ||
-            path == '/api/agentTeams/updateTask')) {
+    if (req.method == 'POST' && path == '/api/session/projections') {
+      projectionRequests += 1;
       final envelope = await _readJson(req);
-      lastMutationArgs =
+      lastProjectionArgs =
           (envelope['payload'] as Map<String, dynamic>)['args'] as Map<String, dynamic>?;
-      if (!teamEnabled) {
+      await _respond(req, envelope['rpcId'], <String, dynamic>{
+        'asOfSeq': 10,
+        'kind': 'sequenced',
+        'values': <String, dynamic>{
+          if (projectionHasTeam)
+            'agentTeam': <String, dynamic>{
+              if (projectionEnabled != null) 'enabled': projectionEnabled,
+              if (projectionMembers.isNotEmpty) 'members': projectionMembers,
+              if (projectionFailure != null) 'failure': projectionFailure,
+              'tasks': tasks,
+            },
+        },
+      });
+      return;
+    }
+    if (req.method == 'POST' && path == '/api/agentTeams/setEnabled') {
+      final envelope = await _readJson(req);
+      // 旧宿主(0.1.5~0.1.7 view 在册)没有 setEnabled。
+      if (!viewRetired) {
         req.response.statusCode = 404;
         await req.response.close();
         return;
       }
-      final failure = nextMutationError;
-      if (failure != null) {
-        nextMutationError = null;
-        await _respond(req, envelope['rpcId'], failure);
+      setEnabledRequests += 1;
+      lastSetEnabledArgs =
+          (envelope['payload'] as Map<String, dynamic>)['args'] as Map<String, dynamic>?;
+      if (setEnabledFailTimes > 0) {
+        setEnabledFailTimes -= 1;
+        req.response.statusCode = 500;
+        req.response.write('boom');
+        await req.response.close();
         return;
       }
-      final request =
-          (lastMutationArgs!['request'] as Map<String, dynamic>? ?? const {});
-      if (path.endsWith('/createTask')) {
-        await _respond(req, envelope['rpcId'], {
-          'ok': true,
-          'value': {
-            'id': 'task-1',
-            'revision': 1,
-            'subject': request['subject'],
-            'description': request['description'] ?? '',
-            'status': 'pending',
-            'blockedBy': request['blockedBy'] ?? <String>[],
-            'writeScopes': request['writeScopes'] ?? <String>[],
-            'ready': true,
-            'writeScopeWarnings': <String>[],
-          },
-        });
-      } else {
-        await _respond(req, envelope['rpcId'], {
-          'ok': true,
-          'value': {
-            'id': request['taskId'],
-            'revision': ((request['expectedRevision'] as num?) ?? 0) + 1,
-            'subject': 't',
-            'description': '',
-            'status': 'completed',
-            'blockedBy': <String>[],
-            'writeScopes': <String>[],
-            'ready': true,
-            'writeScopeWarnings': <String>[],
-          },
-        });
-      }
+      // 写入落地:投影的 enabled 随之翻转(权威重拉应读到新值)。
+      projectionEnabled = lastSetEnabledArgs?['enabled'] as bool?;
+      await _respond(req, envelope['rpcId'], <String, dynamic>{});
       return;
     }
+    // 0.1.7-alpha.2:agentTeams/createTask|updateTask 已从 Remote API 退役
+    // (任务板只读)——假主机同步退役,未知端点一律 404。
     req.response.statusCode = 404;
     await req.response.close();
   }
@@ -306,15 +322,20 @@ void main() {
     });
 
     test('404 → missing:入口隐藏且本代际不重探', () async {
+      // 宿主无团队能力:view 404 + 投影源同样无 agentTeam 键
+      // (0.1.5/0.1.6 老宿主则连 session/projections 端点都 404,殊途同归)。
       host.teamEnabled = false;
+      host.projectionHasTeam = false;
       store.setFocus('root-a');
       await store.refresh();
       expect(store.snapshot.phase, TeamLoadPhase.missing);
       expect(store.snapshot.entryVisible, isFalse);
       final after = host.viewRequests;
+      final projectionsAfter = host.projectionRequests;
       store.setFocus('root-a');
       await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(host.viewRequests, after);
+      expect(host.projectionRequests, projectionsAfter);
     });
 
     test('载波故障 → error(入口可见,可重试)→ 重试回 ready', () async {
@@ -456,53 +477,6 @@ void main() {
       expect(emissions, 0, reason: '零变化不广播');
     });
 
-    test('createTask:wire 形状 agent+request,成功后自动重拉', () async {
-      store.setFocus('root-a');
-      await store.refresh();
-      final before = host.viewRequests;
-      final result = await store.createTask(
-        subject: 'fix it',
-        description: 'now',
-        blockedBy: const ['task-0'],
-        writeScopes: const ['src/'],
-      );
-      expect(result.ok, isTrue);
-      expect(host.lastMutationArgs, {
-        'agentId': 'root-a',
-        'request': {
-          'subject': 'fix it',
-          'description': 'now',
-          'blockedBy': ['task-0'],
-          'writeScopes': ['src/'],
-        },
-      });
-      // 写成功 → 权威重拉(view 计数推进)。
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      expect(host.viewRequests, greaterThan(before));
-    });
-
-    test('updateTask CAS 冲突:conflict 回执 + 自动重拉', () async {
-      store.setFocus('root-a');
-      await store.refresh();
-      host.nextMutationError = {
-        'ok': false,
-        'error': {
-          'code': 'team-task-conflict',
-          'message': 'stale revision',
-        },
-      };
-      final result = await store.updateTask(
-        'task-1',
-        expectedRevision: 7,
-        action: 'complete',
-      );
-      expect(result.ok, isFalse);
-      expect(result.conflict, isTrue);
-      expect(host.lastMutationArgs!['agentId'], 'root-a');
-      expect((host.lastMutationArgs!['request']
-          as Map<String, dynamic>)['expectedRevision'], 7);
-    });
-
     test('setFocus 换 root:旧快照失效并重新探测新团队', () async {
       host.members = [_memberRow(id: 'root-a', name: 'lead', role: 'lead')];
       store.setFocus('root-a');
@@ -528,6 +502,296 @@ void main() {
       store.setFocus('root-a');
       await store.refresh();
       expect(store.snapshot.runningCount, 2);
+    });
+
+    // ── 0.2.1-rc.1:agentTeams/view 退役 → session/projections 投影源 ──
+
+    test('view 404 → 投影源回退:phase→status 映射 + wire 形状', () async {
+      host.viewRetired = true;
+      // 0.2.1-rc.1 旧形状:无 enabled 键、带 members(phase 生命周期)。
+      host.projectionEnabled = null;
+      host.projectionMembers = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'root-a',
+          'name': 'lead',
+          'role': 'lead',
+          'phase': 'active',
+        },
+        <String, dynamic>{
+          'id': 'c1',
+          'name': 'coder',
+          'role': 'teammate',
+          'phase': 'failed',
+          'error': 'provider exploded',
+        },
+        <String, dynamic>{
+          'id': 'c2',
+          'name': 'provisioner',
+          'role': 'teammate',
+          'phase': 'provisioning',
+        },
+      ];
+      host.tasks = <Map<String, dynamic>>[_taskRow(status: 'in_progress')];
+      store.setFocus('root-a');
+      final snap = await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      expect(snap.members.length, 3);
+      // phase=active 无本地 running → idle;failed/provisioning 终态落位。
+      expect(snap.members[0].status, kMemberIdle);
+      expect(snap.members[0].isLead, isTrue);
+      expect(snap.members[1].status, kMemberFailed);
+      expect(snap.members[1].diagnostics, <String>['provider exploded']);
+      expect(snap.members[2].status, kMemberProvisioning);
+      expect(snap.tasks.single.inProgress, isTrue);
+      // 先试过一次 view(404 触发锁存),再走投影。
+      expect(host.viewRequests, 1);
+      expect(host.projectionRequests, 1);
+      expect(host.lastProjectionArgs, <String, dynamic>{
+        'request': <String, dynamic>{'sessionId': 'root-a'},
+      });
+    });
+
+    test('投影缺席 → missing:入口隐藏(0.1.5/0.1.6 无 profile 宿主同款)', () async {
+      host.viewRetired = true;
+      host.projectionHasTeam = false;
+      store.setFocus('root-a');
+      final snap = await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.missing)
+          .timeout(const Duration(seconds: 3));
+      expect(snap.entryVisible, isFalse);
+      expect(host.viewRequests, 1);
+      expect(host.projectionRequests, 1);
+    });
+
+    test('viewRetired 锁存:后续刷新直接走投影,不再白付 404', () async {
+      host.viewRetired = true;
+      host.projectionEnabled = null; // rc.1 旧形状(带 members)
+      host.projectionMembers = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'root-a',
+          'name': 'lead',
+          'role': 'lead',
+          'phase': 'active',
+        },
+      ];
+      store.setFocus('root-a');
+      await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      expect(host.viewRequests, 1);
+      expect(host.projectionRequests, 1);
+
+      await store.refresh();
+      await Future<void>.delayed(Duration.zero);
+      expect(host.viewRequests, 1, reason: '锁存后不再打 view');
+      expect(host.projectionRequests, 2);
+    });
+
+    test('投影 phase=active:行内 running 翻转在重拉后保留(投影不含轮次活动)', () async {
+      host.viewRetired = true;
+      host.projectionEnabled = null; // rc.1 旧形状(带 members)
+      host.projectionMembers = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'root-a',
+          'name': 'lead',
+          'role': 'lead',
+          'phase': 'active',
+        },
+        <String, dynamic>{
+          'id': 'c1',
+          'name': 'coder',
+          'role': 'teammate',
+          'phase': 'active',
+        },
+      ];
+      store.setFocus('root-a');
+      await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+
+      host.pushLegacyHostFrame({
+        'type': 'host/session-status',
+        'sessionId': 'c1',
+        'running': true,
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(store.snapshot.members.last.status, 'running');
+
+      // 投影重拉(phase 仍 active):running 是行内维护的轮次活动,不回退。
+      await store.refresh();
+      await Future<void>.delayed(Duration.zero);
+      expect(store.snapshot.members.last.status, 'running');
+    });
+
+    // ── 0.3.0-rc.2(0.2.1-rc.2 起的现行形态):{enabled, tasks},无 members ──
+
+    test('0.3.0 形态:enabled=true 且无 members → ready(空 roster)+ 任务板', () async {
+      host.viewRetired = true;
+      host.tasks = <Map<String, dynamic>>[_taskRow(status: 'in_progress')];
+      store.setFocus('root-a');
+      final snap = await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      expect(snap.entryVisible, isTrue);
+      // 成员归子代理导航:面板只显示任务(空 roster 时成员区自然隐藏)。
+      expect(snap.members, isEmpty);
+      expect(snap.runningCount, 0);
+      expect(snap.tasks.single.inProgress, isTrue);
+      expect(host.projectionRequests, 1);
+    });
+
+    test('0.3.0 形态:enabled=false(Team 模式关)→ ready + 入口可见(开启入口)+ 开关可用', () async {
+      host.viewRetired = true;
+      host.projectionEnabled = false;
+      store.setFocus('root-a');
+      final snap = await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      // web 0.3.0 TeamModeToggle:投影在场即出「智能体团队协作 关闭」行 ——
+      // 用户由此才能开启;此前把关闭当缺席隐藏,新会话永远看不到入口。
+      expect(snap.entryVisible, isTrue);
+      expect(snap.enabled, isFalse);
+      expect(snap.modeToggleAvailable, isTrue);
+      expect(snap.failure, isNull);
+      // 任务板语义由 UI 按 enabled 决定(web teamActivities 对 !enabled
+      // 返回空);快照本身仍携带保存的非删除任务。
+      expect(snap.tasks, isEmpty);
+    });
+
+    test('team/task 事件触发重拉:模式打开且任务落地后快照自愈', () async {
+      host.viewRetired = true;
+      host.projectionEnabled = true;
+      host.tasks = <Map<String, dynamic>>[_taskRow()];
+      store.setFocus('root-a');
+      // 首拉后由事件触发重拉;这里直接走 refresh 验证自愈路径。
+      await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      await store.refresh();
+      final snap = store.snapshot;
+      expect(snap.enabled, isTrue);
+      expect(snap.tasks, hasLength(1));
+    });
+
+    test('setEnabled:wire {args:{agentId,enabled}} + 成功后权威重拉翻转开关', () async {
+      host.viewRetired = true;
+      host.projectionEnabled = false;
+      store.setFocus('root-a');
+      await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      expect(store.snapshot.enabled, isFalse);
+      final before = host.projectionRequests;
+      await store.setEnabled(true);
+      expect(host.setEnabledRequests, 1);
+      expect(host.lastSetEnabledArgs,
+          <String, dynamic>{'agentId': 'root-a', 'enabled': true});
+      // 写后权威重拉:投影读到新值,快照翻转并广播。
+      expect(host.projectionRequests, before + 1);
+      expect(store.snapshot.enabled, isTrue);
+      expect(store.snapshot.modeToggleAvailable, isTrue);
+      // 关闭同款。
+      await store.setEnabled(false);
+      expect(store.snapshot.enabled, isFalse);
+      expect(host.lastSetEnabledArgs,
+          <String, dynamic>{'agentId': 'root-a', 'enabled': false});
+    });
+
+    test('setEnabled 失败上抛(写操作不自动重发),快照不变', () async {
+      host.viewRetired = true;
+      store.setFocus('root-a');
+      await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      host.setEnabledFailTimes = 1;
+      await expectLater(store.setEnabled(false), throwsA(isA<Object>()));
+      expect(host.setEnabledRequests, 1);
+      expect(store.snapshot.enabled, isTrue, reason: '失败不做乐观假翻');
+    });
+
+    test('子会话焦点:开关不可用(web TeamModeToggle 对子会话返回 null)', () async {
+      host.viewRetired = true;
+      sessions.rows = <SessionSummary>[
+        _summary('root-a'),
+        _summary('child-a', parent: 'root-a'),
+      ];
+      store.setFocus('child-a');
+      final snap = await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      // 团队仍按 root 取数(rootOf 上溯),但模式开关不出。
+      expect(snap.rootSessionId, 'root-a');
+      expect(snap.modeToggleAvailable, isFalse);
+      expect(snap.enabled, isTrue);
+    });
+
+    test('旧形状(无 enabled 键)/旧宿主 view:无模式开关', () async {
+      // 0.2.1-rc.1 投影形状。
+      host.viewRetired = true;
+      host.projectionEnabled = null;
+      store.setFocus('root-a');
+      final snap = await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      expect(snap.enabled, isTrue);
+      expect(snap.modeToggleAvailable, isFalse);
+    });
+
+    test('旧宿主(view 在册)调用 setEnabled → 端点 404 上抛', () async {
+      store.setFocus('root-a');
+      await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      await expectLater(store.setEnabled(false), throwsA(isA<CarrierError>()));
+      expect(host.setEnabledRequests, 0);
+    });
+
+    test('failure 透传(任务记录无效);conversationStarted 由 modelSelection 决定', () async {
+      host.viewRetired = true;
+      host.projectionFailure = 'tasks[3]: status is not a known value';
+      store.setFocus('root-a');
+      final snap = await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      expect(snap.failure, 'tasks[3]: status is not a known value');
+      expect(store.conversationStarted, isFalse);
+      // 对话开始后(modelSelection.lastUsed 由 follow 投影帧落进会话日志)
+      // → 关闭前需确认。TeamStore 不写日志投影,这里直接落日志模拟。
+      sessions.log.projections['modelSelection'] = <String, dynamic>{
+        'lastUsed': <String, dynamic>{'provider': 'p', 'model': 'm'},
+        'next': null,
+      };
+      expect(store.conversationStarted, isTrue);
+    });
+
+    test('0.3.0 形态:deleted 墓碑不入面板;ownerName 缺席回退 ownerId', () async {
+      host.viewRetired = true;
+      host.tasks = <Map<String, dynamic>>[
+        // 历史记录:只有会话 id(0.2.2-alpha.3 前指派)。
+        <String, dynamic>{
+          ..._taskRow(id: 't1', status: 'in_progress'),
+          'ownerName': null,
+          'ownerId': 'ses_child_1',
+        },
+        // 新指派:带代理名 + 会话 id。
+        <String, dynamic>{
+          ..._taskRow(id: 't2', status: 'completed'),
+          'ownerName': 'reviewer',
+          'ownerId': 'ses_child_2',
+        },
+        // 墓碑:web visibleTasks 同款过滤。
+        <String, dynamic>{..._taskRow(id: 't3'), 'status': 'deleted'},
+      ];
+      store.setFocus('root-a');
+      final snap = await store.snapshots
+          .firstWhere((s) => s.phase == TeamLoadPhase.ready)
+          .timeout(const Duration(seconds: 3));
+      expect(snap.tasks.map((t) => t.id).toList(), <String>['t1', 't2']);
+      expect(snap.tasks[0].ownerName, isNull);
+      expect(snap.tasks[0].ownerId, 'ses_child_1');
+      expect(snap.tasks[1].ownerName, 'reviewer');
+      expect(snap.tasks[1].ownerId, 'ses_child_2');
     });
   });
 }

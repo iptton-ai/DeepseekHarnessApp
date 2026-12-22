@@ -1,0 +1,1156 @@
+{
+  "module": "plugin-market",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "pluginMarket/listIndexes:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "description": "Market title from the last successful read.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "en": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "en"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "en": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "en"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "error": {
+            "description": "Failure message of the last read when it failed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pluginMarket/readEntryDetail:url": {
+      "type": "string"
+    },
+    "pluginMarket/readEntryDetail:name": {
+      "type": "string"
+    },
+    "pluginMarket/readEntryDetail:version": {
+      "type": "string"
+    },
+    "pluginMarket/readEntryDetail:language": {
+      "type": "string"
+    },
+    "pluginMarket/readEntryDetail:options": {
+      "anyOf": [
+        {},
+        {
+          "type": "object",
+          "properties": {
+            "refresh": {
+              "type": "boolean"
+            },
+            "npmFileSources": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "jsdelivr"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unpkg"
+                  },
+                  {
+                    "type": "string",
+                    "const": "npmmirror"
+                  }
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PluginMarketReadEntryDetailArgs": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {},
+            {
+              "type": "object",
+              "properties": {
+                "refresh": {
+                  "type": "boolean"
+                },
+                "npmFileSources": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "jsdelivr"
+                      },
+                      {
+                        "type": "string",
+                        "const": "unpkg"
+                      },
+                      {
+                        "type": "string",
+                        "const": "npmmirror"
+                      }
+                    ]
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "language",
+        "name",
+        "options",
+        "url",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "PluginDetail": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "found"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "locale"
+                },
+                {
+                  "type": "string",
+                  "const": "readme"
+                },
+                {
+                  "type": "string",
+                  "const": "repository"
+                }
+              ]
+            },
+            "markdown": {
+              "description": "Markdown text, decoded as UTF-8.",
+              "type": "string"
+            },
+            "document": {
+              "description": "Relative image paths of the document resolve beside it through `GET /api/plugin-market/detail-file`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "origin",
+            "markdown",
+            "document"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "none"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "pluginMarket/search:url": {
+      "type": "string"
+    },
+    "MarketQuery": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "Fuzzy text matched against the package name, author, keywords, and every language of the title, description, and category and label titles. Every word must match a word in some field, as a prefix or within an edit distance of at most 2. Text without letters or digits matches every plugin.",
+          "type": "string"
+        },
+        "category": {
+          "description": "Category id the plugin must have.",
+          "type": "string"
+        },
+        "labels": {
+          "description": "Label ids the plugin must all have.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sort": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "index"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "relevance"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "published"
+                },
+                "direction": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "asc"
+                    },
+                    {
+                      "type": "string",
+                      "const": "desc"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "direction"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "key"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "direction": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "asc"
+                    },
+                    {
+                      "type": "string",
+                      "const": "desc"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "direction"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "offset": {
+          "description": "Number of matching plugins to skip; a non-negative integer.",
+          "type": "number"
+        },
+        "limit": {
+          "description": "Largest number of plugins returned; an integer from 1 to 100.",
+          "type": "number"
+        },
+        "refresh": {
+          "description": "Fetch again instead of using a cached document.",
+          "type": "boolean"
+        },
+        "fetchedAt": {
+          "description": "`fetchedAt` of an earlier page: answer from that document while it is still cached, even after `cacheTtlMs`, so later pages continue the same results. Without `refresh`, a replaced document is answered as without this field.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "sort",
+        "offset",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "PluginMarketSearchArgs": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "Fuzzy text matched against the package name, author, keywords, and every language of the title, description, and category and label titles. Every word must match a word in some field, as a prefix or within an edit distance of at most 2. Text without letters or digits matches every plugin.",
+              "type": "string"
+            },
+            "category": {
+              "description": "Category id the plugin must have.",
+              "type": "string"
+            },
+            "labels": {
+              "description": "Label ids the plugin must all have.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "sort": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "index"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "relevance"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "published"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "asc"
+                        },
+                        {
+                          "type": "string",
+                          "const": "desc"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "direction"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "key"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "asc"
+                        },
+                        {
+                          "type": "string",
+                          "const": "desc"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "direction"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "offset": {
+              "description": "Number of matching plugins to skip; a non-negative integer.",
+              "type": "number"
+            },
+            "limit": {
+              "description": "Largest number of plugins returned; an integer from 1 to 100.",
+              "type": "number"
+            },
+            "refresh": {
+              "description": "Fetch again instead of using a cached document.",
+              "type": "boolean"
+            },
+            "fetchedAt": {
+              "description": "`fetchedAt` of an earlier page: answer from that document while it is still cached, even after `cacheTtlMs`, so later pages continue the same results. Without `refresh`, a replaced document is answered as without this field.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "sort",
+            "offset",
+            "limit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "query",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "MarketSearchResult": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "allOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "allOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "categories": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "labels": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "sortKeys": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "order": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "asc"
+                      },
+                      {
+                        "type": "string",
+                        "const": "desc"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "title",
+                  "order"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "categories",
+            "labels",
+            "sortKeys"
+          ],
+          "additionalProperties": false
+        },
+        "fetchedAt": {
+          "description": "Fetch time of the document answering this page, in Unix milliseconds; a different value means a different document.",
+          "type": "number"
+        },
+        "entries": {
+          "description": "Matching plugins of this page, in result order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "versions": {
+                "description": "Non-empty, in descending SemVer precedence.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "install": {
+                      "type": "object",
+                      "properties": {
+                        "spec": {
+                          "description": "Install spec accepted by `pnpm add`.",
+                          "type": "string"
+                        },
+                        "registry": {
+                          "description": "Registry to ask first; absent means the installing client's configured registry.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "spec"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "compatibility": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "compatible": {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "compatible"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "compatible": {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            "runtimeVersion": {
+                              "type": "string"
+                            },
+                            "requirements": {
+                              "description": "The unmet requirement, keyed `engines.dsh`.",
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            "exempted": {
+                              "description": "Whether the profile holds a version exemption for this exact package and runtime version.",
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "compatible",
+                            "runtimeVersion",
+                            "requirements",
+                            "exempted"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "update": {
+                      "description": "Whether `pluginManager.updateBundle` accepts this version for the installed copy: the copy came from a Git commit (`pluginManager` lists it with `update: 'git'`), this version is newer, and it pins a commit in the same repository and `path:` directory. `compatibility` reports separately whether the running DSH accepts it.",
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "description": "Exact SemVer version, unique within its plugin.",
+                      "type": "string"
+                    },
+                    "publishTimestamp": {
+                      "description": "Publish time of `version` in Unix seconds.",
+                      "type": "number"
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "npm"
+                            },
+                            "registry": {
+                              "description": "http(s) registry URL; absent means the installing client's configured registry.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "git"
+                            },
+                            "url": {
+                              "description": "Canonical https repository URL without credentials, query, or fragment.",
+                              "type": "string"
+                            },
+                            "commit": {
+                              "description": "Lowercase 40-hex-digit commit SHA.",
+                              "type": "string"
+                            },
+                            "path": {
+                              "description": "Relative POSIX package directory; absent means the repository root.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "url",
+                            "commit"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "engines": {
+                      "type": "object",
+                      "properties": {
+                        "dsh": {
+                          "description": "SemVer range of DSH versions the version runs on; absent means any DSH version.",
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "install",
+                    "compatibility",
+                    "update",
+                    "version",
+                    "publishTimestamp",
+                    "source",
+                    "engines"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "defaultVersion": {
+                "description": "The version installed by default: the highest compatible version without a prerelease tag, or the highest compatible prerelease when the plugin lists no version without one. Absent when no such version is compatible.",
+                "type": "string"
+              },
+              "installation": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "not-installed"
+                      },
+                      {
+                        "type": "string",
+                        "const": "installed"
+                      },
+                      {
+                        "type": "string",
+                        "const": "update-available"
+                      },
+                      {
+                        "type": "string",
+                        "const": "different-version"
+                      },
+                      {
+                        "type": "string",
+                        "const": "provided"
+                      }
+                    ]
+                  },
+                  "installedVersion": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "en"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "en"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "name": {
+                "description": "npm package name, unique within its index.",
+                "type": "string"
+              },
+              "icon": {
+                "description": "Base64 `data:` URL or absolute URL; a relative index reference is already resolved against the index URL.",
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "homepage": {
+                "description": "Absolute http(s) URL of a page about the plugin.",
+                "type": "string"
+              },
+              "repository": {
+                "description": "Web page of the plugin's source repository and its package directory; display only.",
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "description": "Absolute http(s) URL of the repository's web page, without credentials, query, or fragment.",
+                    "type": "string"
+                  },
+                  "directory": {
+                    "description": "Relative POSIX directory of the package inside the repository; absent means the repository root.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "metadata": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string"
+                  },
+                  "keywords": {
+                    "description": "Free-form strings, conventionally from package keywords; absent or null input becomes an empty array.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "sortKeys": {
+                    "description": "Unavailable values (absent or null in JSON) are omitted; zero remains a measured value.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "required": [
+                  "keywords",
+                  "labels",
+                  "sortKeys"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "versions",
+              "installation",
+              "name",
+              "metadata"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "description": "Number of matching plugins across all pages.",
+          "type": "number"
+        },
+        "nextOffset": {
+          "description": "`offset` of the next page, or null after the last.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "url",
+        "title",
+        "metadata",
+        "fetchedAt",
+        "entries",
+        "total",
+        "nextOffset"
+      ],
+      "additionalProperties": false
+    },
+    "pluginMarket/setIndexes:urls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "PluginMarketSetIndexesArgs": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "urls"
+      ],
+      "additionalProperties": false
+    },
+    "pluginMarket/setIndexes:result": {}
+  }
+}

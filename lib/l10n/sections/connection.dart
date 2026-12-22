@@ -152,9 +152,6 @@ abstract class ConnectionL10n {
   /// 连接建立失败(zh:「无法连接 $authority: $detail」)。
   String unreachable(String authority, String detail);
 
-  /// 连接中断(zh:「连接中断: $detail」)。
-  String connectionInterrupted(String detail);
-
   /// TLS 握手失败(zh:「TLS 握手失败: $detail」)。
   String tlsHandshakeFailed(String detail);
 
@@ -163,18 +160,6 @@ abstract class ConnectionL10n {
 
   /// 网关响应缺少令牌。
   String get gatewayMissingToken;
-
-  /// 密码登录被拒(401)。
-  String get wrongPassword;
-
-  /// 网关未开启密码登录(403)。
-  String get passwordLoginDisabled;
-
-  /// 登录限速(409)。
-  String get tooManyAttempts;
-
-  /// 其他 HTTP 状态(zh:「网关错误 (HTTP $status)」)。
-  String gatewayHttpError(int status);
 
   /// 配对端点响应不是 JSON 对象。
   String get gatewayNotJsonObject;

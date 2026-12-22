@@ -37,12 +37,10 @@ class SettingsDa implements SettingsL10n {
   String get noProviders => 'Ingen tilgængelige udbydere';
 
   @override
-  String reloadFailed(String detail) =>
-      'Opdatering mislykkedes: $detail';
+  String reloadFailed(String detail) => 'Opdatering mislykkedes: $detail';
 
   @override
-  String operationFailed(String detail) =>
-      'Handlingen mislykkedes: $detail';
+  String operationFailed(String detail) => 'Handlingen mislykkedes: $detail';
 
   @override
   String get conflictReloaded =>
@@ -76,8 +74,7 @@ class SettingsDa implements SettingsL10n {
   String deviceNameWithValue(String value) => 'Enhedsnavn · $value';
 
   @override
-  String get deviceNameSubtitle =>
-      'Vises for computeren under parring';
+  String get deviceNameSubtitle => 'Vises for computeren under parring';
 
   @override
   String get connected => 'Forbundet';
@@ -86,8 +83,7 @@ class SettingsDa implements SettingsL10n {
   String connectedWith(String machine) => 'Forbundet · $machine';
 
   @override
-  String get connectedSessionsAvailable =>
-      'Forbundet · sessioner tilgængelige';
+  String get connectedSessionsAvailable => 'Forbundet · sessioner tilgængelige';
 
   @override
   String get disconnected => 'Ikke forbundet';
@@ -96,16 +92,13 @@ class SettingsDa implements SettingsL10n {
   String disconnectedWith(String machine) => '$machine · ikke forbundet';
 
   @override
-  String get reconnectingLost =>
-      'Forbindelsen mistet, genopretter automatisk';
+  String get reconnectingLost => 'Forbindelsen mistet, genopretter automatisk';
 
   @override
-  String get dshOnline =>
-      'DSH-tjenesten er online, sessioner tilgængelige';
+  String get dshOnline => 'DSH-tjenesten er online, sessioner tilgængelige';
 
   @override
-  String get tapToSwitchHost =>
-      'Tryk for at skifte til denne vært';
+  String get tapToSwitchHost => 'Tryk for at skifte til denne vært';
 
   @override
   String get reconnect => 'Genopret forbindelse';
@@ -116,7 +109,7 @@ class SettingsDa implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Parringslegitimationen for ”$name” fjernes; den aktuelle forbindelse '
-          'skifter til en anden tilknyttet vært. Dette kan ikke fortrydes.';
+      'skifter til en anden tilknyttet vært. Dette kan ikke fortrydes.';
 
   @override
   String removeHostInactiveBody(String name) =>
@@ -149,33 +142,16 @@ class SettingsDa implements SettingsL10n {
   String get notSet => 'Ikke angivet';
 
   @override
-  String get openConfigFile => 'Åbn konfigurationsfilen';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (åbnes i skrivebordseditoren)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'Ingen konfigurationsfil at åbne på denne vært';
-
-  @override
-  String get openConfigRequested =>
-      'Har anmodet om at åbne konfigurationsfilen';
-
-  @override
-  String get dangerConfirmTitle =>
-      'Risikobekræftelse: fuld adgang';
+  String get dangerConfirmTitle => 'Risikobekræftelse: fuld adgang';
 
   @override
   String get dangerConfirmBody =>
       'Fuld adgang (danger-full-access) giver værktøjerne ubegrænset adgang '
-          'til filsystemet og kommandoudførelse og påvirker alle sessioner, '
-          'der oprettes bagefter. Bekræft, at du forstår og accepterer risikoen.';
+      'til filsystemet og kommandoudførelse og påvirker alle sessioner, '
+      'der oprettes bagefter. Bekræft, at du forstår og accepterer risikoen.';
 
   @override
-  String get dangerConfirmAccept =>
-      'Jeg forstår risikoen, fortsæt';
+  String get dangerConfirmAccept => 'Jeg forstår risikoen, fortsæt';
 
   @override
   String get apiKeyRequired => 'Indtast en API-nøgle';
@@ -188,8 +164,7 @@ class SettingsDa implements SettingsL10n {
   String get keySaved => 'Nøglen er gemt';
 
   @override
-  String get invalidBaseUrl =>
-      'Indtast en gyldig HTTP- eller HTTPS-adresse';
+  String get invalidBaseUrl => 'Indtast en gyldig HTTP- eller HTTPS-adresse';
 
   @override
   String get baseUrlSaved => 'Base URL gemt';
@@ -250,12 +225,10 @@ class SettingsDa implements SettingsL10n {
   String get discovering => 'Henter…';
 
   @override
-  String get discoverModelsAction =>
-      'Hent tilgængelige modeller';
+  String get discoverModelsAction => 'Hent tilgængelige modeller';
 
   @override
-  String discoverFailed(String detail) =>
-      'Hentning mislykkedes: $detail';
+  String discoverFailed(String detail) => 'Hentning mislykkedes: $detail';
 
   @override
   String get discoveredEmpty =>
@@ -278,12 +251,10 @@ class SettingsDa implements SettingsL10n {
   String get providerKeyConfigured => 'Nøglen er konfigureret';
 
   @override
-  String get credentialsMissing =>
-      'Legitimationsoplysninger mangler';
+  String get credentialsMissing => 'Legitimationsoplysninger mangler';
 
   @override
-  String get credentialsNoRef =>
-      'Ingen legitimationsreference';
+  String get credentialsNoRef => 'Ingen legitimationsreference';
 
   @override
   String get semanticCredentialsConfigured =>
@@ -300,7 +271,7 @@ class SettingsDa implements SettingsL10n {
   @override
   String get privilegeNote =>
       'Modeludbydere og generelle indstillinger er kun tilgængelige ved '
-          'skrivebord på samme maskine (loopback) eller godkendt fjernforbindelse';
+      'skrivebord på samme maskine (loopback) eller godkendt fjernforbindelse';
 
   @override
   String get retry => 'Prøv igen';
@@ -343,8 +314,7 @@ class SettingsDa implements SettingsL10n {
   String get deviceNameFieldLabel => 'Enhedsnavn';
 
   @override
-  String get deviceNameHint =>
-      'fx iPhone-Kontoret eller Android-Pixel8';
+  String get deviceNameHint => 'fx iPhone-Kontoret eller Android-Pixel8';
 
   @override
   String get save => 'Gem';
@@ -374,21 +344,20 @@ class SettingsDa implements SettingsL10n {
   @override
   String get welcomeBody =>
       'DshAPP er Flutter-klienten til dsh-skrivebordsgrænssnittet, i to '
-          'former: skrivebord og mobil. Skrivebordet har komplet arbejdsområde- '
-          'og indstillingsfunktionalitet; mobil er touch-optimeret med de mest '
-          'brugte handlinger ét tryk væk — begge former deler samme sessioner '
-          'og konfiguration.';
+      'former: skrivebord og mobil. Skrivebordet har komplet arbejdsområde- '
+      'og indstillingsfunktionalitet; mobil er touch-optimeret med de mest '
+      'brugte handlinger ét tryk væk — begge former deler samme sessioner '
+      'og konfiguration.';
 
   @override
   List<String> get welcomeTags => const <String>[
-        'Skrivebord + mobil',
-        'Sessionssynk',
-        'Touch-optimeret',
-      ];
+    'Skrivebord + mobil',
+    'Sessionssynk',
+    'Touch-optimeret',
+  ];
 
   @override
-  String get connectStepEyebrow =>
-      'Forbindelser – klare og styrede';
+  String get connectStepEyebrow => 'Forbindelser – klare og styrede';
 
   @override
   String get connectStepTitle => 'Forbindelsestyper';
@@ -396,17 +365,17 @@ class SettingsDa implements SettingsL10n {
   @override
   String get connectStepBody =>
       'Loopback- eller godkendte fjernforbindelser giver fuld adgang til '
-          'indstillinger, legitimation og modelkonfiguration. Ugodkendte '
-          'LAN-forbindelser bevarer kernefunktionerne chat, godkendelse og kø; '
-          'privilegerede paneler skjules automatisk. Sørg for, at du stoler på '
-          'værten, før du forbinder.';
+      'indstillinger, legitimation og modelkonfiguration. Ugodkendte '
+      'LAN-forbindelser bevarer kernefunktionerne chat, godkendelse og kø; '
+      'privilegerede paneler skjules automatisk. Sørg for, at du stoler på '
+      'værten, før du forbinder.';
 
   @override
   List<String> get connectStepTags => const <String>[
-        'Loopback · alle funktioner',
-        'Godkendt fjern · alle funktioner',
-        'LAN · kernefunktioner',
-      ];
+    'Loopback · alle funktioner',
+    'Godkendt fjern · alle funktioner',
+    'LAN · kernefunktioner',
+  ];
 
   @override
   String get readyEyebrow => 'Alt er klar';
@@ -417,16 +386,16 @@ class SettingsDa implements SettingsL10n {
   @override
   String get readyBody =>
       'Opret eller vælg en session for at begynde at chatte; skift '
-          'arbejdsområde i sidebjælken, og nå Indstillinger når som helst '
-          'nederst i sidebjælken for at justere udseende, forbindelse og '
-          'modeller. God fornøjelse!';
+      'arbejdsområde i sidebjælken, og nå Indstillinger når som helst '
+      'nederst i sidebjælken for at justere udseende, forbindelse og '
+      'modeller. God fornøjelse!';
 
   @override
   List<String> get readyTags => const <String>[
-        'Vælg session',
-        'Skift arbejdsområde',
-        'Justér når som helst',
-      ];
+    'Vælg session',
+    'Skift arbejdsområde',
+    'Justér når som helst',
+  ];
 
   @override
   String get onboardingBack => 'Tilbage';
@@ -447,8 +416,7 @@ class SettingsDa implements SettingsL10n {
   String get attendLater => 'Senere';
 
   @override
-  String get awaitingApprovalAndAnswer =>
-      'Venter på godkendelse og svar';
+  String get awaitingApprovalAndAnswer => 'Venter på godkendelse og svar';
 
   @override
   String get awaitingApproval => 'Venter på godkendelse';
@@ -460,8 +428,7 @@ class SettingsDa implements SettingsL10n {
   String get todoPanelTitle => 'Opgaver';
 
   @override
-  String todoDone(int n) =>
-      n == 1 ? '$n gennemført' : '$n gennemførte';
+  String todoDone(int n) => n == 1 ? '$n gennemført' : '$n gennemførte';
 
   @override
   String todoInProgress(int n) => '$n i gang';
@@ -484,8 +451,7 @@ class SettingsDa implements SettingsL10n {
   String statsToolDuration(String duration) => 'Værktøj $duration';
 
   @override
-  String statsTtftMean(String duration) =>
-      'TTFT-gennemsnit $duration';
+  String statsTtftMean(String duration) => 'TTFT-gennemsnit $duration';
 
   @override
   String statsCacheHit(int percent) => 'Cache-hit $percent %';
@@ -521,4 +487,30 @@ class SettingsDa implements SettingsL10n {
   /// `1 runde` / `3 runder` simpel pluralis.
   static String _count(int n, String one, String many) =>
       n == 1 ? '$n $one' : '$n $many';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Medtag tankeproces og værktøjer';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Når den er slået til, kan valget omfatte tankeprocessen og tekst fra værktøjskald';
+
+  // ---- arbejdstrin-visning ----
+  @override
+  String get transcriptViewTitle => 'Arbejdsdetaljer';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Vælg hvor meget detalje der vises for værktøjskald';
+
+  @override
+  String get transcriptModeCompact => 'Kompakt';
+
+  @override
+  String get transcriptModeStandard => 'Standard';
+
+  @override
+  String get transcriptModeDetailed => 'Detaljeret';
+
+  @override
+  String get transcriptModeVerbose => 'Fuldt udfoldet';
 }

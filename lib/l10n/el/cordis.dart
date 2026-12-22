@@ -54,8 +54,7 @@ class CordisEl implements CordisL10n {
   String get sectionAllPlugins => 'Όλα τα πρόσθετα';
 
   @override
-  String sessionOwnerLine(String shortId) =>
-      'Συνεδρία $shortId';
+  String sessionOwnerLine(String shortId) => 'Συνεδρία $shortId';
 
   @override
   String get emptyInventory =>
@@ -75,8 +74,7 @@ class CordisEl implements CordisL10n {
 
   @override
   String removePluginBody(String pluginId, int versionCount) {
-    final versionWord =
-        versionCount == 1 ? 'έκδοση' : 'εκδόσεις';
+    final versionWord = versionCount == 1 ? 'έκδοση' : 'εκδόσεις';
     return 'Αφαιρεί το $pluginId και όλες τις $versionCount $versionWord. '
         'Η πράξη δεν μπορεί να αναιρεθεί.';
   }
@@ -88,16 +86,14 @@ class CordisEl implements CordisL10n {
   String get cancelAction => 'Ακύρωση';
 
   @override
-  String approvalToast(String name) =>
-      'Το πρόσθετο «$name» ζητά έγκριση';
+  String approvalToast(String name) => 'Το πρόσθετο «$name» ζητά έγκριση';
 
   @override
   String get viewAction => 'Προβολή';
 
   @override
-  String subagentsTotal(int count) => count == 1
-      ? '1 υποπράκτορας'
-      : '$count υποπράκτορες';
+  String subagentsTotal(int count) =>
+      count == 1 ? '1 υποπράκτορας' : '$count υποπράκτορες';
 
   @override
   String subagentsRunning(int count, int running) =>
@@ -118,16 +114,13 @@ class CordisEl implements CordisL10n {
       'γνωστό περιεχόμενο';
 
   @override
-  String get loadingSubagentsRow =>
-      'Φόρτωση υποπρακτόρων…';
+  String get loadingSubagentsRow => 'Φόρτωση υποπρακτόρων…';
 
   @override
-  String get emptySubagentsRow =>
-      'Δεν υπάρχουν υποπράκτορες';
+  String get emptySubagentsRow => 'Δεν υπάρχουν υποπράκτορες';
 
   @override
-  String diagnosticLine(Object reason) =>
-      'Διαγνωστικά ($reason)';
+  String diagnosticLine(Object reason) => 'Διαγνωστικά ($reason)';
 
   @override
   String get diagnosticUnavailableSubtitle =>
@@ -146,31 +139,26 @@ class CordisEl implements CordisL10n {
   String get collapseBranchTooltip => 'Σύμπτυξη';
 
   @override
-  String get expandBranchTooltip =>
-      'Ανάπτυξη υποεπίπεδων';
+  String get expandBranchTooltip => 'Ανάπτυξη υποεπίπεδων';
 
   @override
   String get sentToast => 'Απεστάλη';
 
   @override
-  String get interruptRequestedToast =>
-      'Ζητήθηκε διακοπή';
+  String get interruptRequestedToast => 'Ζητήθηκε διακοπή';
 
   @override
-  String get loadOlderButton =>
-      'Φόρτωση παλαιότερων';
+  String get loadOlderButton => 'Φόρτωση παλαιότερων';
 
   @override
   String partialEventsError(String error) =>
       'Ορισμένα συμβάντα δεν φορτώθηκαν: $error';
 
   @override
-  String get noEventsYet =>
-      'Αυτός ο υποπράκτορας δεν έχει συμβάντα ακόμη';
+  String get noEventsYet => 'Αυτός ο υποπράκτορας δεν έχει συμβάντα ακόμη';
 
   @override
-  String get viewRawEventsButton =>
-      'Προβολή ακατέργαστων συμβάντων';
+  String get viewRawEventsButton => 'Προβολή ακατέργαστων συμβάντων';
 
   @override
   String get rawEventsTitle => 'Ακατέργαστα συμβάντα';
@@ -211,27 +199,22 @@ class CordisEl implements CordisL10n {
       'συνεχίσει';
 
   @override
-  String get continueInputHint =>
-      'Μήνυμα συνέχισης…';
+  String get continueInputHint => 'Μήνυμα συνέχισης…';
 
   @override
   String get sendAction => 'Αποστολή';
 
   @override
-  String get menuTitleCommandsSkills =>
-      'Εντολές και δεξιότητες';
+  String get menuTitleCommandsSkills => 'Εντολές και δεξιότητες';
 
   @override
-  String get menuTitleAll =>
-      'Εντολές, δεξιότητες και πρόσθετα';
+  String get menuTitleAll => 'Εντολές, δεξιότητες και πρόσθετα';
 
   @override
-  String get searchCommandsSkillsHint =>
-      'Αναζήτηση σε εντολές ή δεξιότητες';
+  String get searchCommandsSkillsHint => 'Αναζήτηση σε εντολές ή δεξιότητες';
 
   @override
-  String get searchAllHint =>
-      'Αναζήτηση σε εντολές, δεξιότητες ή πρόσθετα';
+  String get searchAllHint => 'Αναζήτηση σε εντολές, δεξιότητες ή πρόσθετα';
 
   @override
   String loadFailedMessage(String? detail) =>
@@ -247,23 +230,20 @@ class CordisEl implements CordisL10n {
   String get groupPluginsHeader => 'Πρόσθετα';
 
   @override
-  String get emptyNoCommands =>
-      'Δεν υπάρχουν διαθέσιμες εντολές ή δεξιότητες';
+  String get emptyNoCommands => 'Δεν υπάρχουν διαθέσιμες εντολές ή δεξιότητες';
 
   @override
   String get emptyNoMatches => 'Καμία αντιστοιχία';
 
   @override
-  String inputHintSuffix(String hint) =>
-      'Είσοδος: $hint';
+  String inputHintSuffix(String hint) => 'Είσοδος: $hint';
 
   @override
   String get degradedAgentBusy =>
       'Αυτή η συνεδρία δεν παρέχει εντολές (συνεδρία υποπρακτόρου)';
 
   @override
-  String get degradedCatalogPrefix =>
-      'Αποτυχία φόρτωσης καταλόγου εντολών';
+  String get degradedCatalogPrefix => 'Αποτυχία φόρτωσης καταλόγου εντολών';
 
   @override
   String get approvalRespondFailed =>
@@ -279,8 +259,7 @@ class CordisEl implements CordisL10n {
   String get allowOnceAction => 'Να επιτραπεί μία φορά';
 
   @override
-  String get questionFormTitle =>
-      'Ερώτηση του πράκτορα';
+  String get questionFormTitle => 'Ερώτηση του πράκτορα';
 
   @override
   String get laterAction => 'Αργότερα';
@@ -289,32 +268,27 @@ class CordisEl implements CordisL10n {
   String get submitAction => 'Υποβολή';
 
   @override
-  String get customAnswerHint =>
-      'Προσθέστε δική σας απάντηση (προαιρετικό)';
+  String get customAnswerHint => 'Προσθέστε δική σας απάντηση (προαιρετικό)';
 
   @override
-  String queueDockTitle(int count) =>
-      'Μηνύματα σε αναμονή ($count)';
+  String queueDockTitle(int count) => 'Μηνύματα σε αναμονή ($count)';
 
   @override
   String get removeItemTooltip => 'Αφαίρεση';
 
   @override
-  String get steerTooltip =>
-      'Αποστολή ως παρέμβαση';
+  String get steerTooltip => 'Αποστολή ως παρέμβαση';
 
   @override
   String get steerDisabledTooltip =>
       'Οι παρεμβολές επιτρέπονται μόνο κατά την εκτέλεση';
 
   @override
-  String get previewEmptyMessage =>
-      '(κενό περιεχόμενο μηνύματος)';
+  String get previewEmptyMessage => '(κενό περιεχόμενο μηνύματος)';
 
   @override
-  String get previewNonTextMessage =>
-      '(μήνυμα μη κειμένου)';
+  String get previewNonTextMessage => '(μήνυμα μη κειμένου)';
   @override
-  String get degradedSkills => 'Αποτυχία φόρτωσης καταλόγου δεξιοτήτων· μόνο εντολές';
-
+  String get degradedSkills =>
+      'Αποτυχία φόρτωσης καταλόγου δεξιοτήτων· μόνο εντολές';
 }

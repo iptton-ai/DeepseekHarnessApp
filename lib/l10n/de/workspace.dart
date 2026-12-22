@@ -30,8 +30,7 @@ class WorkspaceDe implements WorkspaceL10n {
       count == 1 ? '1 Sitzung' : '$count Sitzungen';
 
   @override
-  String get newSessionInGroupTooltip =>
-      'Neue Sitzung in dieser Gruppe';
+  String get newSessionInGroupTooltip => 'Neue Sitzung in dieser Gruppe';
 
   @override
   String get moreActionsTooltip => 'Weitere Aktionen';
@@ -49,16 +48,14 @@ class WorkspaceDe implements WorkspaceL10n {
   String get deleteAction => 'Löschen';
 
   @override
-  String subagentsRunningTooltip(int count) => count == 1
-      ? '1 Subagent läuft'
-      : '$count Subagenten laufen';
+  String subagentsRunningTooltip(int count) =>
+      count == 1 ? '1 Subagent läuft' : '$count Subagenten laufen';
 
   @override
   String get collapse => 'Einklappen';
 
   @override
-  String expandRemaining(int count) =>
-      '$count weitere anzeigen';
+  String expandRemaining(int count) => '$count weitere anzeigen';
 
   @override
   String get renameWorkspaceTitle => 'Arbeitsbereich umbenennen';
@@ -76,13 +73,12 @@ class WorkspaceDe implements WorkspaceL10n {
   String get cancelAction => 'Abbrechen';
 
   @override
-  String deleteWorkspaceTitle(String name) =>
-      'Arbeitsbereich „$name“ löschen?';
+  String deleteWorkspaceTitle(String name) => 'Arbeitsbereich „$name“ löschen?';
 
   @override
   String get deleteWorkspaceBody =>
       'Sitzungen in diesem Arbeitsbereich werden nicht gelöscht; sie wechseln '
-          'zu Nicht gruppiert.';
+      'zu Nicht gruppiert.';
 
   @override
   String get loadingSessions => 'Sitzungen werden geladen…';
@@ -117,5 +113,4 @@ class WorkspaceDe implements WorkspaceL10n {
   String get noJobs => 'Keine Hintergrundjobs';
   @override
   String get loadFailedSessions => 'Sitzungsliste ist derzeit nicht verfügbar';
-
 }

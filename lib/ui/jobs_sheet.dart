@@ -56,7 +56,7 @@ class _JobsTriggerState extends State<JobsTrigger> {
 
   @override
   Widget build(BuildContext context) {
-    if (_jobs.isEmpty) return const SizedBox.shrink();
+    if (!jobsEntryVisible(_jobs)) return const SizedBox.shrink();
     final badge = widget.store.badgeFor(widget.sessionId);
     return IconButton(
       tooltip: widget.tooltip ?? tr.workspace.jobsTitle,
@@ -76,6 +76,10 @@ class _JobsTriggerState extends State<JobsTrigger> {
     );
   }
 }
+
+/// 后台任务入口证据:该会话有任务(空列表完全零渲染 —— 手机屏幕不被
+/// 无意义控件占用)。入口按钮与标题栏「更多」弹层的任务行共用同一判定。
+bool jobsEntryVisible(List<JobEntry> jobs) => jobs.isNotEmpty;
 
 /// 打开任务弹层(showModalBottomSheet;宽屏居中行为可后调)。
 Future<void> showJobsSheet(

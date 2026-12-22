@@ -71,8 +71,7 @@ class SettingsPt implements SettingsL10n {
   String get deviceNameTitle => 'Nome do dispositivo';
 
   @override
-  String deviceNameWithValue(String value) =>
-      'Nome do dispositivo · $value';
+  String deviceNameWithValue(String value) => 'Nome do dispositivo · $value';
 
   @override
   String get deviceNameSubtitle =>
@@ -94,8 +93,7 @@ class SettingsPt implements SettingsL10n {
   String disconnectedWith(String machine) => '$machine · sem ligação';
 
   @override
-  String get reconnectingLost =>
-      'Ligação perdida, a religar automaticamente';
+  String get reconnectingLost => 'Ligação perdida, a religar automaticamente';
 
   @override
   String get dshOnline => 'Serviço DSH online, sessões disponíveis';
@@ -112,12 +110,12 @@ class SettingsPt implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Irá remover as credenciais de emparelhamento de «$name»; a ligação '
-          'atual passará a outro anfitrião emparelhado. Esta ação não pode ser revertida.';
+      'atual passará a outro anfitrião emparelhado. Esta ação não pode ser revertida.';
 
   @override
   String removeHostInactiveBody(String name) =>
       'Irá remover as credenciais de emparelhamento de «$name». '
-          'Esta ação não pode ser revertida.';
+      'Esta ação não pode ser revertida.';
 
   @override
   String get delete => 'Eliminar';
@@ -146,29 +144,14 @@ class SettingsPt implements SettingsL10n {
   String get notSet => 'Não definido';
 
   @override
-  String get openConfigFile => 'Abrir ficheiro de configuração';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (abre no editor do computador)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'Este anfitrião não tem ficheiro de configuração para abrir';
-
-  @override
-  String get openConfigRequested =>
-      'Pedido para abrir o ficheiro de configuração enviado';
-
-  @override
   String get dangerConfirmTitle => 'Confirmação de risco: acesso total';
 
   @override
   String get dangerConfirmBody =>
       'O acesso total (danger-full-access) concede às ferramentas permissões '
-          'ilimitadas sobre o sistema de ficheiros e a execução de comandos, afetando '
-          'todas as sessões criadas a partir de então. Confirme que compreende e aceita '
-          'este risco.';
+      'ilimitadas sobre o sistema de ficheiros e a execução de comandos, afetando '
+      'todas as sessões criadas a partir de então. Confirme que compreende e aceita '
+      'este risco.';
 
   @override
   String get dangerConfirmAccept => 'Compreendo o risco, continuar';
@@ -179,7 +162,7 @@ class SettingsPt implements SettingsL10n {
   @override
   String get credentialRefMissing =>
       'Este fornecedor não tem referência de credenciais associada; '
-          'não é possível escrever a chave';
+      'não é possível escrever a chave';
 
   @override
   String get keySaved => 'Chave guardada';
@@ -289,7 +272,7 @@ class SettingsPt implements SettingsL10n {
   @override
   String get privilegeNote =>
       'Os fornecedores e a configuração geral estão apenas disponíveis em ligações '
-          'locais de computador (loopback) ou remotas autenticadas';
+      'locais de computador (loopback) ou remotas autenticadas';
 
   @override
   String get retry => 'Repetir';
@@ -362,16 +345,16 @@ class SettingsPt implements SettingsL10n {
   @override
   String get welcomeBody =>
       'O DshAPP é o cliente Flutter da GUI de computador do dsh, nas variantes de '
-          'computador e móvel. A variante de computador oferece toda a capacidade de '
-          'áreas de trabalho e definições; a móvel está otimizada para toque, com as '
-          'ações frequentes a um toque. Ambas partilham as mesmas sessões e configuração.';
+      'computador e móvel. A variante de computador oferece toda a capacidade de '
+      'áreas de trabalho e definições; a móvel está otimizada para toque, com as '
+      'ações frequentes a um toque. Ambas partilham as mesmas sessões e configuração.';
 
   @override
   List<String> get welcomeTags => const <String>[
-        'Computador + móvel',
-        'Sessões sincronizadas',
-        'Otimizado para toque',
-      ];
+    'Computador + móvel',
+    'Sessões sincronizadas',
+    'Otimizado para toque',
+  ];
 
   @override
   String get connectStepEyebrow => 'Ligações claras e controladas';
@@ -382,17 +365,17 @@ class SettingsPt implements SettingsL10n {
   @override
   String get connectStepBody =>
       'As ligações locais (loopback) ou remotas autenticadas disponibilizam todas as '
-          'definições, credenciais e configuração de modelos. As ligações LAN não '
-          'autenticadas mantêm as capacidades essenciais de conversa, aprovações e fila; '
-          'os painéis privilegiados ocultam-se automaticamente. Antes de ligar, confirme '
-          'que confia no anfitrião.';
+      'definições, credenciais e configuração de modelos. As ligações LAN não '
+      'autenticadas mantêm as capacidades essenciais de conversa, aprovações e fila; '
+      'os painéis privilegiados ocultam-se automaticamente. Antes de ligar, confirme '
+      'que confia no anfitrião.';
 
   @override
   List<String> get connectStepTags => const <String>[
-        'Local · todas as capacidades',
-        'Remota autenticada · todas as capacidades',
-        'LAN · capacidades essenciais',
-      ];
+    'Local · todas as capacidades',
+    'Remota autenticada · todas as capacidades',
+    'LAN · capacidades essenciais',
+  ];
 
   @override
   String get readyEyebrow => 'Tudo pronto';
@@ -403,15 +386,15 @@ class SettingsPt implements SettingsL10n {
   @override
   String get readyBody =>
       'Crie ou escolha uma sessão para começar a conversar; mude de área de trabalho '
-          'na barra lateral e aceda às Definições quando quiser, no fundo da barra '
-          'lateral, para ajustar aparência, ligação e modelos. Aproveite!';
+      'na barra lateral e aceda às Definições quando quiser, no fundo da barra '
+      'lateral, para ajustar aparência, ligação e modelos. Aproveite!';
 
   @override
   List<String> get readyTags => const <String>[
-        'Escolher uma sessão',
-        'Mudar de área de trabalho',
-        'Ajustar a qualquer momento',
-      ];
+    'Escolher uma sessão',
+    'Mudar de área de trabalho',
+    'Ajustar a qualquer momento',
+  ];
 
   @override
   String get onboardingBack => 'Anterior';
@@ -432,8 +415,7 @@ class SettingsPt implements SettingsL10n {
   String get attendLater => 'Mais tarde';
 
   @override
-  String get awaitingApprovalAndAnswer =>
-      'À espera de aprovação e resposta';
+  String get awaitingApprovalAndAnswer => 'À espera de aprovação e resposta';
 
   @override
   String get awaitingApproval => 'À espera de aprovação';
@@ -503,4 +485,30 @@ class SettingsPt implements SettingsL10n {
   /// `1 rodada` / `3 rodadas` 简单复数。
   static String _count(int n, String unit) =>
       n == 1 ? '$n $unit' : '$n ${unit}s';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Incluir raciocínio e ferramentas';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Quando ativado, a seleção pode incluir o processo de raciocínio e o texto das chamadas de ferramentas';
+
+  // ---- visualização de etapas de trabalho ----
+  @override
+  String get transcriptViewTitle => 'Detalhes do trabalho';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Escolha quantos detalhes mostrar das chamadas de ferramentas';
+
+  @override
+  String get transcriptModeCompact => 'Compacto';
+
+  @override
+  String get transcriptModeStandard => 'Padrão';
+
+  @override
+  String get transcriptModeDetailed => 'Detalhado';
+
+  @override
+  String get transcriptModeVerbose => 'Tudo expandido';
 }

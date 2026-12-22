@@ -1,0 +1,154 @@
+{
+  "module": "app-cast",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "AppCastId": {
+      "type": "string"
+    },
+    "AppCastDismissArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "appCast/dismiss:result": {},
+    "SessionId": {
+      "type": "string"
+    },
+    "AppCastEventsArgs": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId"
+      ],
+      "additionalProperties": false
+    },
+    "appCast/events:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "failed"
+              },
+              {
+                "type": "string",
+                "const": "starting"
+              },
+              {
+                "type": "string",
+                "const": "streaming"
+              }
+            ]
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "appName": {
+                "description": "Application name from the CUA authorization that admitted the operation.",
+                "type": "string"
+              },
+              "title": {
+                "description": "Window title that the helper reads when capture starts.",
+                "type": "string"
+              },
+              "width": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "appName",
+              "title",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "media": {
+            "type": "object",
+            "properties": {
+              "rx": {
+                "description": "Desktop frame-forwarding receive channel carrying the capture.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "rx"
+            ],
+            "additionalProperties": false
+          },
+          "failure": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "screen-recording-required"
+                  },
+                  {
+                    "type": "string",
+                    "const": "capture-unavailable"
+                  },
+                  {
+                    "type": "string",
+                    "const": "capture-failed"
+                  }
+                ]
+              },
+              "detail": {
+                "description": "Credential-free native diagnostic.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "active",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "AppCastRetryArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "appCast/retry:result": {}
+  }
+}

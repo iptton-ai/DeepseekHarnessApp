@@ -1,0 +1,228 @@
+{
+  "module": "session-auto-resume",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "SessionAutoResumeDecision": {
+      "type": "object",
+      "properties": {
+        "resume": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Undecided Sessions to restore."
+        },
+        "dismiss": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Undecided Sessions to forget, and settled Sessions to remove from this run's report."
+        },
+        "acknowledge": {
+          "description": "Earlier runs whose reports to delete.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "resume",
+        "dismiss"
+      ],
+      "additionalProperties": false
+    },
+    "SessionAutoResumeDecideArgs": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "object",
+          "properties": {
+            "resume": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Undecided Sessions to restore."
+            },
+            "dismiss": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Undecided Sessions to forget, and settled Sessions to remove from this run's report."
+            },
+            "acknowledge": {
+              "description": "Earlier runs whose reports to delete.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "resume",
+            "dismiss"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "sessionAutoResume/decide:result": {},
+    "SessionAutoResumeView": {
+      "type": "object",
+      "properties": {
+        "previousRun": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "settled"
+            },
+            {
+              "type": "string",
+              "const": "unsettled"
+            }
+          ],
+          "description": "How the previous Host process ended, which selected the startup policy."
+        },
+        "selectionLimit": {
+          "type": "number",
+          "description": "Most undecided Sessions the recovery card lists one by one."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "description": "The interrupted Session."
+              },
+              "title": {
+                "description": "The Session's title when its running marker was last written, absent when it had none.",
+                "type": "string"
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "queued"
+                  },
+                  {
+                    "type": "string",
+                    "const": "awaiting-decision"
+                  },
+                  {
+                    "type": "string",
+                    "const": "resuming"
+                  },
+                  {
+                    "type": "string",
+                    "const": "resumed"
+                  }
+                ],
+                "description": "Progress of the candidate."
+              },
+              "error": {
+                "description": "English diagnostic of a failure with status `failed`, or of a continuation message that Session persistence did not acknowledge with status `resumed`.",
+                "type": "string"
+              },
+              "errorCode": {
+                "description": "Code the browser localizes: the `RemoteError` code of a failure, absent for an uncoded exception, or `SESSION_AUTO_RESUME_UNFLUSHED` for an unacknowledged continuation message.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "description": "This run's candidates in discovery order."
+        },
+        "earlierRuns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string",
+                "description": "Report identity, named by {@link SessionAutoResumeDecision.acknowledge}."
+              },
+              "startedAt": {
+                "type": "number",
+                "description": "Epoch milliseconds when that Host run started."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string",
+                      "description": "The restored Session."
+                    },
+                    "title": {
+                      "description": "The Session's title when its running marker was last written, absent when it had none.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "failed"
+                        },
+                        {
+                          "type": "string",
+                          "const": "resumed"
+                        }
+                      ],
+                      "description": "How its restoration ended."
+                    },
+                    "error": {
+                      "description": "English diagnostic of a failure with status `failed`, or of a continuation message that Session persistence did not acknowledge with status `resumed`.",
+                      "type": "string"
+                    },
+                    "errorCode": {
+                      "description": "Code the browser localizes: the `RemoteError` code of a failure, absent for an uncoded exception, or `SESSION_AUTO_RESUME_UNFLUSHED` for an unacknowledged continuation message.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "sessionId",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The run's resumed and failed Sessions."
+              }
+            },
+            "required": [
+              "runId",
+              "startedAt",
+              "items"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Unclosed reports of earlier runs, oldest first."
+        }
+      },
+      "required": [
+        "previousRun",
+        "selectionLimit",
+        "items",
+        "earlierRuns"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

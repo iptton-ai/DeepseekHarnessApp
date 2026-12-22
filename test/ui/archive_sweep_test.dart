@@ -207,6 +207,8 @@ void main() {
       sessions.current = [_s('s1'), _s('s2')];
       final ws = _FakeWsStore();
       ws.emitWorkspaces([_ws('w1', '归档工作区', ['s1', 's2'])]);
+      // 行菜单验收需要行可见:预设分组展开(目录默认收起)。
+      sidebarViewMemoryOf(ws).open.add('w1');
 
       final vm = await pumpWide(tester, sessions: sessions, ws: ws);
       sessions.emit();

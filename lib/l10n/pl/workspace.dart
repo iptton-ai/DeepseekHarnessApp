@@ -61,11 +61,11 @@ class WorkspacePl implements WorkspaceL10n {
 
   @override
   String subagentsRunningTooltip(int count) => _p(
-        count,
-        'Działa $count podagent',
-        'Działają $count podagenci',
-        'Działa $count podagentów',
-      );
+    count,
+    'Działa $count podagent',
+    'Działają $count podagenci',
+    'Działa $count podagentów',
+  );
 
   // ── 展开/收起 ──
   @override
@@ -91,13 +91,12 @@ class WorkspacePl implements WorkspaceL10n {
   String get cancelAction => 'Anuluj';
 
   @override
-  String deleteWorkspaceTitle(String name) =>
-      'Usunąć obszar roboczy „$name”?';
+  String deleteWorkspaceTitle(String name) => 'Usunąć obszar roboczy „$name”?';
 
   @override
   String get deleteWorkspaceBody =>
       'Sesje w tym obszarze roboczym nie są usuwane — przeniosą się do '
-          '„Bez grupy”.';
+      '„Bez grupy”.';
 
   // ── 加载与相对时间 ──
   @override
@@ -132,5 +131,4 @@ class WorkspacePl implements WorkspaceL10n {
   String get noJobs => 'Brak zadań w tle';
   @override
   String get loadFailedSessions => 'Lista sesji jest chwilowo niedostępna';
-
 }

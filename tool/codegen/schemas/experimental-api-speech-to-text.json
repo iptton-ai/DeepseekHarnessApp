@@ -1,0 +1,927 @@
+{
+  "module": "experimental-api-speech-to-text",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "SpeechProviderId": {
+      "type": "string"
+    },
+    "SpeechCancelPreparationArgs": {
+      "type": "object",
+      "properties": {
+        "providerId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "providerId"
+      ],
+      "additionalProperties": false
+    },
+    "speech/cancelPreparation:result": {},
+    "SpeechCatalog": {
+      "type": "object",
+      "properties": {
+        "maxAudioBytes": {
+          "type": "number"
+        },
+        "maxDurationSeconds": {
+          "type": "number"
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "preparation": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "ready"
+                          },
+                          {
+                            "type": "string",
+                            "const": "cancelled"
+                          },
+                          {
+                            "type": "string",
+                            "const": "unprepared"
+                          },
+                          {
+                            "type": "string",
+                            "const": "standby"
+                          }
+                        ]
+                      },
+                      "step": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "check"
+                          },
+                          {
+                            "type": "string",
+                            "const": "model"
+                          },
+                          {
+                            "type": "string",
+                            "const": "vad"
+                          },
+                          {
+                            "type": "string",
+                            "const": "verify"
+                          },
+                          {
+                            "type": "string",
+                            "const": "load"
+                          }
+                        ]
+                      },
+                      "steps": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "check"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "model"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "vad"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "verify"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "load"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "running"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "failed"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "pending"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "complete"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "cancelled"
+                                }
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "phase"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "type": "string",
+                        "const": "unavailable"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "const": "sign-in-required"
+                      },
+                      "step": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "check"
+                          },
+                          {
+                            "type": "string",
+                            "const": "model"
+                          },
+                          {
+                            "type": "string",
+                            "const": "vad"
+                          },
+                          {
+                            "type": "string",
+                            "const": "verify"
+                          },
+                          {
+                            "type": "string",
+                            "const": "load"
+                          }
+                        ]
+                      },
+                      "steps": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "check"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "model"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "vad"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "verify"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "load"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "running"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "failed"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "pending"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "complete"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "cancelled"
+                                }
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "type": "string",
+                        "const": "downloading"
+                      },
+                      "resource": {
+                        "type": "string"
+                      },
+                      "completedBytes": {
+                        "type": "number"
+                      },
+                      "totalBytes": {
+                        "type": "number"
+                      },
+                      "step": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "check"
+                          },
+                          {
+                            "type": "string",
+                            "const": "model"
+                          },
+                          {
+                            "type": "string",
+                            "const": "vad"
+                          },
+                          {
+                            "type": "string",
+                            "const": "verify"
+                          },
+                          {
+                            "type": "string",
+                            "const": "load"
+                          }
+                        ]
+                      },
+                      "steps": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "check"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "model"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "vad"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "verify"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "load"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "running"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "failed"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "pending"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "complete"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "cancelled"
+                                }
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "resource",
+                      "completedBytes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "checking"
+                          },
+                          {
+                            "type": "string",
+                            "const": "loading"
+                          },
+                          {
+                            "type": "string",
+                            "const": "waking"
+                          },
+                          {
+                            "type": "string",
+                            "const": "cancelling"
+                          }
+                        ]
+                      },
+                      "startedAt": {
+                        "type": "number"
+                      },
+                      "step": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "check"
+                          },
+                          {
+                            "type": "string",
+                            "const": "model"
+                          },
+                          {
+                            "type": "string",
+                            "const": "vad"
+                          },
+                          {
+                            "type": "string",
+                            "const": "verify"
+                          },
+                          {
+                            "type": "string",
+                            "const": "load"
+                          }
+                        ]
+                      },
+                      "steps": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "check"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "model"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "vad"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "verify"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "load"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "running"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "failed"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "pending"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "complete"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "cancelled"
+                                }
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "startedAt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "phase": {
+                        "type": "string",
+                        "const": "failed"
+                      },
+                      "message": {
+                        "type": "string"
+                      },
+                      "download": {
+                        "type": "object",
+                        "properties": {
+                          "resource": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "const": "unknown"
+                              },
+                              {
+                                "type": "string",
+                                "const": "timeout"
+                              },
+                              {
+                                "type": "string",
+                                "const": "network"
+                              },
+                              {
+                                "type": "string",
+                                "const": "storage"
+                              },
+                              {
+                                "type": "string",
+                                "const": "dns"
+                              },
+                              {
+                                "type": "string",
+                                "const": "certificate"
+                              },
+                              {
+                                "type": "string",
+                                "const": "http"
+                              },
+                              {
+                                "type": "string",
+                                "const": "integrity"
+                              }
+                            ]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "resource",
+                          "source",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "step": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "check"
+                          },
+                          {
+                            "type": "string",
+                            "const": "model"
+                          },
+                          {
+                            "type": "string",
+                            "const": "vad"
+                          },
+                          {
+                            "type": "string",
+                            "const": "verify"
+                          },
+                          {
+                            "type": "string",
+                            "const": "load"
+                          }
+                        ]
+                      },
+                      "steps": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "check"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "model"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "vad"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "verify"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "load"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "running"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "failed"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "pending"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "complete"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "cancelled"
+                                }
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "phase",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "location": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "host-local"
+                  },
+                  {
+                    "type": "string",
+                    "const": "cloud"
+                  }
+                ]
+              },
+              "languages": {
+                "description": "Accepted language hints; must include `auto`, which a provider receives for any other hint it does not list.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "setupEstimate": {
+                "type": "object",
+                "properties": {
+                  "recommendedDiskBytes": {
+                    "type": "number"
+                  },
+                  "expectedMemoryBytes": {
+                    "type": "number"
+                  },
+                  "minimumMinutes": {
+                    "type": "number"
+                  },
+                  "maximumMinutes": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "recommendedDiskBytes",
+                  "expectedMemoryBytes",
+                  "minimumMinutes",
+                  "maximumMinutes"
+                ],
+                "additionalProperties": false
+              },
+              "downloadSources": {
+                "description": "Origins offered for an explicit preparation download; omitted or empty when no choice applies.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "preparation",
+              "id",
+              "name",
+              "location",
+              "languages"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "description": "`auto` follows the configured order; `explicit` keeps the user's exact provider.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "auto"
+                },
+                {
+                  "type": "string",
+                  "const": "explicit"
+                }
+              ]
+            },
+            "providerId": {
+              "description": "Provider that a recording started now uses.",
+              "type": "string"
+            },
+            "language": {
+              "description": "Saved language hint; a provider accepting only `auto` receives `auto` instead.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "providerId",
+            "language"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "maxAudioBytes",
+        "maxDurationSeconds",
+        "providers",
+        "selection"
+      ],
+      "additionalProperties": false
+    },
+    "SpeechSelectionPatch": {
+      "type": "object",
+      "properties": {
+        "providerId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "language": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SpeechConfigureArgs": {
+      "type": "object",
+      "properties": {
+        "patch": {
+          "type": "object",
+          "properties": {
+            "providerId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "auto"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "language": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "patch"
+      ],
+      "additionalProperties": false
+    },
+    "speech/configure:result": {},
+    "SpeechPreparationOptions": {
+      "anyOf": [
+        {},
+        {
+          "type": "object",
+          "properties": {
+            "downloadSource": {
+              "description": "One advertised origin; providers reject unavailable sources and use a manual choice without fallback.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SpeechPrepareArgs": {
+      "type": "object",
+      "properties": {
+        "providerId": {
+          "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {},
+            {
+              "type": "object",
+              "properties": {
+                "downloadSource": {
+                  "description": "One advertised origin; providers reject unavailable sources and use a manual choice without fallback.",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "options",
+        "providerId"
+      ],
+      "additionalProperties": false
+    },
+    "speech/prepare:result": {},
+    "TranscriptionRequest": {
+      "type": "object",
+      "properties": {
+        "audioBase64": {
+          "type": "string"
+        },
+        "providerId": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "audioBase64"
+      ],
+      "additionalProperties": false
+    },
+    "SpeechTranscribeArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "audioBase64": {
+              "type": "string"
+            },
+            "providerId": {
+              "type": "string"
+            },
+            "language": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "audioBase64"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "Transcript": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "audioSeconds": {
+          "type": "number"
+        },
+        "inferenceSeconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "audioSeconds",
+        "inferenceSeconds"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

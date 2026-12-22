@@ -1,0 +1,124 @@
+{
+  "module": "web",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "WebProviderList": {
+      "type": "object",
+      "properties": {
+        "search": {
+          "description": "Registered search providers.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The provider's registry id, the value `searchProvider` / `fetchProvider` select.",
+                "type": "string"
+              },
+              "title": {
+                "description": "The provider's display name; absent when the provider declares none.",
+                "type": "string"
+              },
+              "description": {
+                "description": "The provider's picker description; absent when the provider declares none.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "en"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "fetch": {
+          "description": "Registered fetch providers.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The provider's registry id, the value `searchProvider` / `fetchProvider` select.",
+                "type": "string"
+              },
+              "title": {
+                "description": "The provider's display name; absent when the provider declares none.",
+                "type": "string"
+              },
+              "description": {
+                "description": "The provider's picker description; absent when the provider declares none.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "en"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "search",
+        "fetch"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

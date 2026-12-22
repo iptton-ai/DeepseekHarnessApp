@@ -1,0 +1,1948 @@
+{
+  "module": "client-ui-office-frame-forwarding",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "OfficePreviewAvailability": {
+      "type": "object",
+      "properties": {
+        "local": {
+          "description": "True when a native Kit runtime, Desktop frame forwarding, and the workspace files share this Host.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "local"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeDocumentId": {
+      "type": "string"
+    },
+    "OfficeSelectionCommand": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "SelectAll"
+            },
+            {
+              "type": "string",
+              "const": "GoToStartOfDoc"
+            },
+            {
+              "type": "string",
+              "const": "GoToEndOfDoc"
+            },
+            {
+              "type": "string",
+              "const": "GoToCell"
+            },
+            {
+              "type": "string",
+              "const": "Copy"
+            }
+          ]
+        },
+        "arguments": {
+          "description": "UNO arguments by documented name.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "string"
+                  },
+                  {
+                    "type": "string",
+                    "const": "boolean"
+                  },
+                  {
+                    "type": "string",
+                    "const": "long"
+                  },
+                  {
+                    "type": "string",
+                    "const": "short"
+                  },
+                  {
+                    "type": "string",
+                    "const": "float"
+                  }
+                ]
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  {
+                    "type": "boolean",
+                    "const": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "command",
+        "arguments"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePreviewCommandArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "SelectAll"
+                },
+                {
+                  "type": "string",
+                  "const": "GoToStartOfDoc"
+                },
+                {
+                  "type": "string",
+                  "const": "GoToEndOfDoc"
+                },
+                {
+                  "type": "string",
+                  "const": "GoToCell"
+                },
+                {
+                  "type": "string",
+                  "const": "Copy"
+                }
+              ]
+            },
+            "arguments": {
+              "description": "UNO arguments by documented name.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "string"
+                      },
+                      {
+                        "type": "string",
+                        "const": "boolean"
+                      },
+                      {
+                        "type": "string",
+                        "const": "long"
+                      },
+                      {
+                        "type": "string",
+                        "const": "short"
+                      },
+                      {
+                        "type": "string",
+                        "const": "float"
+                      }
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "command",
+            "arguments"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "documentId",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeDocumentStatus": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "nativeView": {
+          "description": "The document's frame-forwarding channel.",
+          "type": "object",
+          "properties": {
+            "rx": {
+              "type": "string"
+            },
+            "frameTimeoutMs": {
+              "description": "Deadline in milliseconds for a requested frame and for the first slideshow frame of each viewport.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "rx",
+            "frameTimeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        "failed": {
+          "description": "Engine failure; later operations other than `info` and `release` reject with this message.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeDocumentEvent": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "callback"
+                },
+                "type": {
+                  "type": "number"
+                },
+                "payload": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "type",
+                "payload"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "presentation"
+                },
+                "part": {
+                  "type": "number"
+                },
+                "ended": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind",
+                "part",
+                "ended"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "failure"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "documentId": {
+          "type": "string"
+        },
+        "nativeView": {
+          "description": "The document's frame-forwarding channel.",
+          "type": "object",
+          "properties": {
+            "rx": {
+              "type": "string"
+            },
+            "frameTimeoutMs": {
+              "description": "Deadline in milliseconds for a requested frame and for the first slideshow frame of each viewport.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "rx",
+            "frameTimeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        "failed": {
+          "description": "Engine failure; later operations other than `info` and `release` reject with this message.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePreviewInfoArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeDocumentGeometry": {
+      "type": "object",
+      "properties": {
+        "info": {
+          "type": "object",
+          "properties": {
+            "documentType": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "text"
+                },
+                {
+                  "type": "string",
+                  "const": "spreadsheet"
+                },
+                {
+                  "type": "string",
+                  "const": "presentation"
+                }
+              ]
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            },
+            "part": {
+              "type": "number"
+            },
+            "rectangles": {
+              "description": "Semicolon-separated Writer page rectangles.",
+              "type": "string"
+            },
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "number"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "renderBackend": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "ganesh"
+                },
+                {
+                  "type": "string",
+                  "const": "graphite"
+                }
+              ]
+            }
+          },
+          "required": [
+            "documentType",
+            "width",
+            "height",
+            "part",
+            "rectangles",
+            "parts",
+            "renderBackend"
+          ],
+          "additionalProperties": false
+        },
+        "documentId": {
+          "type": "string"
+        },
+        "nativeView": {
+          "description": "The document's frame-forwarding channel.",
+          "type": "object",
+          "properties": {
+            "rx": {
+              "type": "string"
+            },
+            "frameTimeoutMs": {
+              "description": "Deadline in milliseconds for a requested frame and for the first slideshow frame of each viewport.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "rx",
+            "frameTimeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        "failed": {
+          "description": "Engine failure; later operations other than `info` and `release` reject with this message.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeSelectionInput": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "mouse"
+            },
+            "type": {
+              "description": "0 press, 1 release, 2 move.",
+              "anyOf": [
+                {
+                  "type": "number",
+                  "const": 0
+                },
+                {
+                  "type": "number",
+                  "const": 1
+                },
+                {
+                  "type": "number",
+                  "const": 2
+                }
+              ]
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "count": {
+              "type": "number"
+            },
+            "buttons": {
+              "type": "number"
+            },
+            "modifiers": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "op",
+            "type",
+            "x",
+            "y",
+            "count",
+            "buttons",
+            "modifiers"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "key"
+            },
+            "type": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "const": 0
+                },
+                {
+                  "type": "number",
+                  "const": 1
+                }
+              ]
+            },
+            "character": {
+              "type": "number"
+            },
+            "key": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "op",
+            "type",
+            "character",
+            "key"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "OfficePreviewInputArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "const": "mouse"
+                },
+                "type": {
+                  "description": "0 press, 1 release, 2 move.",
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    },
+                    {
+                      "type": "number",
+                      "const": 2
+                    }
+                  ]
+                },
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "count": {
+                  "type": "number"
+                },
+                "buttons": {
+                  "type": "number"
+                },
+                "modifiers": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "op",
+                "type",
+                "x",
+                "y",
+                "count",
+                "buttons",
+                "modifiers"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "const": "key"
+                },
+                "type": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
+                },
+                "character": {
+                  "type": "number"
+                },
+                "key": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "op",
+                "type",
+                "character",
+                "key"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "documentId",
+        "input"
+      ],
+      "additionalProperties": false
+    },
+    "SessionId": {
+      "type": "string"
+    },
+    "OfficeOpenRequest": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Document address retained as view identity, never interpreted as a Host path.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Stable tab occurrence, independent of its document revision.",
+          "type": "string"
+        },
+        "revision": {
+          "description": "Nonnegative safe integer. A different revision replaces the document at this tab and address.",
+          "type": "number"
+        },
+        "path": {
+          "description": "Absolute path or path relative to the Session workspace root.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "owner",
+        "revision",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePreviewOpenArgs": {
+      "type": "object",
+      "properties": {
+        "workspaceFileScopeId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "description": "Document address retained as view identity, never interpreted as a Host path.",
+              "type": "string"
+            },
+            "owner": {
+              "description": "Stable tab occurrence, independent of its document revision.",
+              "type": "string"
+            },
+            "revision": {
+              "description": "Nonnegative safe integer. A different revision replaces the document at this tab and address.",
+              "type": "number"
+            },
+            "path": {
+              "description": "Absolute path or path relative to the Session workspace root.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "address",
+            "owner",
+            "revision",
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request",
+        "workspaceFileScopeId"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeOpenProgress": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "stage"
+            },
+            "stage": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "fonts"
+                },
+                {
+                  "type": "string",
+                  "const": "engine"
+                },
+                {
+                  "type": "string",
+                  "const": "document"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "stage"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "opened"
+            },
+            "document": {
+              "type": "object",
+              "properties": {
+                "info": {
+                  "type": "object",
+                  "properties": {
+                    "documentType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "text"
+                        },
+                        {
+                          "type": "string",
+                          "const": "spreadsheet"
+                        },
+                        {
+                          "type": "string",
+                          "const": "presentation"
+                        }
+                      ]
+                    },
+                    "width": {
+                      "type": "number"
+                    },
+                    "height": {
+                      "type": "number"
+                    },
+                    "part": {
+                      "type": "number"
+                    },
+                    "rectangles": {
+                      "description": "Semicolon-separated Writer page rectangles.",
+                      "type": "string"
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "index": {
+                            "type": "number"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "index",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "renderBackend": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "ganesh"
+                        },
+                        {
+                          "type": "string",
+                          "const": "graphite"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "documentType",
+                    "width",
+                    "height",
+                    "part",
+                    "rectangles",
+                    "parts",
+                    "renderBackend"
+                  ],
+                  "additionalProperties": false
+                },
+                "format": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "docx"
+                    },
+                    {
+                      "type": "string",
+                      "const": "xlsx"
+                    },
+                    {
+                      "type": "string",
+                      "const": "pptx"
+                    }
+                  ]
+                },
+                "version": {
+                  "description": "Source version read for this document.",
+                  "type": "string"
+                },
+                "rendering": {
+                  "type": "object",
+                  "properties": {
+                    "operationTimeoutMs": {
+                      "description": "Client request deadline in milliseconds, from the Host's existing `operationTimeoutMs` setting.",
+                      "type": "number"
+                    },
+                    "overscanViewports": {
+                      "description": "Render-window margin on each side, as a fraction of the visible viewport, from 0 to 1.",
+                      "type": "number"
+                    },
+                    "reanchorHysteresis": {
+                      "description": "Fraction of the overscan margin reserved before reanchoring, from 0 to 1.",
+                      "type": "number"
+                    },
+                    "zoomSettleMs": {
+                      "description": "Milliseconds without a zoom change before requesting a new render window.",
+                      "type": "number"
+                    },
+                    "creditRetryLimit": {
+                      "description": "Consecutive texture-credit timeouts before reclaiming idle surfaces through a visibility reset.",
+                      "type": "number"
+                    },
+                    "maxPagePreviewBytes": {
+                      "description": "Kit's editor output limit for one painted frame's RGBA bytes; also the maximum RGBA bytes in one page preview and the total retained in the document's page-preview cache. Render windows stay within it by shrinking overscan margins, then lowering render DPR when the visible area alone exceeds it.",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "operationTimeoutMs",
+                    "overscanViewports",
+                    "reanchorHysteresis",
+                    "zoomSettleMs",
+                    "creditRetryLimit",
+                    "maxPagePreviewBytes"
+                  ],
+                  "additionalProperties": false
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "nativeView": {
+                  "description": "The document's frame-forwarding channel.",
+                  "type": "object",
+                  "properties": {
+                    "rx": {
+                      "type": "string"
+                    },
+                    "frameTimeoutMs": {
+                      "description": "Deadline in milliseconds for a requested frame and for the first slideshow frame of each viewport.",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "rx",
+                    "frameTimeoutMs"
+                  ],
+                  "additionalProperties": false
+                },
+                "failed": {
+                  "description": "Engine failure; later operations other than `info` and `release` reject with this message.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "info",
+                "format",
+                "version",
+                "rendering",
+                "documentId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "document"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "OfficePagePreviewRequest": {
+      "type": "object",
+      "properties": {
+        "part": {
+          "description": "Zero-based slide; omitted for the active view or Writer page coordinates.",
+          "type": "number"
+        },
+        "pixelWidth": {
+          "description": "Physical pixel width, from 1 to 4096; RGBA bytes must fit `maxPagePreviewBytes`.",
+          "type": "number"
+        },
+        "pixelHeight": {
+          "description": "Physical pixel height, from 1 to 4096.",
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "pixelWidth",
+        "pixelHeight",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePreviewPagePreviewArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "part": {
+              "description": "Zero-based slide; omitted for the active view or Writer page coordinates.",
+              "type": "number"
+            },
+            "pixelWidth": {
+              "description": "Physical pixel width, from 1 to 4096; RGBA bytes must fit `maxPagePreviewBytes`.",
+              "type": "number"
+            },
+            "pixelHeight": {
+              "description": "Physical pixel height, from 1 to 4096.",
+              "type": "number"
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "pixelWidth",
+            "pixelHeight",
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "documentId",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePagePreviewReply": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rgba": {
+          "description": "Exactly `width * height * 4` bytes, transported as a binary field of the unary Remote result."
+        },
+        "documentId": {
+          "type": "string"
+        },
+        "nativeView": {
+          "description": "The document's frame-forwarding channel.",
+          "type": "object",
+          "properties": {
+            "rx": {
+              "type": "string"
+            },
+            "frameTimeoutMs": {
+              "description": "Deadline in milliseconds for a requested frame and for the first slideshow frame of each viewport.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "rx",
+            "frameTimeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        "failed": {
+          "description": "Engine failure; later operations other than `info` and `release` reject with this message.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "rgba",
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePaintRequest": {
+      "type": "object",
+      "properties": {
+        "part": {
+          "description": "Zero-based slide; omitted for the active view or Writer page coordinates.",
+          "type": "number"
+        },
+        "pixelWidth": {
+          "type": "number"
+        },
+        "pixelHeight": {
+          "type": "number"
+        },
+        "frame": {
+          "type": "object",
+          "properties": {
+            "generation": {
+              "description": "For document painting, the version resolved by `setContentWindow`, after the preceding paint completes.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "generation"
+          ],
+          "additionalProperties": false
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "pixelWidth",
+        "pixelHeight",
+        "frame",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePreviewPaintArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "part": {
+              "description": "Zero-based slide; omitted for the active view or Writer page coordinates.",
+              "type": "number"
+            },
+            "pixelWidth": {
+              "type": "number"
+            },
+            "pixelHeight": {
+              "type": "number"
+            },
+            "frame": {
+              "type": "object",
+              "properties": {
+                "generation": {
+                  "description": "For document painting, the version resolved by `setContentWindow`, after the preceding paint completes.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "generation"
+              ],
+              "additionalProperties": false
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "pixelWidth",
+            "pixelHeight",
+            "frame",
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "documentId",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeFrameReply": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "documentId": {
+          "type": "string"
+        },
+        "nativeView": {
+          "description": "The document's frame-forwarding channel.",
+          "type": "object",
+          "properties": {
+            "rx": {
+              "type": "string"
+            },
+            "frameTimeoutMs": {
+              "description": "Deadline in milliseconds for a requested frame and for the first slideshow frame of each viewport.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "rx",
+            "frameTimeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        "failed": {
+          "description": "Engine failure; later operations other than `info` and `release` reject with this message.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "officePreview/part:part": {
+      "type": "number"
+    },
+    "OfficePreviewPartArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "part": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "documentId",
+        "part"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePresentationControl": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "start"
+            },
+            "pixelWidth": {
+              "type": "number"
+            },
+            "pixelHeight": {
+              "type": "number"
+            },
+            "part": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "action",
+            "pixelWidth",
+            "pixelHeight",
+            "part"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "resize"
+            },
+            "pixelWidth": {
+              "type": "number"
+            },
+            "pixelHeight": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "action",
+            "pixelWidth",
+            "pixelHeight"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "next"
+                },
+                {
+                  "type": "string",
+                  "const": "previous"
+                },
+                {
+                  "type": "string",
+                  "const": "stop"
+                }
+              ]
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "pause"
+            },
+            "paused": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "action",
+            "paused"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "stream"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "streamId": {
+              "type": "string"
+            },
+            "generation": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "action",
+            "enabled",
+            "streamId",
+            "generation"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "OfficePreviewPresentationArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "control": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "start"
+                },
+                "pixelWidth": {
+                  "type": "number"
+                },
+                "pixelHeight": {
+                  "type": "number"
+                },
+                "part": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "action",
+                "pixelWidth",
+                "pixelHeight",
+                "part"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "resize"
+                },
+                "pixelWidth": {
+                  "type": "number"
+                },
+                "pixelHeight": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "action",
+                "pixelWidth",
+                "pixelHeight"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "next"
+                    },
+                    {
+                      "type": "string",
+                      "const": "previous"
+                    },
+                    {
+                      "type": "string",
+                      "const": "stop"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "pause"
+                },
+                "paused": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "action",
+                "paused"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "stream"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "streamId": {
+                  "type": "string"
+                },
+                "generation": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "action",
+                "enabled",
+                "streamId",
+                "generation"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "control",
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeReconnectTrigger": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "user"
+        },
+        {
+          "type": "string",
+          "const": "automatic"
+        }
+      ]
+    },
+    "OfficePreviewReconnectArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "trigger": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "user"
+            },
+            {
+              "type": "string",
+              "const": "automatic"
+            }
+          ]
+        }
+      },
+      "required": [
+        "documentId",
+        "trigger"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeReconnectResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "reconnected"
+            },
+            "status": {
+              "type": "object",
+              "properties": {
+                "documentId": {
+                  "type": "string"
+                },
+                "nativeView": {
+                  "description": "The document's frame-forwarding channel.",
+                  "type": "object",
+                  "properties": {
+                    "rx": {
+                      "type": "string"
+                    },
+                    "frameTimeoutMs": {
+                      "description": "Deadline in milliseconds for a requested frame and for the first slideshow frame of each viewport.",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "rx",
+                    "frameTimeoutMs"
+                  ],
+                  "additionalProperties": false
+                },
+                "failed": {
+                  "description": "Engine failure; later operations other than `info` and `release` reject with this message.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "documentId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "outcome",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "limited"
+            }
+          },
+          "required": [
+            "outcome"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "unavailable"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "OfficePreviewReleaseArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "officePreview/release:result": {},
+    "OfficeClientId": {
+      "type": "string"
+    },
+    "OfficePreviewRetainArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "clientId",
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeRetentionFrame": {
+      "type": "object",
+      "properties": {
+        "presentation": {
+          "description": "Current slideshow state, including a natural end missed during disconnection.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "presentation"
+            },
+            "part": {
+              "type": "number"
+            },
+            "ended": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "part",
+            "ended"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "OfficeSelectionFormat": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "text/plain;charset=utf-8"
+        },
+        {
+          "type": "string",
+          "const": "text/html"
+        }
+      ]
+    },
+    "OfficePreviewSelectionArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "mime": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "text/plain;charset=utf-8"
+            },
+            {
+              "type": "string",
+              "const": "text/html"
+            }
+          ]
+        }
+      },
+      "required": [
+        "documentId",
+        "mime"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeSelectionText": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "documentId": {
+          "type": "string"
+        },
+        "nativeView": {
+          "description": "The document's frame-forwarding channel.",
+          "type": "object",
+          "properties": {
+            "rx": {
+              "type": "string"
+            },
+            "frameTimeoutMs": {
+              "description": "Deadline in milliseconds for a requested frame and for the first slideshow frame of each viewport.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "rx",
+            "frameTimeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        "failed": {
+          "description": "Engine failure; later operations other than `info` and `release` reject with this message.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeHeaderQuery": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "const": "ViewRowColumnHeaders"
+        },
+        "area": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "area"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePreviewValuesArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "const": "ViewRowColumnHeaders"
+            },
+            "area": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "width": {
+                  "type": "number"
+                },
+                "height": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "command",
+            "area"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "documentId",
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeQueryResult": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "OfficeViewport": {
+      "type": "object",
+      "properties": {
+        "pixelSize": {
+          "description": "Physical pixels along one render-window axis, paired with `twipSize` along that axis.",
+          "type": "number"
+        },
+        "twipSize": {
+          "description": "Twips corresponding to `pixelSize`; the ratio also controls native input and Calc layout.",
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "pixelSize",
+        "twipSize",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "OfficePreviewViewportArgs": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "viewport": {
+          "type": "object",
+          "properties": {
+            "pixelSize": {
+              "description": "Physical pixels along one render-window axis, paired with `twipSize` along that axis.",
+              "type": "number"
+            },
+            "twipSize": {
+              "description": "Twips corresponding to `pixelSize`; the ratio also controls native input and Calc layout.",
+              "type": "number"
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "pixelSize",
+            "twipSize",
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "documentId",
+        "viewport"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

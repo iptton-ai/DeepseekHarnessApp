@@ -1,6 +1,6 @@
 {
   "module": "permission-presets",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "PermissionCatalog": {
       "type": "object",
@@ -11,12 +11,15 @@
             "type": "object",
             "properties": {
               "value": {
-                "type": "string"
+                "type": "string",
+                "description": "Stable option value: a configured preset key, live `auto`, or derived `custom`."
               },
               "name": {
-                "type": "string"
+                "type": "string",
+                "description": "The display label."
               },
               "description": {
+                "description": "One user-facing sentence on what the value means; omitted when not configured.",
                 "type": "string"
               }
             },
@@ -25,11 +28,102 @@
               "name"
             ],
             "additionalProperties": false
-          }
+          },
+          "description": "Every currently selectable preset, in contribution order."
+        },
+        "defaultOptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "description": "Stable option value: a configured preset key, live `auto`, or derived `custom`."
+              },
+              "name": {
+                "type": "string",
+                "description": "The display label."
+              },
+              "description": {
+                "description": "One user-facing sentence on what the value means; omitted when not configured.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Configured presets eligible as defaults for future sessions."
+        },
+        "defaultPreset": {
+          "type": "string",
+          "description": "Effective default when the Config field is omitted."
         }
       },
       "required": [
-        "options"
+        "options",
+        "defaultOptions",
+        "defaultPreset"
+      ],
+      "additionalProperties": false
+    },
+    "PermissionPresetSetRequest": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "description": "Live Session whose knobs the switch writes.",
+          "type": "string"
+        },
+        "preset": {
+          "description": "Preset name to switch to; an unknown name refuses the call without writing.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "preset"
+      ],
+      "additionalProperties": false
+    },
+    "PermissionPresetsSetArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "description": "Live Session whose knobs the switch writes.",
+              "type": "string"
+            },
+            "preset": {
+              "description": "Preset name to switch to; an unknown name refuses the call without writing.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "sessionId",
+            "preset"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "PermissionSelection": {
+      "type": "object",
+      "properties": {
+        "currentValue": {
+          "type": "string",
+          "description": "The effective current value: a configured preset key, `auto`, or `custom`."
+        }
+      },
+      "required": [
+        "currentValue"
       ],
       "additionalProperties": false
     }

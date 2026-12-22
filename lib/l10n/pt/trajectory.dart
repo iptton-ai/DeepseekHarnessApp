@@ -55,8 +55,7 @@ class TrajectoryPt implements TrajectoryL10n {
   String rowCount(int rows) => '$rows ${rows == 1 ? 'linha' : 'linhas'}';
 
   @override
-  String betweenEvents(int count) =>
-      'Eventos fora de rodada ($count)';
+  String betweenEvents(int count) => 'Eventos fora de rodada ($count)';
 
   @override
   String jsonTruncated(int chars) =>
@@ -128,8 +127,7 @@ class TrajectoryPt implements TrajectoryL10n {
   String get hookStopped => 'Parada por um hook';
 
   @override
-  String hookStoppedReason(String reason) =>
-      'Parada por um hook: $reason';
+  String hookStoppedReason(String reason) => 'Parada por um hook: $reason';
 
   @override
   String get sessionDisposedDetail => 'Sessão libertada';
@@ -149,7 +147,7 @@ class TrajectoryPt implements TrajectoryL10n {
   @override
   String get errSteerUnavailable =>
       'Não é possível intervir: a rodada atual terminou ou a sessão não aceita '
-          'intervenções (steer-unavailable)';
+      'intervenções (steer-unavailable)';
 
   @override
   String get errAgentBusy =>
@@ -160,8 +158,7 @@ class TrajectoryPt implements TrajectoryL10n {
       'Comando desconhecido: apenas comandos do catálogo são suportados (unknown-command)';
 
   @override
-  String get errCommandError =>
-      'Falha na execução do comando (command-error)';
+  String get errCommandError => 'Falha na execução do comando (command-error)';
 
   @override
   String get errModelUnavailable =>
@@ -179,7 +176,8 @@ class TrajectoryPt implements TrajectoryL10n {
   String get errCancelled => 'Operação cancelada (cancelled)';
 
   @override
-  String get errInternal => 'Erro interno; tente novamente mais tarde (internal)';
+  String get errInternal =>
+      'Erro interno; tente novamente mais tarde (internal)';
 
   @override
   String get errSendFailedFallback => 'Falha ao enviar';

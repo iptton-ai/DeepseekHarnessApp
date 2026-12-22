@@ -37,12 +37,10 @@ class SettingsSv implements SettingsL10n {
   String get noProviders => 'Inga leverantörer tillgängliga';
 
   @override
-  String reloadFailed(String detail) =>
-      'Uppdateringen misslyckades: $detail';
+  String reloadFailed(String detail) => 'Uppdateringen misslyckades: $detail';
 
   @override
-  String operationFailed(String detail) =>
-      'Åtgärden misslyckades: $detail';
+  String operationFailed(String detail) => 'Åtgärden misslyckades: $detail';
 
   @override
   String get conflictReloaded =>
@@ -112,8 +110,8 @@ class SettingsSv implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Parkopplingsuppgifterna för ”$name” tas bort; den aktuella '
-          'anslutningen växlar till en annan ihopkopplad värd. '
-          'Detta går inte att ångra.';
+      'anslutningen växlar till en annan ihopkopplad värd. '
+      'Detta går inte att ångra.';
 
   @override
   String removeHostInactiveBody(String name) =>
@@ -146,29 +144,14 @@ class SettingsSv implements SettingsL10n {
   String get notSet => 'Inte angivet';
 
   @override
-  String get openConfigFile => 'Öppna konfigurationsfilen';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (öppnas i skrivbordsredigeraren)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'Ingen konfigurationsfil att öppna på den här värden';
-
-  @override
-  String get openConfigRequested =>
-      'Har begärt att öppna konfigurationsfilen';
-
-  @override
   String get dangerConfirmTitle => 'Riskbekräftelse: fullständig åtkomst';
 
   @override
   String get dangerConfirmBody =>
       'Fullständig åtkomst (danger-full-access) ger verktygen obegränsad '
-          'behörighet till filsystemet och kommandokörning och påverkar alla '
-          'sessioner som skapas efteråt. Bekräfta att du förstår och '
-          'accepterar risken.';
+      'behörighet till filsystemet och kommandokörning och påverkar alla '
+      'sessioner som skapas efteråt. Bekräfta att du förstår och '
+      'accepterar risken.';
 
   @override
   String get dangerConfirmAccept => 'Jag förstår risken, fortsätt';
@@ -184,8 +167,7 @@ class SettingsSv implements SettingsL10n {
   String get keySaved => 'Nyckeln är sparad';
 
   @override
-  String get invalidBaseUrl =>
-      'Ange en giltig HTTP- eller HTTPS-adress';
+  String get invalidBaseUrl => 'Ange en giltig HTTP- eller HTTPS-adress';
 
   @override
   String get baseUrlSaved => 'Base URL sparad';
@@ -249,8 +231,7 @@ class SettingsSv implements SettingsL10n {
   String get discoverModelsAction => 'Hämta tillgängliga modeller';
 
   @override
-  String discoverFailed(String detail) =>
-      'Hämtningen misslyckades: $detail';
+  String discoverFailed(String detail) => 'Hämtningen misslyckades: $detail';
 
   @override
   String get discoveredEmpty =>
@@ -293,7 +274,7 @@ class SettingsSv implements SettingsL10n {
   @override
   String get privilegeNote =>
       'Modellleverantörer och allmänna inställningar finns bara vid skrivbord '
-          'på samma maskin (loopback) eller via autentiserad fjärranslutning';
+      'på samma maskin (loopback) eller via autentiserad fjärranslutning';
 
   @override
   String get retry => 'Försök igen';
@@ -336,8 +317,7 @@ class SettingsSv implements SettingsL10n {
   String get deviceNameFieldLabel => 'Enhetsnamn';
 
   @override
-  String get deviceNameHint =>
-      't.ex. iPhone-Kontoret eller Android-Pixel8';
+  String get deviceNameHint => 't.ex. iPhone-Kontoret eller Android-Pixel8';
 
   @override
   String get save => 'Spara';
@@ -367,17 +347,17 @@ class SettingsSv implements SettingsL10n {
   @override
   String get welcomeBody =>
       'DshAPP är Flutter-klienten till dsh:s skrivbordsgränssnitt, i två '
-          'former: skrivbord och mobil. Skrivbordet erbjuder full '
-          'arbetsyte- och inställningsfunktionalitet; mobilen är pekoptimerad '
-          'med de vanligaste åtgärderna ett tryck bort — båda delar samma '
-          'sessioner och konfiguration.';
+      'former: skrivbord och mobil. Skrivbordet erbjuder full '
+      'arbetsyte- och inställningsfunktionalitet; mobilen är pekoptimerad '
+      'med de vanligaste åtgärderna ett tryck bort — båda delar samma '
+      'sessioner och konfiguration.';
 
   @override
   List<String> get welcomeTags => const <String>[
-        'Skrivbord + mobil',
-        'Sessionssynk',
-        'Pekoptimerat',
-      ];
+    'Skrivbord + mobil',
+    'Sessionssynk',
+    'Pekoptimerat',
+  ];
 
   @override
   String get connectStepEyebrow => 'Anslutningar – tydliga och styrda';
@@ -388,17 +368,17 @@ class SettingsSv implements SettingsL10n {
   @override
   String get connectStepBody =>
       'Loopback eller autentiserade fjärranslutningar ger full tillgång till '
-          'inställningar, autentiseringsuppgifter och modellkonfiguration. '
-          'Oautentiserade LAN-anslutningar behåller kärnfunktionerna chatt, '
-          'godkännanden och kö; privilegierade paneler döljs automatiskt. '
-          'Kontrollera att du litar på värden innan du ansluter.';
+      'inställningar, autentiseringsuppgifter och modellkonfiguration. '
+      'Oautentiserade LAN-anslutningar behåller kärnfunktionerna chatt, '
+      'godkännanden och kö; privilegierade paneler döljs automatiskt. '
+      'Kontrollera att du litar på värden innan du ansluter.';
 
   @override
   List<String> get connectStepTags => const <String>[
-        'Loopback · alla funktioner',
-        'Autentiserad fjärr · alla funktioner',
-        'LAN · kärnfunktioner',
-      ];
+    'Loopback · alla funktioner',
+    'Autentiserad fjärr · alla funktioner',
+    'LAN · kärnfunktioner',
+  ];
 
   @override
   String get readyEyebrow => 'Allt är redo';
@@ -409,16 +389,16 @@ class SettingsSv implements SettingsL10n {
   @override
   String get readyBody =>
       'Skapa eller välj en session för att börja chatta; byt arbetsyta i '
-          'sidofältet, och nå Inställningar när som helst längst ner i '
-          'sidofältet för att justera utseende, anslutning och modeller. '
-          'Lycka till!';
+      'sidofältet, och nå Inställningar när som helst längst ner i '
+      'sidofältet för att justera utseende, anslutning och modeller. '
+      'Lycka till!';
 
   @override
   List<String> get readyTags => const <String>[
-        'Välj session',
-        'Byt arbetsyta',
-        'Justera när som helst',
-      ];
+    'Välj session',
+    'Byt arbetsyta',
+    'Justera när som helst',
+  ];
 
   @override
   String get onboardingBack => 'Tillbaka';
@@ -439,8 +419,7 @@ class SettingsSv implements SettingsL10n {
   String get attendLater => 'Senare';
 
   @override
-  String get awaitingApprovalAndAnswer =>
-      'Väntar på godkännande och svar';
+  String get awaitingApprovalAndAnswer => 'Väntar på godkännande och svar';
 
   @override
   String get awaitingApproval => 'Väntar på godkännande';
@@ -481,8 +460,7 @@ class SettingsSv implements SettingsL10n {
   String statsCacheHit(int percent) => 'Cacheträff $percent %';
 
   @override
-  String statsTokensIO(String input, String output) =>
-      'in $input · ut $output';
+  String statsTokensIO(String input, String output) => 'in $input · ut $output';
 
   @override
   String get chooseDirectory => 'Välj katalog';
@@ -511,4 +489,30 @@ class SettingsSv implements SettingsL10n {
   /// `1 omgang` / `3 omgångar` enkel pluralis.
   static String _count(int n, String one, String many) =>
       n == 1 ? '$n $one' : '$n $many';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Inkludera tankeprocess och verktyg';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'När det är på kan markeringen omfatta tankeprocessen och text från verktygsanrop';
+
+  // ---- arbetsstegsvy ----
+  @override
+  String get transcriptViewTitle => 'Arbetsdetaljer';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Välj hur mycket detalj som visas för verktygsanrop';
+
+  @override
+  String get transcriptModeCompact => 'Kompakt';
+
+  @override
+  String get transcriptModeStandard => 'Standard';
+
+  @override
+  String get transcriptModeDetailed => 'Detaljerad';
+
+  @override
+  String get transcriptModeVerbose => 'Helt expanderad';
 }

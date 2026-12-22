@@ -8,13 +8,13 @@
 // 方法名是 RpcMethodMap 的点命名(agentPreset.*),常量在生成 RpcMethods 里;
 // ⚠️ 不要仿 commands/list 用斜杠 —— 那是 typert 直连端点,预设是普通 unary
 //   路由,斜杠名 host 直接 404(曾致「预设目录加载失败」,见 PROGRESS)。
-// - 缓存:list 结果缓存到代际翻转(重连)或预设目录失效事件
+// - 缓存:list 结果进程级常驻(2026-10-02 用户明令):首次拉取后保存,
+//   重连/切后台代际翻转与 agent-preset/selected 事件均不再失效,仅 App
+//   重启(进程重建 store)后重拉;force 显式绕过。0.1.7 预设编辑面收窄
+//   (copy/read/deletePreset 退役,目录基本静态),进程内目录漂移可忽略。
 // - web 语义:「即将开始的会话」用 hero chip 选择;已开始的会话只读展示。
 //   移动端 composer 上方行常显 chip,blank 会话可切,非 blank 只读。
-import 'dart:async';
-
 import 'package:singleman/connection/api_client.dart';
-import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
 
@@ -36,6 +36,13 @@ Map<String, (String, String)> get builtinPresetCopy => {
         tr.connection.presetStandardDescription,
       ),
       'code': (
+        tr.connection.presetCodeName,
+        tr.connection.presetCodeDescription,
+      ),
+      // 0.1.2-alpha 起 shipped 预设 id 由 code 改名 ptc(AGENTS.md);两键
+      // 并存:0.1.7 roster 不再发 name/trust,ptc 条目全靠本地文案
+      // (2026-10-01 活体:本机 0.1.7-rc.2 目录 = standard/ptc/minimal/cordis)。
+      'ptc': (
         tr.connection.presetCodeName,
         tr.connection.presetCodeDescription,
       ),
@@ -131,19 +138,11 @@ String? presetDisplayDescription(String id,
 }
 
 class AgentPresetStore implements AgentPresetStoreView {
-  AgentPresetStore({required this.api, required this.connection}) {
-    _snapshotsSub = connection.snapshots.listen(_onSnapshot);
-    _hostSub = connection.hostFrames.listen(_onHostFrame);
-  }
+  AgentPresetStore({required this.api});
 
   final ApiClient api;
-  final ConnectionController connection;
 
   AgentPresetListValue? _cache;
-  StreamSubscription<ConnectionSnapshot>? _snapshotsSub;
-  StreamSubscription<HostFrame>? _hostSub;
-  int _lastReadyGeneration = 0;
-  bool _disposed = false;
 
   /// 测试钩子:agent-presets/list 实际 HTTP 调用次数(缓存命中不计数)。
   int listCalls = 0;
@@ -168,30 +167,4 @@ class AgentPresetStore implements AgentPresetStoreView {
         <String, dynamic>{'sessionId': sessionId, 'agentPreset': agentPreset},
         parse: AgentPresetSelectValue.fromJson,
       );
-
-  void _onSnapshot(ConnectionSnapshot snap) {
-    if (_disposed) return;
-    // 代际翻转(重连):缓存作废,重拉。
-    if (snap.phase == ConnectionPhase.ready &&
-        snap.generation != _lastReadyGeneration) {
-      _lastReadyGeneration = snap.generation;
-      _cache = null;
-    }
-  }
-
-  void _onHostFrame(HostFrame frame) {
-    if (_disposed) return;
-    // 预设目录变更(remote-event:agent-preset/selected)→ 丢弃缓存
-    //(同 CommandStore 的软失效;select 成功只是换会话预设,目录不变)。
-    if (frame is HostFrameHostRemoteEvent &&
-        frame.event == 'agent-preset/selected') {
-      _cache = null;
-    }
-  }
-
-  Future<void> dispose() async {
-    _disposed = true;
-    await _snapshotsSub?.cancel();
-    await _hostSub?.cancel();
-  }
 }

@@ -1,0 +1,959 @@
+{
+  "module": "client-ui-connectors",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "connectors/importServers:picks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "digest"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ConnectorsImportServersArgs": {
+      "type": "object",
+      "properties": {
+        "picks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "digest": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "digest"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "picks"
+      ],
+      "additionalProperties": false
+    },
+    "connectors/importServers:result": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "imported"
+                  },
+                  {
+                    "type": "string",
+                    "const": "skipped"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "failed"
+              },
+              "message": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "connectors/removeServer:id": {
+      "type": "string"
+    },
+    "connectors/removeServer:revision": {
+      "type": "string"
+    },
+    "ConnectorsRemoveServerArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "connectors/removeServer:result": {},
+    "ServerDraft": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "transport": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "streamable-http"
+            },
+            {
+              "type": "string",
+              "const": "stdio"
+            }
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "headers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "secret": {
+                "type": "boolean"
+              },
+              "ref": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "key",
+              "value",
+              "secret"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "command": {
+          "type": "string"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "secret": {
+                "type": "boolean"
+              },
+              "ref": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "key",
+              "value",
+              "secret"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "none"
+            },
+            {
+              "type": "string",
+              "const": "token"
+            },
+            {
+              "type": "string",
+              "const": "oauth"
+            }
+          ]
+        },
+        "token": {
+          "type": "string"
+        },
+        "tokenRef": {
+          "anyOf": [
+            {},
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "transport",
+        "url",
+        "headers",
+        "command",
+        "args",
+        "env",
+        "cwd",
+        "auth",
+        "token",
+        "clientId",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "connectors/saveServer:revision": {
+      "type": "string"
+    },
+    "connectors/saveServer:id": {
+      "anyOf": [
+        {},
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "ConnectorsSaveServerArgs": {
+      "type": "object",
+      "properties": {
+        "draft": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "transport": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "streamable-http"
+                },
+                {
+                  "type": "string",
+                  "const": "stdio"
+                }
+              ]
+            },
+            "url": {
+              "type": "string"
+            },
+            "headers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "secret": {
+                    "type": "boolean"
+                  },
+                  "ref": {
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "value",
+                  "secret"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "command": {
+              "type": "string"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "env": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "secret": {
+                    "type": "boolean"
+                  },
+                  "ref": {
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "value",
+                  "secret"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "cwd": {
+              "type": "string"
+            },
+            "auth": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "none"
+                },
+                {
+                  "type": "string",
+                  "const": "token"
+                },
+                {
+                  "type": "string",
+                  "const": "oauth"
+                }
+              ]
+            },
+            "token": {
+              "type": "string"
+            },
+            "tokenRef": {
+              "anyOf": [
+                {},
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "clientId": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "transport",
+            "url",
+            "headers",
+            "command",
+            "args",
+            "env",
+            "cwd",
+            "auth",
+            "token",
+            "clientId",
+            "scope"
+          ],
+          "additionalProperties": false
+        },
+        "revision": {
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {},
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "draft",
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "connectors/saveServer:result": {},
+    "connectors/scanImports:result": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "codex"
+                  },
+                  {
+                    "type": "string",
+                    "const": "claude-code"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "const": "missing"
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "codex"
+                  },
+                  {
+                    "type": "string",
+                    "const": "claude-code"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "const": "unreadable"
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "access"
+                  },
+                  {
+                    "type": "string",
+                    "const": "syntax"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "state",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "codex"
+                  },
+                  {
+                    "type": "string",
+                    "const": "claude-code"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "const": "read"
+              },
+              "servers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "description": "Names the item in an import request.",
+                      "type": "string"
+                    },
+                    "digest": {
+                      "description": "A keyed digest of what the import would write, which an import request repeats.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "project": {
+                      "description": "The project directory of a Claude Code local-scope server.",
+                      "anyOf": [
+                        {},
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "command": {
+                      "description": "The command line the import would write, for a local command that can be imported.",
+                      "anyOf": [
+                        {},
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "disabled": {
+                      "description": "Whether the source tool has the server switched off.",
+                      "type": "boolean"
+                    },
+                    "blocked": {
+                      "anyOf": [
+                        {},
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "directory"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "app-entry"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "template"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": "transport"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "environment"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "entry"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "name-taken"
+                                }
+                              ]
+                            },
+                            "detail": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "detail"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "draft"
+                            },
+                            "problems": {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "const": "name-taken"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "name-invalid"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "url-invalid"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "command-missing"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "token-missing"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "row-key-missing"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "row-key-duplicate"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "row-key-reserved"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "row-secret-missing"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "authorization-header"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "name-oauth"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "problems"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "digest",
+                    "name",
+                    "disabled"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "state",
+              "servers"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "connectors/setServerEnabled:id": {
+      "type": "string"
+    },
+    "connectors/setServerEnabled:enabled": {
+      "type": "boolean"
+    },
+    "connectors/setServerEnabled:revision": {
+      "type": "string"
+    },
+    "ConnectorsSetServerEnabledArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "connectors/setServerEnabled:result": {},
+    "CustomServersList": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "available": {
+              "type": "boolean",
+              "const": false
+            }
+          },
+          "required": [
+            "available"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "available": {
+              "type": "boolean",
+              "const": true
+            },
+            "revision": {
+              "description": "A digest of the listed rows' ids, configs, and switches, which a change must name.",
+              "type": "string"
+            },
+            "servers": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "on"
+                          },
+                          {
+                            "type": "string",
+                            "const": "off"
+                          }
+                        ]
+                      },
+                      "id": {
+                        "description": "The row id, which names the row in a change.",
+                        "type": "string"
+                      },
+                      "name": {
+                        "description": "The server name, or the row id when the row's config carries no `serverName` string.",
+                        "type": "string"
+                      },
+                      "raw": {
+                        "description": "The row's config, or undefined when the form cannot edit it: the config carries no `serverName` string, names a transport the form does not know, or holds a `!!js` expression.",
+                        "anyOf": [
+                          {},
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {}
+                                },
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "inherited": {
+                        "description": "Whether a layer other than the profile patch adds the row, such as a bundle; such a row can be edited and switched but not removed.",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "id",
+                      "name",
+                      "inherited"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "const": "failed"
+                      },
+                      "error": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "description": "The row id, which names the row in a change.",
+                        "type": "string"
+                      },
+                      "name": {
+                        "description": "The server name, or the row id when the row's config carries no `serverName` string.",
+                        "type": "string"
+                      },
+                      "raw": {
+                        "description": "The row's config, or undefined when the form cannot edit it: the config carries no `serverName` string, names a transport the form does not know, or holds a `!!js` expression.",
+                        "anyOf": [
+                          {},
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {}
+                                },
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "inherited": {
+                        "description": "Whether a layer other than the profile patch adds the row, such as a bundle; such a row can be edited and switched but not removed.",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "error",
+                      "id",
+                      "name",
+                      "inherited"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "available",
+            "revision",
+            "servers"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

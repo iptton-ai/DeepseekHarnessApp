@@ -30,8 +30,7 @@ class WorkspaceFr implements WorkspaceL10n {
       count == 1 ? "1 session" : "$count sessions";
 
   @override
-  String get newSessionInGroupTooltip =>
-      "Nouvelle session dans ce groupe";
+  String get newSessionInGroupTooltip => "Nouvelle session dans ce groupe";
 
   @override
   String get moreActionsTooltip => "Plus d'actions";
@@ -49,20 +48,17 @@ class WorkspaceFr implements WorkspaceL10n {
   String get deleteAction => "Supprimer";
 
   @override
-  String subagentsRunningTooltip(int count) => count == 1
-      ? "1 sous-agent en cours"
-      : "$count sous-agents en cours";
+  String subagentsRunningTooltip(int count) =>
+      count == 1 ? "1 sous-agent en cours" : "$count sous-agents en cours";
 
   @override
   String get collapse => "Réduire";
 
   @override
-  String expandRemaining(int count) =>
-      "Afficher $count autres";
+  String expandRemaining(int count) => "Afficher $count autres";
 
   @override
-  String get renameWorkspaceTitle =>
-      "Renommer l'espace de travail";
+  String get renameWorkspaceTitle => "Renommer l'espace de travail";
 
   @override
   String get renameSessionTitle => "Renommer la session";
@@ -83,7 +79,7 @@ class WorkspaceFr implements WorkspaceL10n {
   @override
   String get deleteWorkspaceBody =>
       "Les sessions de cet espace de travail ne sont pas supprimées; elles "
-          "passent en Sans groupe.";
+      "passent en Sans groupe.";
 
   @override
   String get loadingSessions => "Chargement des sessions…";
@@ -117,6 +113,6 @@ class WorkspaceFr implements WorkspaceL10n {
   @override
   String get noJobs => "Aucune tâche en arrière-plan";
   @override
-  String get loadFailedSessions => 'La liste des sessions est momentanément indisponible';
-
+  String get loadFailedSessions =>
+      'La liste des sessions est momentanément indisponible';
 }

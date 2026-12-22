@@ -1,0 +1,136 @@
+{
+  "module": "user-questions",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "ToolCallId": {
+      "type": "string"
+    },
+    "AskUserQuestionAnswer": {
+      "type": "object",
+      "properties": {
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The answered question id."
+              },
+              "selected": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Selected option labels. May accompany custom text for a multi-select question."
+              },
+              "custom": {
+                "description": "Optional free-text \"Other\" answer.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "selected"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Structured answers keyed by question id."
+        }
+      },
+      "required": [
+        "answers"
+      ],
+      "additionalProperties": false
+    },
+    "UserQuestionsAnswerArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "callId": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "object",
+          "properties": {
+            "answers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "The answered question id."
+                  },
+                  "selected": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Selected option labels. May accompany custom text for a multi-select question."
+                  },
+                  "custom": {
+                    "description": "Optional free-text \"Other\" answer.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "selected"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Structured answers keyed by question id."
+            }
+          },
+          "required": [
+            "answers"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "answer",
+        "callId"
+      ],
+      "additionalProperties": false
+    },
+    "userQuestions/answer:result": {
+      "type": "boolean"
+    },
+    "UserQuestionsAttachWaitArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "callId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId",
+        "callId"
+      ],
+      "additionalProperties": false
+    },
+    "userQuestions/attachWait:result": {
+      "type": "object",
+      "properties": {
+        "remainingMs": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "remainingMs"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

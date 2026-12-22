@@ -27,12 +27,10 @@ class TrajectoryIt implements TrajectoryL10n {
   String get clearFilter => "Cancella";
 
   @override
-  String get emptyEvents =>
-      "Ancora nessun evento di traiettoria";
+  String get emptyEvents => "Ancora nessun evento di traiettoria";
 
   @override
-  String get noMatchingEvents =>
-      "Nessun evento corrispondente";
+  String get noMatchingEvents => "Nessun evento corrispondente";
 
   @override
   String get loadingOlder => "Caricamento…";
@@ -56,8 +54,7 @@ class TrajectoryIt implements TrajectoryL10n {
   String rowCount(int rows) => "$rows ${rows == 1 ? 'riga' : 'righe'}";
 
   @override
-  String betweenEvents(int count) =>
-      "Eventi fuori turno ($count)";
+  String betweenEvents(int count) => "Eventi fuori turno ($count)";
 
   @override
   String jsonTruncated(int chars) =>
@@ -113,8 +110,7 @@ class TrajectoryIt implements TrajectoryL10n {
   String get turnAbortedTitle => "Turno interrotto";
 
   @override
-  String get maxTokensTitle =>
-      "L'output ha raggiunto il limite di lunghezza";
+  String get maxTokensTitle => "L'output ha raggiunto il limite di lunghezza";
 
   @override
   String get sessionInterruptedTitle =>
@@ -128,15 +124,13 @@ class TrajectoryIt implements TrajectoryL10n {
   String get abortedByUser => "Interrotto dall'utente";
 
   @override
-  String get abortedByParent =>
-      "Interrotto dalla sessione padre";
+  String get abortedByParent => "Interrotto dalla sessione padre";
 
   @override
   String get hookStopped => "Interrotto da un hook";
 
   @override
-  String hookStoppedReason(String reason) =>
-      "Interrotto da un hook: $reason";
+  String hookStoppedReason(String reason) => "Interrotto da un hook: $reason";
 
   @override
   String get sessionDisposedDetail => "Sessione rilasciata";
@@ -160,7 +154,7 @@ class TrajectoryIt implements TrajectoryL10n {
   @override
   String get errSteerUnavailable =>
       "Impossibile anticipare: il turno corrente è concluso o la sessione non "
-          "accetta anticipazioni (steer-unavailable)";
+      "accetta anticipazioni (steer-unavailable)";
 
   @override
   String get errAgentBusy =>
@@ -169,7 +163,7 @@ class TrajectoryIt implements TrajectoryL10n {
   @override
   String get errUnknownCommand =>
       "Comando sconosciuto: sono supportati solo i comandi del catalogo "
-          "(unknown-command)";
+      "(unknown-command)";
 
   @override
   String get errCommandError =>
@@ -178,7 +172,7 @@ class TrajectoryIt implements TrajectoryL10n {
   @override
   String get errModelUnavailable =>
       "Il modello attuale non è instradabile; impossibile inviare "
-          "(model-unavailable)";
+      "(model-unavailable)";
 
   @override
   String get errSessionNotFound =>
@@ -187,19 +181,17 @@ class TrajectoryIt implements TrajectoryL10n {
   @override
   String get errQueueItemNotFound =>
       "Elemento della coda non trovato; potrebbe essere già stato elaborato "
-          "(queue-item-not-found)";
+      "(queue-item-not-found)";
 
   @override
   String get errCancelled => "Operazione annullata (cancelled)";
 
   @override
-  String get errInternal =>
-      "Errore interno; riprova più tardi (internal)";
+  String get errInternal => "Errore interno; riprova più tardi (internal)";
 
   @override
   String get errSendFailedFallback => "Invio non riuscito";
 
   @override
-  String errSendFailedCode(String code) =>
-      "Invio non riuscito ($code)";
+  String errSendFailedCode(String code) => "Invio non riuscito ($code)";
 }

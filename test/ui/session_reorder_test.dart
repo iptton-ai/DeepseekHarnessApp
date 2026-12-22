@@ -105,6 +105,10 @@ void main() {
     WorkspaceGroupMode groupMode = WorkspaceGroupMode.workspace,
     WorkspaceOrderMode orderMode = WorkspaceOrderMode.manual,
   }) async {
+    // 行级拖拽/排序验收:预设分组展开(目录默认收起,不展开则无行可拖)。
+    sidebarViewMemoryOf(ws).open.addAll(
+      [for (final w in ws.currentWorkspaces) w.workspaceId],
+    );
     sessionCtrl = StreamController<List<SessionSummary>>.broadcast();
     await tester.pumpWidget(
       MaterialApp(

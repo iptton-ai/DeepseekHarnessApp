@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:singleman/sessions/event_nodes.dart';
+import 'package:singleman/ui/deliverables_row.dart';
 import 'package:singleman/ui/link_launcher.dart';
 import 'package:singleman/ui/node_widgets.dart';
 import 'package:singleman/wire/generated/wire_generated.dart';
@@ -77,5 +78,73 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(launched.length, 1);
     expect(find.byKey(const ValueKey('link-open-toast')), findsOneWidget);
+  });
+
+  testWidgets('文件链接分流:路径 destination 进查看器回调,URL 照旧外开',
+      (tester) async {
+    final launched = <String>[];
+    final opened = <(String, int?)>[];
+    final original = urlLauncherImpl;
+    urlLauncherImpl = (url) async {
+      launched.add(url);
+      return true;
+    };
+    addTearDown(() => urlLauncherImpl = original);
+
+    final nodes = extractNodes([
+      _in(1, 'assistant/message', {
+        'turn': 1,
+        'step': 1,
+        'message': {
+          'content': [
+            {
+              'type': 'text',
+              'text': '见 [指南](<docs/guide.md#L4>) 与 [官网](https://example.com) 与 [坏链](<a.md?b=c>)',
+            },
+          ],
+        },
+      }),
+      _in(2, 'step/done', {'turn': 1, 'step': 1}),
+    ]);
+    await tester.pumpWidget(_wrap(ChatNodeList(
+      nodes: nodes,
+      onOpenFile: (path, line) => opened.add((path, line)),
+    )));
+    await tester.pump();
+
+    final bodies = tester
+        .widgetList<MarkdownBody>(find.byType(MarkdownBody))
+        .toList();
+    expect(bodies, isNotEmpty);
+
+    // 文件 destination(#L 锚)→ 查看器回调,绝不外开。
+    bodies.first.onTapLink!('指南', 'docs/guide.md#L4', '');
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(opened, [('docs/guide.md', 4)]);
+    expect(launched, isEmpty);
+
+    // URL destination → 照旧外开白名单。
+    bodies.first.onTapLink!('官网', 'https://example.com', '');
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(launched, ['https://example.com']);
+
+    // 带 query 的 destination 不是文件链接 → 外开拒绝(scheme 缺失)。
+    bodies.first.onTapLink!('坏链', 'a.md?b=c', '');
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(opened.length, 1);
+    expect(launched.length, 1);
+    expect(find.byKey(const ValueKey('link-open-toast')), findsOneWidget);
+  });
+
+  testWidgets('产出文件 chip 接 onOpenFile → 查看器回调', (tester) async {
+    final opened = <String>[];
+    await tester.pumpWidget(_wrap(ProducedFilesRow(
+      paths: const ['lib/ui/a.dart'],
+      onOpenFile: opened.add,
+    )));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('deliverables-chip-0')));
+    await tester.pump();
+    expect(opened, ['lib/ui/a.dart']);
   });
 }

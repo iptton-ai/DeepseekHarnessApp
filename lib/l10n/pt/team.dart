@@ -5,7 +5,7 @@ class TeamPt implements TeamL10n {
   const TeamPt();
 
   @override
-  String get teamTitle => 'Equipa de agentes';
+  String get teamTitle => 'Trabalho em equipe de agentes';
 
   @override
   String get refreshTooltip => 'Atualizar equipa';
@@ -24,13 +24,13 @@ class TeamPt implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'Em execução',
-        'idle' => 'Livre',
-        'inactive' => 'Inativo',
-        'provisioning' => 'A preparar',
-        'failed' => 'Falhou',
-        _ => status,
-      };
+    'running' => 'Em execução',
+    'idle' => 'Livre',
+    'inactive' => 'Inativo',
+    'provisioning' => 'A preparar',
+    'failed' => 'Falhou',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Abrir conversa do membro';
@@ -58,11 +58,11 @@ class TeamPt implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Pendente',
-        'in_progress' => 'Em curso',
-        'completed' => 'Concluída',
-        _ => 'Concluída',
-      };
+    'pending' => 'Pendente',
+    'in_progress' => 'Em curso',
+    'completed' => 'Concluída',
+    _ => 'Concluída',
+  };
 
   @override
   String get newTaskAction => 'Nova tarefa';
@@ -77,7 +77,8 @@ class TeamPt implements TeamL10n {
   String get descriptionLabel => 'Descrição';
 
   @override
-  String get blockersLabel => 'IDs de tarefas bloqueantes (separados por vírgulas)';
+  String get blockersLabel =>
+      'IDs de tarefas bloqueantes (separados por vírgulas)';
 
   @override
   String get scopesLabel => 'Âmbitos de escrita (separados por vírgulas)';
@@ -128,8 +129,50 @@ class TeamPt implements TeamL10n {
   String deleteTaskBody(String subject) => 'Eliminar «$subject»?';
 
   @override
-  String get conflictToast => 'A tarefa foi atualizada por outra pessoa; recarregada';
+  String get conflictToast =>
+      'A tarefa foi atualizada por outra pessoa; recarregada';
 
   @override
   String get rejectedFallback => 'Ação recusada';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Ativar o trabalho em equipe de agentes';
+
+  @override
+  String get modeDescription =>
+      'Coordena o trabalho e o progresso de vários agentes com um quadro de tarefas partilhado para melhores resultados em tarefas complexas, com custos de tokens proporcionalmente mais elevados.';
+
+  @override
+  String get modeOn => 'Ativado';
+
+  @override
+  String get modeOff => 'Desativado';
+
+  @override
+  String get disableTitle => 'Desativar o trabalho em equipe de agentes?';
+
+  @override
+  String get disableDescription =>
+      'Desativar o trabalho em equipe de agentes durante uma conversa interrompe a utilização das ferramentas de tarefas partilhadas e das instruções de coordenação da equipa.';
+
+  @override
+  String get disableWarning =>
+      'Desativá-lo pode afetar a reutilização da cache, aumentar a utilização e os custos de tokens subsequentes e afetar a colaboração na tarefa atual.';
+
+  @override
+  String get disableConfirm => 'Desativar';
+
+  @override
+  String get disabledHint =>
+      'O trabalho em equipe de agentes está desativado. Quando ativado, os agentes coordenam o trabalho e o progresso através de um quadro de tarefas partilhado.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'Não foi possível confirmar que a definição de trabalho em equipe de agentes foi guardada. Tente novamente: $message';
+
+  @override
+  String failureLine(String message) =>
+      'Registo de tarefa persistido inválido: $message';
 }

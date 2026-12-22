@@ -73,7 +73,8 @@ class SettingsEs implements SettingsL10n {
   String deviceNameWithValue(String value) => 'Nombre del dispositivo · $value';
 
   @override
-  String get deviceNameSubtitle => 'Nombre que verá el equipo durante el emparejamiento';
+  String get deviceNameSubtitle =>
+      'Nombre que verá el equipo durante el emparejamiento';
 
   @override
   String get connected => 'Conectado';
@@ -91,7 +92,8 @@ class SettingsEs implements SettingsL10n {
   String disconnectedWith(String machine) => '$machine · sin conexión';
 
   @override
-  String get reconnectingLost => 'Conexión perdida, reconectando automáticamente';
+  String get reconnectingLost =>
+      'Conexión perdida, reconectando automáticamente';
 
   @override
   String get dshOnline => 'Servicio DSH en línea, sesiones disponibles';
@@ -108,13 +110,13 @@ class SettingsEs implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Se eliminarán las credenciales de emparejamiento de «$name»; '
-          'la conexión actual cambiará a otro equipo emparejado. '
-          'Esta acción no se puede deshacer.';
+      'la conexión actual cambiará a otro equipo emparejado. '
+      'Esta acción no se puede deshacer.';
 
   @override
   String removeHostInactiveBody(String name) =>
       'Se eliminarán las credenciales de emparejamiento de «$name». '
-          'Esta acción no se puede deshacer.';
+      'Esta acción no se puede deshacer.';
 
   @override
   String get delete => 'Eliminar';
@@ -142,29 +144,14 @@ class SettingsEs implements SettingsL10n {
   String get notSet => 'Sin establecer';
 
   @override
-  String get openConfigFile => 'Abrir archivo de configuración';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (se abre con el editor de escritorio)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'Este equipo no tiene ningún archivo de configuración para abrir';
-
-  @override
-  String get openConfigRequested =>
-      'Solicitud enviada para abrir el archivo de configuración';
-
-  @override
   String get dangerConfirmTitle => 'Confirmación de riesgo: acceso total';
 
   @override
   String get dangerConfirmBody =>
       'El acceso total (danger-full-access) otorga a las herramientas permisos '
-          'ilimitados sobre el sistema de archivos y la ejecución de comandos, '
-          'y afecta a todas las sesiones creadas a partir de entonces. '
-          'Confirma que entiendes y aceptas este riesgo.';
+      'ilimitados sobre el sistema de archivos y la ejecución de comandos, '
+      'y afecta a todas las sesiones creadas a partir de entonces. '
+      'Confirma que entiendes y aceptas este riesgo.';
 
   @override
   String get dangerConfirmAccept => 'Entiendo el riesgo, continuar';
@@ -175,7 +162,7 @@ class SettingsEs implements SettingsL10n {
   @override
   String get credentialRefMissing =>
       'Este proveedor no tiene ninguna referencia de credencial asociada; '
-          'no se puede escribir la clave';
+      'no se puede escribir la clave';
 
   @override
   String get keySaved => 'Clave guardada';
@@ -285,7 +272,7 @@ class SettingsEs implements SettingsL10n {
   @override
   String get privilegeNote =>
       'Los proveedores y la configuración general solo están disponibles en conexiones '
-          'locales de escritorio (loopback) o remotas autenticadas';
+      'locales de escritorio (loopback) o remotas autenticadas';
 
   @override
   String get retry => 'Reintentar';
@@ -358,13 +345,16 @@ class SettingsEs implements SettingsL10n {
   @override
   String get welcomeBody =>
       'DshAPP es el cliente Flutter de la GUI de escritorio de dsh, en formatos '
-          'de escritorio y móvil. El escritorio ofrece todas las funciones de espacios '
-          'de trabajo y ajustes; el móvil está optimizado para el tacto, con las acciones '
-          'frecuentes a un solo toque. Ambos comparten las mismas sesiones y configuración.';
+      'de escritorio y móvil. El escritorio ofrece todas las funciones de espacios '
+      'de trabajo y ajustes; el móvil está optimizado para el tacto, con las acciones '
+      'frecuentes a un solo toque. Ambos comparten las mismas sesiones y configuración.';
 
   @override
-  List<String> get welcomeTags =>
-      const <String>['Escritorio + móvil', 'Sesiones sincronizadas', 'Optimizado para el tacto'];
+  List<String> get welcomeTags => const <String>[
+    'Escritorio + móvil',
+    'Sesiones sincronizadas',
+    'Optimizado para el tacto',
+  ];
 
   @override
   String get connectStepEyebrow => 'Conexiones claras y controladas';
@@ -375,17 +365,17 @@ class SettingsEs implements SettingsL10n {
   @override
   String get connectStepBody =>
       'Las conexiones locales (loopback) o remotas autenticadas desbloquean todos los '
-          'ajustes, credenciales y configuración de modelos. Las conexiones LAN sin '
-          'autenticar conservan las funciones básicas de chat, aprobaciones y cola; '
-          'los paneles privilegiados se ocultan automáticamente. Antes de conectar, '
-          'asegúrate de que confías en el equipo.';
+      'ajustes, credenciales y configuración de modelos. Las conexiones LAN sin '
+      'autenticar conservan las funciones básicas de chat, aprobaciones y cola; '
+      'los paneles privilegiados se ocultan automáticamente. Antes de conectar, '
+      'asegúrate de que confías en el equipo.';
 
   @override
   List<String> get connectStepTags => const <String>[
-        'Local · funciones completas',
-        'Remota autenticada · funciones completas',
-        'LAN · funciones básicas',
-      ];
+    'Local · funciones completas',
+    'Remota autenticada · funciones completas',
+    'LAN · funciones básicas',
+  ];
 
   @override
   String get readyEyebrow => 'Todo listo';
@@ -396,15 +386,15 @@ class SettingsEs implements SettingsL10n {
   @override
   String get readyBody =>
       'Crea o elige una sesión para empezar a conversar; cambia de espacio de trabajo '
-          'desde la barra lateral y entra en Ajustes cuando quieras, al final de la barra '
-          'lateral, para ajustar apariencia, conexión y modelos. ¡Que lo disfrutes!';
+      'desde la barra lateral y entra en Ajustes cuando quieras, al final de la barra '
+      'lateral, para ajustar apariencia, conexión y modelos. ¡Que lo disfrutes!';
 
   @override
   List<String> get readyTags => const <String>[
-        'Elige una sesión',
-        'Cambia de espacio de trabajo',
-        'Ajusta cuando quieras',
-      ];
+    'Elige una sesión',
+    'Cambia de espacio de trabajo',
+    'Ajusta cuando quieras',
+  ];
 
   @override
   String get onboardingBack => 'Anterior';
@@ -495,4 +485,30 @@ class SettingsEs implements SettingsL10n {
   /// `1 turno` / `3 turnos` 简单复数。
   static String _count(int n, String unit) =>
       n == 1 ? '$n $unit' : '$n ${unit}s';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Incluir razonamiento y herramientas';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Si se activa, la selección puede incluir el proceso de razonamiento y el texto de las llamadas a herramientas';
+
+  // ---- visualización de pasos de trabajo ----
+  @override
+  String get transcriptViewTitle => 'Detalles del trabajo';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Elige cuánto detalle mostrar de las llamadas a herramientas';
+
+  @override
+  String get transcriptModeCompact => 'Compacto';
+
+  @override
+  String get transcriptModeStandard => 'Estándar';
+
+  @override
+  String get transcriptModeDetailed => 'Detallado';
+
+  @override
+  String get transcriptModeVerbose => 'Todo expandido';
 }

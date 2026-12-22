@@ -1,0 +1,284 @@
+{
+  "module": "client-remote-connection",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "RemoteLoginId": {
+      "type": "string"
+    },
+    "RemoteConnectionCancelArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "RemoteLoginState": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "pending"
+        },
+        {
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "type": "string",
+          "const": "used"
+        },
+        {
+          "type": "string",
+          "const": "expired"
+        },
+        {
+          "type": "string",
+          "const": "cancelled"
+        },
+        {
+          "type": "string",
+          "const": "replaced"
+        }
+      ]
+    },
+    "RemoteLoginTicket": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Non-secret identifier for status reads and cancellation.",
+          "type": "string"
+        },
+        "url": {
+          "description": "Login page URL with the one-use credential in its fragment.",
+          "type": "string"
+        },
+        "lifetimeMs": {
+          "description": "Lifetime in milliseconds, for browser countdowns independent of Host clock offset.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "lifetimeMs"
+      ],
+      "additionalProperties": false
+    },
+    "PairingRequestId": {
+      "type": "string"
+    },
+    "PairingDecision": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "allow"
+        },
+        {
+          "type": "string",
+          "const": "deny"
+        }
+      ]
+    },
+    "RemoteConnectionDecidePairingArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "allow"
+            },
+            {
+              "type": "string",
+              "const": "deny"
+            }
+          ]
+        }
+      },
+      "required": [
+        "decision",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "PairingDecisionResult": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "unavailable"
+        },
+        {
+          "type": "string",
+          "const": "approved"
+        },
+        {
+          "type": "string",
+          "const": "denied"
+        }
+      ]
+    },
+    "remoteConnection/loginUrl:result": {
+      "type": "string"
+    },
+    "PairingRequestsValue": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "authority": {
+                "description": "Listener-protocol origin to which the applicant's ticket is bound.",
+                "type": "string"
+              },
+              "sourceIp": {
+                "description": "IP observed on the creating HTTP connection; null when unavailable. Forwarded headers are ignored.",
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "expiresInMs": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "code",
+              "authority",
+              "sourceIp",
+              "expiresInMs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pollIntervalMs": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "requests",
+        "pollIntervalMs"
+      ],
+      "additionalProperties": false
+    },
+    "remoteConnection/status:id": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "RemoteConnectionStatusArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "RemoteConnectionStatus": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "Clean advertised application URL.",
+          "type": "string"
+        },
+        "availability": {
+          "description": "Whether the advertised URL is reachable and trusted for QR login.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "available"
+            },
+            {
+              "type": "string",
+              "const": "unreachable-host"
+            },
+            {
+              "type": "string",
+              "const": "untrusted-host"
+            }
+          ]
+        },
+        "loginUrlAllowed": {
+          "description": "Whether the owner may request a login link from the Host's optional Token provider for this address.",
+          "type": "boolean"
+        },
+        "ticket": {
+          "description": "State of the requested invitation, or none when no identifier was supplied.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "pending"
+            },
+            {
+              "type": "string",
+              "const": "none"
+            },
+            {
+              "type": "string",
+              "const": "used"
+            },
+            {
+              "type": "string",
+              "const": "expired"
+            },
+            {
+              "type": "string",
+              "const": "cancelled"
+            },
+            {
+              "type": "string",
+              "const": "replaced"
+            }
+          ]
+        },
+        "pollIntervalMs": {
+          "description": "Interval between settings-panel status reads, in milliseconds.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "url",
+        "availability",
+        "loginUrlAllowed",
+        "ticket",
+        "pollIntervalMs"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

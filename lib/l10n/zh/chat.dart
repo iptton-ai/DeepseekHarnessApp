@@ -204,8 +204,7 @@ class ChatZh implements ChatL10n {
   @override
   String get dismissErrorTooltip => '关闭错误提示';
   @override
-  String commandDirectoryNotReady(String name) =>
-      '命令目录未就绪,无法判断 /$name;请稍后重试';
+  String commandDirectoryNotReady(String name) => '命令目录未就绪,无法判断 /$name;请稍后重试';
   @override
   String commandExecuteFailed(Object error) => '命令执行失败: $error';
 
@@ -260,6 +259,37 @@ class ChatZh implements ChatL10n {
   String get thinkFullTextTitle => '思考全文';
   @override
   String get viewFullThinkingLabel => '全屏查看完整思考';
+
+  // ── 工作过程组卡与整轮控件(工作步骤展示) ──
+  @override
+  String get processKindThinking => '思考';
+
+  @override
+  String get processSummarySeparator => '、';
+
+  @override
+  String processStepsCount(int count) => '$count 步';
+
+  @override
+  String turnCompletedTook(String duration) => '已完成，用时 $duration';
+
+  @override
+  String get turnCompletedLabel => '已完成';
+
+  @override
+  String get turnStoppedLabel => '已停止';
+
+  @override
+  String get turnFailedLabel => '处理失败';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[if (h > 0) '$h小时', if (seconds >= 60) '$m分', '$s秒'];
+    return parts.join();
+  }
 
   // ── 工具卡 ──
   @override
@@ -479,6 +509,24 @@ class ChatZh implements ChatL10n {
   @override
   String get linkCopiedFallback => '无法打开链接,已复制地址';
 
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) => '文件加载失败：$error';
+  @override
+  String get fileEmptyLabel => '空文件';
+  @override
+  String get fileCopyTooltip => '复制全文';
+  @override
+  String get fileCopiedToast => '已复制文件内容';
+  @override
+  String get fileReloadTooltip => '刷新';
+  @override
+  String get fileLoadEarlier => '加载更早';
+  @override
+  String get fileLoadMore => '加载更多';
+  @override
+  String get fileEofLabel => '已到文件末尾';
+
   // ── 图片拾取 ──
   @override
   String imagePickerOpenFailed(Object error) => '无法打开图片选择器: $error';
@@ -497,4 +545,35 @@ class ChatZh implements ChatL10n {
   @override
   String loadOlderFailed(Object error) => '加载更早消息失败：$error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => '多选';
+  @override
+  String selectedCount(int count) => '已选 $count 条';
+  @override
+  String get copySelectedTooltip => '复制所选';
+  @override
+  String copySelectedDone(int count) => '已复制 $count 条';
+  @override
+  String get copySelectedEmpty => '所选内容为空';
+  @override
+  String get cancelSelectionTooltip => '退出多选';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => '更多操作';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => '上下文已用 $percent%';
+  @override
+  String get contextDetailTitle => '上下文占用';
+  @override
+  String get contextSystemLabel => '系统提示';
+  @override
+  String get contextToolsLabel => '工具';
+  @override
+  String get contextMessagesLabel => '对话';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

@@ -37,12 +37,10 @@ class SettingsEl implements SettingsL10n {
   String get noProviders => 'Δεν υπάρχουν διαθέσιμοι πάροχοι';
 
   @override
-  String reloadFailed(String detail) =>
-      'Η ανανέωση απέτυχε: $detail';
+  String reloadFailed(String detail) => 'Η ανανέωση απέτυχε: $detail';
 
   @override
-  String operationFailed(String detail) =>
-      'Η ενέργεια απέτυχε: $detail';
+  String operationFailed(String detail) => 'Η ενέργεια απέτυχε: $detail';
 
   @override
   String get conflictReloaded =>
@@ -73,8 +71,7 @@ class SettingsEl implements SettingsL10n {
   String get deviceNameTitle => 'Όνομα συσκευής';
 
   @override
-  String deviceNameWithValue(String value) =>
-      'Όνομα συσκευής · $value';
+  String deviceNameWithValue(String value) => 'Όνομα συσκευής · $value';
 
   @override
   String get deviceNameSubtitle =>
@@ -87,8 +84,7 @@ class SettingsEl implements SettingsL10n {
   String connectedWith(String machine) => 'Συνδεδεμένο · $machine';
 
   @override
-  String get connectedSessionsAvailable =>
-      'Συνδεδεμένο · διαθέσιμες συνεδρίες';
+  String get connectedSessionsAvailable => 'Συνδεδεμένο · διαθέσιμες συνεδρίες';
 
   @override
   String get disconnected => 'Μη συνδεδεμένο';
@@ -105,8 +101,7 @@ class SettingsEl implements SettingsL10n {
       'Η υπηρεσία DSH είναι συνδεδεμένη, διαθέσιμες συνεδρίες';
 
   @override
-  String get tapToSwitchHost =>
-      'Πατήστε για αλλαγή σε αυτόν τον υπολογιστή';
+  String get tapToSwitchHost => 'Πατήστε για αλλαγή σε αυτόν τον υπολογιστή';
 
   @override
   String get reconnect => 'Επανασύνδεση';
@@ -117,13 +112,13 @@ class SettingsEl implements SettingsL10n {
   @override
   String removeHostActiveBody(String name) =>
       'Τα διαπιστευτήρια σύζευξης του «$name» θα αφαιρεθούν· η τρέχουσα '
-          'σύνδεση θα αλλάξει σε άλλον συνδυασμένο υπολογιστή. Η πράξη δεν '
-          'μπορεί να αναιρεθεί.';
+      'σύνδεση θα αλλάξει σε άλλον συνδυασμένο υπολογιστή. Η πράξη δεν '
+      'μπορεί να αναιρεθεί.';
 
   @override
   String removeHostInactiveBody(String name) =>
       'Τα διαπιστευτήρια σύζευξης του «$name» θα αφαιρεθούν. Η πράξη δεν '
-          'μπορεί να αναιρεθεί.';
+      'μπορεί να αναιρεθεί.';
 
   @override
   String get delete => 'Διαγραφή';
@@ -152,38 +147,20 @@ class SettingsEl implements SettingsL10n {
   String get notSet => 'Δεν έχει οριστεί';
 
   @override
-  String get openConfigFile => 'Άνοιγμα αρχείου διαμόρφωσης';
-
-  @override
-  String get openConfigAvailableSubtitle =>
-      'settings.yaml (ανοίγει στον επεξεργαστή της επιφάνειας εργασίας)';
-
-  @override
-  String get openConfigMissingSubtitle =>
-      'Δεν υπάρχει αρχείο διαμόρφωσης για άνοιγμα σε αυτόν τον υπολογιστή';
-
-  @override
-  String get openConfigRequested =>
-      'Ζητήθηκε το άνοιγμα του αρχείου διαμόρφωσης';
-
-  @override
-  String get dangerConfirmTitle =>
-      'Επιβεβαίωση κινδύνου: πλήρης πρόσβαση';
+  String get dangerConfirmTitle => 'Επιβεβαίωση κινδύνου: πλήρης πρόσβαση';
 
   @override
   String get dangerConfirmBody =>
       'Η πλήρης πρόσβαση (danger-full-access) παρέχει στα εργαλεία '
-          'απεριόριστη εξουσιοδότηση στο σύστημα αρχείων και στην εκτέλεση '
-          'εντολών, επηρεάζοντας όλες τις συνεδρίες που δημιουργούνται στη '
-          'συνέχεια. Επιβεβαιώστε ότι κατανοείτε και αποδέχεστε τον κίνδυνο.';
+      'απεριόριστη εξουσιοδότηση στο σύστημα αρχείων και στην εκτέλεση '
+      'εντολών, επηρεάζοντας όλες τις συνεδρίες που δημιουργούνται στη '
+      'συνέχεια. Επιβεβαιώστε ότι κατανοείτε και αποδέχεστε τον κίνδυνο.';
 
   @override
-  String get dangerConfirmAccept =>
-      'Κατανοώ τον κίνδυνο, συνέχεια';
+  String get dangerConfirmAccept => 'Κατανοώ τον κίνδυνο, συνέχεια';
 
   @override
-  String get apiKeyRequired =>
-      'Εισάγετε κλειδί API';
+  String get apiKeyRequired => 'Εισάγετε κλειδί API';
 
   @override
   String get credentialRefMissing =>
@@ -194,8 +171,7 @@ class SettingsEl implements SettingsL10n {
   String get keySaved => 'Το κλειδί αποθηκεύτηκε';
 
   @override
-  String get invalidBaseUrl =>
-      'Εισάγετε έγκυρη διεύθυνση HTTP ή HTTPS';
+  String get invalidBaseUrl => 'Εισάγετε έγκυρη διεύθυνση HTTP ή HTTPS';
 
   @override
   String get baseUrlSaved => 'Το Base URL αποθηκεύτηκε';
@@ -210,7 +186,7 @@ class SettingsEl implements SettingsL10n {
   String deleteProviderBody(String name, String? credentialRef) {
     final refNote = credentialRef != null
         ? ', καθώς και τη συσχετισμένη αναφορά διαπιστευτηρίων του '
-            '$credentialRef'
+              '$credentialRef'
         : '';
     return 'Η διαμόρφωση του «$name» θα διαγραφεί$refNote. '
         'Η πράξη δεν μπορεί να αναιρεθεί.';
@@ -258,12 +234,10 @@ class SettingsEl implements SettingsL10n {
   String get discovering => 'Λήψη…';
 
   @override
-  String get discoverModelsAction =>
-      'Λήψη διαθέσιμων μοντέλων';
+  String get discoverModelsAction => 'Λήψη διαθέσιμων μοντέλων';
 
   @override
-  String discoverFailed(String detail) =>
-      'Η λήψη απέτυχε: $detail';
+  String discoverFailed(String detail) => 'Η λήψη απέτυχε: $detail';
 
   @override
   String get discoveredEmpty =>
@@ -277,31 +251,25 @@ class SettingsEl implements SettingsL10n {
   String get applying => 'Εφαρμογή…';
 
   @override
-  String get applySelectedModels =>
-      'Εφαρμογή επιλεγμένων μοντέλων';
+  String get applySelectedModels => 'Εφαρμογή επιλεγμένων μοντέλων';
 
   @override
   String get deleting => 'Διαγραφή…';
 
   @override
-  String get providerKeyConfigured =>
-      'Το κλειδί είναι ρυθμισμένο';
+  String get providerKeyConfigured => 'Το κλειδί είναι ρυθμισμένο';
 
   @override
-  String get credentialsMissing =>
-      'Λείπουν διαπιστευτήρια';
+  String get credentialsMissing => 'Λείπουν διαπιστευτήρια';
 
   @override
-  String get credentialsNoRef =>
-      'Χωρίς αναφορά διαπιστευτηρίων';
+  String get credentialsNoRef => 'Χωρίς αναφορά διαπιστευτηρίων';
 
   @override
-  String get semanticCredentialsConfigured =>
-      'Διαπιστευτήρια ρυθμισμένα';
+  String get semanticCredentialsConfigured => 'Διαπιστευτήρια ρυθμισμένα';
 
   @override
-  String get semanticCredentialsNone =>
-      'Χωρίς ρυθμισμένα διαπιστευτήρια';
+  String get semanticCredentialsNone => 'Χωρίς ρυθμισμένα διαπιστευτήρια';
 
   @override
   String get readOnlyNotice =>
@@ -318,8 +286,7 @@ class SettingsEl implements SettingsL10n {
   String get retry => 'Δοκιμή ξανά';
 
   @override
-  String get connectHostTitle =>
-      'Σύνδεση με υπολογιστή DSH';
+  String get connectHostTitle => 'Σύνδεση με υπολογιστή DSH';
 
   @override
   String get connectLanHelper =>
@@ -334,8 +301,7 @@ class SettingsEl implements SettingsL10n {
       'μηχανής (loopback)';
 
   @override
-  String loadFailed(String error) =>
-      'Αποτυχία φόρτωσης: $error';
+  String loadFailed(String error) => 'Αποτυχία φόρτωσης: $error';
 
   @override
   String get unroutableWarning =>
@@ -343,8 +309,7 @@ class SettingsEl implements SettingsL10n {
       'επιστρέφουν model-unavailable';
 
   @override
-  String get reasoningEffortLabel =>
-      'Προσπάθεια συλλογισμού';
+  String get reasoningEffortLabel => 'Προσπάθεια συλλογισμού';
 
   @override
   String get selectModel => 'Επιλογή μοντέλου';
@@ -360,8 +325,7 @@ class SettingsEl implements SettingsL10n {
   String get deviceNameFieldLabel => 'Όνομα συσκευής';
 
   @override
-  String get deviceNameHint =>
-      'π.χ. iPhone-Μελέτη ή Android-Pixel8';
+  String get deviceNameHint => 'π.χ. iPhone-Μελέτη ή Android-Pixel8';
 
   @override
   String get save => 'Αποθήκευση';
@@ -380,8 +344,7 @@ class SettingsEl implements SettingsL10n {
   String get themeSystem => 'Σύστημα';
 
   @override
-  String themeSegmentSemantics(String label) =>
-      'Θέμα: $label';
+  String themeSegmentSemantics(String label) => 'Θέμα: $label';
 
   @override
   String get welcomeEyebrow => 'Ο σταθμός εργασίας AI σου';
@@ -392,22 +355,21 @@ class SettingsEl implements SettingsL10n {
   @override
   String get welcomeBody =>
       'Η DshAPP είναι το πρόγραμμα-πελάτης Flutter του GUI dsh για την '
-          'επιφάνεια εργασίας, σε δύο μορφές: επιτραπέζια και κινητή. Η '
-          'επιτραπέζια προσφέρει πλήρεις δυνατότητες χώρου εργασίας και '
-          'ρυθμίσεων· η κινητή είναι βελτιστοποιημένη για οθόνη αφής με τις '
-          'καθημερινές ενέργειες ένα πάτημα μακριά — οι δύο μορφές '
-          'μοιράζονται τις ίδιες συνεδρίες και τη βάση διαμόρφωσης.';
+      'επιφάνεια εργασίας, σε δύο μορφές: επιτραπέζια και κινητή. Η '
+      'επιτραπέζια προσφέρει πλήρεις δυνατότητες χώρου εργασίας και '
+      'ρυθμίσεων· η κινητή είναι βελτιστοποιημένη για οθόνη αφής με τις '
+      'καθημερινές ενέργειες ένα πάτημα μακριά — οι δύο μορφές '
+      'μοιράζονται τις ίδιες συνεδρίες και τη βάση διαμόρφωσης.';
 
   @override
   List<String> get welcomeTags => const <String>[
-        'Επιτραπέζιο + κινητό',
-        'Συγχρονισμός συνεδριών',
-        'Βελτιστοποιημένο για οθόνη αφής',
-      ];
+    'Επιτραπέζιο + κινητό',
+    'Συγχρονισμός συνεδριών',
+    'Βελτιστοποιημένο για οθόνη αφής',
+  ];
 
   @override
-  String get connectStepEyebrow =>
-      'Συνδέσεις — ξεκάθαρες και ελεγχόμενες';
+  String get connectStepEyebrow => 'Συνδέσεις — ξεκάθαρες και ελεγχόμενες';
 
   @override
   String get connectStepTitle => 'Μορφές σύνδεσης';
@@ -415,18 +377,18 @@ class SettingsEl implements SettingsL10n {
   @override
   String get connectStepBody =>
       'Οι συνδέσεις loopback ή πιστοποιημένες απομακρυσμένες ξεκλειδώνουν '
-          'πλήρεις ρυθμίσεις, διαπιστευτήρια και διαμόρφωση μοντέλων. Οι μη '
-          'πιστοποιημένες συνδέσεις LAN διατηρούν τις βασικές δυνατότητες '
-          'συνομιλίας, έγκρισης και ουράς· τα προνομιούχα πάνελ κρύβονται '
-          'αυτόματα. Βεβαιωθείτε ότι εμπιστεύεστε τον υπολογιστή πριν '
-          'συνδεθείτε.';
+      'πλήρεις ρυθμίσεις, διαπιστευτήρια και διαμόρφωση μοντέλων. Οι μη '
+      'πιστοποιημένες συνδέσεις LAN διατηρούν τις βασικές δυνατότητες '
+      'συνομιλίας, έγκρισης και ουράς· τα προνομιούχα πάνελ κρύβονται '
+      'αυτόματα. Βεβαιωθείτε ότι εμπιστεύεστε τον υπολογιστή πριν '
+      'συνδεθείτε.';
 
   @override
   List<String> get connectStepTags => const <String>[
-        'Loopback · πλήρης λειτουργικότητα',
-        'Πιστοποιημένη απομακρυσμένη · πλήρης λειτουργικότητα',
-        'LAN · βασική λειτουργικότητα',
-      ];
+    'Loopback · πλήρης λειτουργικότητα',
+    'Πιστοποιημένη απομακρυσμένη · πλήρης λειτουργικότητα',
+    'LAN · βασική λειτουργικότητα',
+  ];
 
   @override
   String get readyEyebrow => 'Όλα έτοιμα';
@@ -437,16 +399,16 @@ class SettingsEl implements SettingsL10n {
   @override
   String get readyBody =>
       'Δημιουργήστε ή επιλέξτε μια συνεδρία για να ξεκινήσετε συνομιλία· '
-          'αλλάξτε χώρο εργασίας από την πλευρική μπάρα, και ανοίξτε τις '
-          'Ρυθμίσεις όποτε θέλετε στο κάτω μέρος της για εμφάνιση, σύνδεση '
-          'και μοντέλα. Καλή συνέχεια!';
+      'αλλάξτε χώρο εργασίας από την πλευρική μπάρα, και ανοίξτε τις '
+      'Ρυθμίσεις όποτε θέλετε στο κάτω μέρος της για εμφάνιση, σύνδεση '
+      'και μοντέλα. Καλή συνέχεια!';
 
   @override
   List<String> get readyTags => const <String>[
-        'Επιλέξτε συνεδρία',
-        'Αλλάξτε χώρο εργασίας',
-        'Προσαρμογή ανά πάσα στιγμή',
-      ];
+    'Επιλέξτε συνεδρία',
+    'Αλλάξτε χώρο εργασίας',
+    'Προσαρμογή ανά πάσα στιγμή',
+  ];
 
   @override
   String get onboardingBack => 'Πίσω';
@@ -467,8 +429,7 @@ class SettingsEl implements SettingsL10n {
   String get attendLater => 'Αργότερα';
 
   @override
-  String get awaitingApprovalAndAnswer =>
-      'Σε αναμονή έγκρισης και απάντησης';
+  String get awaitingApprovalAndAnswer => 'Σε αναμονή έγκρισης και απάντησης';
 
   @override
   String get awaitingApproval => 'Σε αναμονή έγκρισης';
@@ -480,8 +441,7 @@ class SettingsEl implements SettingsL10n {
   String get todoPanelTitle => 'Εργασίες';
 
   @override
-  String todoDone(int n) =>
-      n == 1 ? '$n ολοκληρωμένη' : '$n ολοκληρωμένες';
+  String todoDone(int n) => n == 1 ? '$n ολοκληρωμένη' : '$n ολοκληρωμένες';
 
   @override
   String todoInProgress(int n) => '$n σε εξέλιξη';
@@ -501,16 +461,13 @@ class SettingsEl implements SettingsL10n {
   String statsLlmDuration(String duration) => 'LLM $duration';
 
   @override
-  String statsToolDuration(String duration) =>
-      'Εργαλεία $duration';
+  String statsToolDuration(String duration) => 'Εργαλεία $duration';
 
   @override
-  String statsTtftMean(String duration) =>
-      'Μέσος TTFT $duration';
+  String statsTtftMean(String duration) => 'Μέσος TTFT $duration';
 
   @override
-  String statsCacheHit(int percent) =>
-      'Επιτυχίες cache $percent%';
+  String statsCacheHit(int percent) => 'Επιτυχίες cache $percent%';
 
   @override
   String statsTokensIO(String input, String output) =>
@@ -526,8 +483,7 @@ class SettingsEl implements SettingsL10n {
   String get homeCrumb => 'Αρχική';
 
   @override
-  String get showHiddenEntries =>
-      'Εμφάνιση κρυφών στοιχείων';
+  String get showHiddenEntries => 'Εμφάνιση κρυφών στοιχείων';
 
   @override
   String get folderNameHint => 'Νέο όνομα φακέλου';
@@ -536,8 +492,7 @@ class SettingsEl implements SettingsL10n {
   String get createFolder => 'Δημιουργία';
 
   @override
-  String get chooseThisDirectory =>
-      'Χρήση αυτού του καταλόγου';
+  String get chooseThisDirectory => 'Χρήση αυτού του καταλόγου';
 
   @override
   String get directoryEmpty => 'Ο κατάλογος είναι κενός';
@@ -545,4 +500,30 @@ class SettingsEl implements SettingsL10n {
   /// `1 γύρος` / `3 γύροι` απλός πληθυντικός.
   static String _count(int n, String one, String many) =>
       n == 1 ? '$n $one' : '$n $many';
+  // ---- 消息多选 ----
+  @override
+  String get selectAuxiliaryTitle => 'Να περιλαμβάνονται σκέψη και εργαλεία';
+  @override
+  String get selectAuxiliarySubtitle =>
+      'Όταν είναι ενεργή, η επιλογή μπορεί να περιλαμβάνει το κείμενο της σκέψης και των κλήσεων εργαλείων';
+
+  // ---- προβολή βημάτων εργασίας ----
+  @override
+  String get transcriptViewTitle => 'Λεπτομέρειες εργασίας';
+
+  @override
+  String get transcriptViewSubtitle =>
+      'Επιλέξτε πόσες λεπτομέρειες για τις κλήσεις εργαλείων θα εμφανίζονται';
+
+  @override
+  String get transcriptModeCompact => 'Συμπαγής';
+
+  @override
+  String get transcriptModeStandard => 'Κανονικό';
+
+  @override
+  String get transcriptModeDetailed => 'Αναλυτικό';
+
+  @override
+  String get transcriptModeVerbose => 'Πλήρως αναπτυγμένο';
 }

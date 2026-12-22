@@ -1,0 +1,29 @@
+{
+  "module": "agent-team",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "SessionId": {
+      "type": "string"
+    },
+    "agentTeams/setEnabled:enabled": {
+      "type": "boolean"
+    },
+    "AgentTeamsSetEnabledArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "agentId",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "agentTeams/setEnabled:result": {}
+  }
+}

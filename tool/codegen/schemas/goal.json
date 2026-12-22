@@ -1,6 +1,6 @@
 {
   "module": "goal",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -9,9 +9,11 @@
       "type": "object",
       "properties": {
         "id": {
+          "description": "Stable goal identity.",
           "type": "string"
         },
         "revision": {
+          "description": "Positive revision; every durable mutation increments it.",
           "type": "number"
         }
       },
@@ -31,9 +33,11 @@
           "type": "object",
           "properties": {
             "id": {
+              "description": "Stable goal identity.",
               "type": "string"
             },
             "revision": {
+              "description": "Positive revision; every durable mutation increments it.",
               "type": "number"
             }
           },
@@ -60,9 +64,11 @@
           "type": "object",
           "properties": {
             "id": {
+              "description": "Stable goal identity.",
               "type": "string"
             },
             "revision": {
+              "description": "Positive revision; every durable mutation increments it.",
               "type": "number"
             }
           },
@@ -83,15 +89,19 @@
       "type": "object",
       "properties": {
         "roundsStarted": {
+          "description": "Highest admitted round number for this goal.",
           "type": "number"
         },
         "createdAt": {
+          "description": "Epoch milliseconds of the create mutation.",
           "type": "number"
         },
         "updatedAt": {
+          "description": "Epoch milliseconds of the latest mutation.",
           "type": "number"
         },
         "activation": {
+          "description": "Process-local continuation eligibility; never persisted.",
           "anyOf": [
             {
               "type": "string",
@@ -104,9 +114,11 @@
           ]
         },
         "objective": {
+          "description": "Human-requested completion objective.",
           "type": "string"
         },
         "phase": {
+          "description": "Durable lifecycle phase.",
           "anyOf": [
             {
               "type": "string",
@@ -127,12 +139,15 @@
           ]
         },
         "blockedReason": {
+          "description": "Present exactly while `phase` is `blocked`.",
           "type": "object",
           "properties": {
             "code": {
+              "description": "Stable lower-kebab-case classification chosen by the blocking policy.",
               "type": "string"
             },
             "message": {
+              "description": "Non-empty explanation shown to humans and models.",
               "type": "string"
             }
           },
@@ -143,12 +158,15 @@
           "additionalProperties": false
         },
         "maxGoalRounds": {
+          "description": "Total admitted goal-round cap.",
           "type": "number"
         },
         "id": {
+          "description": "Stable goal identity.",
           "type": "string"
         },
         "revision": {
+          "description": "Positive revision; every durable mutation increments it.",
           "type": "number"
         }
       },
@@ -215,9 +233,11 @@
           "type": "object",
           "properties": {
             "id": {
+              "description": "Stable goal identity.",
               "type": "string"
             },
             "revision": {
+              "description": "Positive revision; every durable mutation increments it.",
               "type": "number"
             }
           },
@@ -255,9 +275,11 @@
           "type": "object",
           "properties": {
             "id": {
+              "description": "Stable goal identity.",
               "type": "string"
             },
             "revision": {
+              "description": "Positive revision; every durable mutation increments it.",
               "type": "number"
             }
           },
@@ -306,15 +328,19 @@
           "type": "object",
           "properties": {
             "roundsStarted": {
+              "description": "Highest admitted round number for this goal.",
               "type": "number"
             },
             "createdAt": {
+              "description": "Epoch milliseconds of the create mutation.",
               "type": "number"
             },
             "updatedAt": {
+              "description": "Epoch milliseconds of the latest mutation.",
               "type": "number"
             },
             "activation": {
+              "description": "Process-local continuation eligibility; never persisted.",
               "anyOf": [
                 {
                   "type": "string",
@@ -327,9 +353,11 @@
               ]
             },
             "objective": {
+              "description": "Human-requested completion objective.",
               "type": "string"
             },
             "phase": {
+              "description": "Durable lifecycle phase.",
               "anyOf": [
                 {
                   "type": "string",
@@ -350,12 +378,15 @@
               ]
             },
             "blockedReason": {
+              "description": "Present exactly while `phase` is `blocked`.",
               "type": "object",
               "properties": {
                 "code": {
+                  "description": "Stable lower-kebab-case classification chosen by the blocking policy.",
                   "type": "string"
                 },
                 "message": {
+                  "description": "Non-empty explanation shown to humans and models.",
                   "type": "string"
                 }
               },
@@ -366,12 +397,15 @@
               "additionalProperties": false
             },
             "maxGoalRounds": {
+              "description": "Total admitted goal-round cap.",
               "type": "number"
             },
             "id": {
+              "description": "Stable goal identity.",
               "type": "string"
             },
             "revision": {
+              "description": "Positive revision; every durable mutation increments it.",
               "type": "number"
             }
           },
@@ -400,9 +434,11 @@
           "type": "object",
           "properties": {
             "id": {
+              "description": "Stable goal identity.",
               "type": "string"
             },
             "revision": {
+              "description": "Positive revision; every durable mutation increments it.",
               "type": "number"
             }
           },
@@ -429,9 +465,11 @@
           "type": "object",
           "properties": {
             "id": {
+              "description": "Stable goal identity.",
               "type": "string"
             },
             "revision": {
+              "description": "Positive revision; every durable mutation increments it.",
               "type": "number"
             }
           },

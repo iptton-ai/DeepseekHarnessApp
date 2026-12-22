@@ -1,6 +1,6 @@
 {
   "module": "api-terminal-controller",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -8,7 +8,7 @@
     "WebTerminalId": {
       "type": "string"
     },
-    "TerminalCloseArgs": {
+    "TerminalAttachArgs": {
       "type": "object",
       "properties": {
         "agentId": {
@@ -20,215 +20,6 @@
       },
       "required": [
         "agentId",
-        "id"
-      ],
-      "additionalProperties": false
-    },
-    "terminal/close:result": {},
-    "TerminalCreateRequest": {
-      "type": "object",
-      "properties": {
-        "shellPath": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "cols": {
-          "type": "number"
-        },
-        "rows": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "id",
-        "cols",
-        "rows"
-      ],
-      "additionalProperties": false
-    },
-    "TerminalCreateArgs": {
-      "type": "object",
-      "properties": {
-        "agentId": {
-          "type": "string"
-        },
-        "request": {
-          "type": "object",
-          "properties": {
-            "shellPath": {
-              "type": "string"
-            },
-            "id": {
-              "type": "string"
-            },
-            "cols": {
-              "type": "number"
-            },
-            "rows": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "id",
-            "cols",
-            "rows"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "required": [
-        "agentId",
-        "request"
-      ],
-      "additionalProperties": false
-    },
-    "WebTerminalInfo": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "shell": {
-          "type": "object",
-          "properties": {
-            "path": {
-              "type": "string"
-            },
-            "args": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "path",
-            "args",
-            "name"
-          ],
-          "additionalProperties": false
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "cols": {
-          "type": "number"
-        },
-        "rows": {
-          "type": "number"
-        },
-        "state": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "running"
-            },
-            {
-              "type": "string",
-              "const": "failed"
-            },
-            {
-              "type": "string",
-              "const": "exited"
-            }
-          ]
-        },
-        "exitCode": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "number"
-            }
-          ]
-        },
-        "error": {
-          "type": "string"
-        },
-        "controllerId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "shell",
-        "cwd",
-        "cols",
-        "rows",
-        "state",
-        "exitCode"
-      ],
-      "additionalProperties": false
-    },
-    "TerminalEnvironmentArgs": {
-      "type": "object",
-      "properties": {
-        "agentId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "agentId"
-      ],
-      "additionalProperties": false
-    },
-    "TerminalEnvironment": {
-      "type": "object",
-      "properties": {
-        "cwd": {
-          "type": "string"
-        },
-        "maxInputBytes": {
-          "type": "number"
-        },
-        "maxCols": {
-          "type": "number"
-        },
-        "maxRows": {
-          "type": "number"
-        },
-        "scrollback": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "cwd",
-        "maxInputBytes",
-        "maxCols",
-        "maxRows",
-        "scrollback"
-      ],
-      "additionalProperties": false
-    },
-    "TerminalAttachmentId": {
-      "type": "string"
-    },
-    "TerminalFollowArgs": {
-      "type": "object",
-      "properties": {
-        "agentId": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "attachmentId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "agentId",
-        "attachmentId",
         "id"
       ],
       "additionalProperties": false
@@ -281,6 +72,7 @@
                   "additionalProperties": false
                 },
                 "cwd": {
+                  "description": "Initial working directory; shell directory changes do not update this field.",
                   "type": "string"
                 },
                 "cols": {
@@ -318,8 +110,52 @@
                 "error": {
                   "type": "string"
                 },
-                "controllerId": {
-                  "type": "string"
+                "origin": {
+                  "description": "Party that created the terminal.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "user"
+                    },
+                    {
+                      "type": "string",
+                      "const": "agent"
+                    }
+                  ]
+                },
+                "control": {
+                  "description": "Input owner; an agent terminal passes to the user on the user's first typed input and returns when the user hands it back.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "user"
+                    },
+                    {
+                      "type": "string",
+                      "const": "agent"
+                    }
+                  ]
+                },
+                "agentReleased": {
+                  "description": "True once the Agent that opened the terminal gave it up; the user then controls it and cannot hand it back.",
+                  "type": "boolean"
+                },
+                "sandboxMode": {
+                  "description": "Sandbox mode an agent terminal started under; user terminals run with system-user permissions and omit it.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "read-only"
+                    },
+                    {
+                      "type": "string",
+                      "const": "workspace-write"
+                    },
+                    {
+                      "type": "string",
+                      "const": "danger-full-access"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -330,7 +166,30 @@
                 "cols",
                 "rows",
                 "state",
-                "exitCode"
+                "exitCode",
+                "origin",
+                "control"
+              ],
+              "additionalProperties": false
+            },
+            "writable": {
+              "type": "boolean"
+            },
+            "inputWindow": {
+              "type": "object",
+              "properties": {
+                "maxBytes": {
+                  "description": "Maximum complete encoded frame bytes waiting for the Host consumer.",
+                  "type": "number"
+                },
+                "frameOverheadBytes": {
+                  "description": "UTF-8 envelope bytes added to a compact JSON item with a present value field.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "maxBytes",
+                "frameOverheadBytes"
               ],
               "additionalProperties": false
             }
@@ -339,7 +198,8 @@
             "type",
             "sequence",
             "screen",
-            "info"
+            "info",
+            "writable"
           ],
           "additionalProperties": false
         },
@@ -404,6 +264,7 @@
                   "additionalProperties": false
                 },
                 "cwd": {
+                  "description": "Initial working directory; shell directory changes do not update this field.",
                   "type": "string"
                 },
                 "cols": {
@@ -441,8 +302,52 @@
                 "error": {
                   "type": "string"
                 },
-                "controllerId": {
-                  "type": "string"
+                "origin": {
+                  "description": "Party that created the terminal.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "user"
+                    },
+                    {
+                      "type": "string",
+                      "const": "agent"
+                    }
+                  ]
+                },
+                "control": {
+                  "description": "Input owner; an agent terminal passes to the user on the user's first typed input and returns when the user hands it back.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "user"
+                    },
+                    {
+                      "type": "string",
+                      "const": "agent"
+                    }
+                  ]
+                },
+                "agentReleased": {
+                  "description": "True once the Agent that opened the terminal gave it up; the user then controls it and cannot hand it back.",
+                  "type": "boolean"
+                },
+                "sandboxMode": {
+                  "description": "Sandbox mode an agent terminal started under; user terminals run with system-user permissions and omit it.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "read-only"
+                    },
+                    {
+                      "type": "string",
+                      "const": "workspace-write"
+                    },
+                    {
+                      "type": "string",
+                      "const": "danger-full-access"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -453,16 +358,347 @@
                 "cols",
                 "rows",
                 "state",
-                "exitCode"
+                "exitCode",
+                "origin",
+                "control"
               ],
               "additionalProperties": false
+            },
+            "writable": {
+              "type": "boolean"
             }
           },
           "required": [
             "type",
-            "info"
+            "info",
+            "writable"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "ack"
+            },
+            "sequence": {
+              "type": "number"
+            },
+            "refusal": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "read-only"
+                },
+                {
+                  "type": "string",
+                  "const": "not-running"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "sequence"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "TerminalCloseArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "terminal/close:result": {},
+    "TerminalCreateRequest": {
+      "type": "object",
+      "properties": {
+        "shellPath": {
+          "description": "A path returned by shell discovery; absent selects the execution default.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "cols",
+        "rows"
+      ],
+      "additionalProperties": false
+    },
+    "TerminalCreateArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "properties": {
+            "shellPath": {
+              "description": "A path returned by shell discovery; absent selects the execution default.",
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "cols": {
+              "type": "number"
+            },
+            "rows": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "cols",
+            "rows"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentId",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "WebTerminalInfo": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "shell": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "args",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "cwd": {
+          "description": "Initial working directory; shell directory changes do not update this field.",
+          "type": "string"
+        },
+        "cols": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "number"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "running"
+            },
+            {
+              "type": "string",
+              "const": "failed"
+            },
+            {
+              "type": "string",
+              "const": "exited"
+            }
+          ]
+        },
+        "exitCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "error": {
+          "type": "string"
+        },
+        "origin": {
+          "description": "Party that created the terminal.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "user"
+            },
+            {
+              "type": "string",
+              "const": "agent"
+            }
+          ]
+        },
+        "control": {
+          "description": "Input owner; an agent terminal passes to the user on the user's first typed input and returns when the user hands it back.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "user"
+            },
+            {
+              "type": "string",
+              "const": "agent"
+            }
+          ]
+        },
+        "agentReleased": {
+          "description": "True once the Agent that opened the terminal gave it up; the user then controls it and cannot hand it back.",
+          "type": "boolean"
+        },
+        "sandboxMode": {
+          "description": "Sandbox mode an agent terminal started under; user terminals run with system-user permissions and omit it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "read-only"
+            },
+            {
+              "type": "string",
+              "const": "workspace-write"
+            },
+            {
+              "type": "string",
+              "const": "danger-full-access"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "shell",
+        "cwd",
+        "cols",
+        "rows",
+        "state",
+        "exitCode",
+        "origin",
+        "control"
+      ],
+      "additionalProperties": false
+    },
+    "TerminalEnvironmentArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId"
+      ],
+      "additionalProperties": false
+    },
+    "TerminalEnvironment": {
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "description": "Logged current directory, read without filesystem validation.",
+          "type": "string"
+        },
+        "maxInputBytes": {
+          "type": "number"
+        },
+        "maxBufferedBytes": {
+          "description": "Maximum complete encoded Client input bytes retained until acknowledgement.",
+          "type": "number"
+        },
+        "maxCols": {
+          "type": "number"
+        },
+        "maxRows": {
+          "type": "number"
+        },
+        "scrollback": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "cwd",
+        "maxInputBytes",
+        "maxBufferedBytes",
+        "maxCols",
+        "maxRows",
+        "scrollback"
+      ],
+      "additionalProperties": false
+    },
+    "terminal/handBack:confirmed": {
+      "type": "boolean"
+    },
+    "TerminalHandBackArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "confirmed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "agentId",
+        "confirmed",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "TerminalHandBackOutcome": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "unavailable"
+        },
+        {
+          "type": "string",
+          "const": "returned"
+        },
+        {
+          "type": "string",
+          "const": "needs-confirmation"
         }
       ]
     },
@@ -513,6 +749,7 @@
             "additionalProperties": false
           },
           "cwd": {
+            "description": "Initial working directory; shell directory changes do not update this field.",
             "type": "string"
           },
           "cols": {
@@ -550,8 +787,52 @@
           "error": {
             "type": "string"
           },
-          "controllerId": {
-            "type": "string"
+          "origin": {
+            "description": "Party that created the terminal.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "user"
+              },
+              {
+                "type": "string",
+                "const": "agent"
+              }
+            ]
+          },
+          "control": {
+            "description": "Input owner; an agent terminal passes to the user on the user's first typed input and returns when the user hands it back.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "user"
+              },
+              {
+                "type": "string",
+                "const": "agent"
+              }
+            ]
+          },
+          "agentReleased": {
+            "description": "True once the Agent that opened the terminal gave it up; the user then controls it and cannot hand it back.",
+            "type": "boolean"
+          },
+          "sandboxMode": {
+            "description": "Sandbox mode an agent terminal started under; user terminals run with system-user permissions and omit it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "read-only"
+              },
+              {
+                "type": "string",
+                "const": "workspace-write"
+              },
+              {
+                "type": "string",
+                "const": "danger-full-access"
+              }
+            ]
           }
         },
         "required": [
@@ -562,7 +843,9 @@
           "cols",
           "rows",
           "state",
-          "exitCode"
+          "exitCode",
+          "origin",
+          "control"
         ],
         "additionalProperties": false
       }
@@ -591,41 +874,6 @@
       "additionalProperties": false
     },
     "terminal/rename:result": {},
-    "terminal/resize:cols": {
-      "type": "number"
-    },
-    "terminal/resize:rows": {
-      "type": "number"
-    },
-    "TerminalResizeArgs": {
-      "type": "object",
-      "properties": {
-        "agentId": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "attachmentId": {
-          "type": "string"
-        },
-        "cols": {
-          "type": "number"
-        },
-        "rows": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "agentId",
-        "attachmentId",
-        "cols",
-        "id",
-        "rows"
-      ],
-      "additionalProperties": false
-    },
-    "terminal/resize:result": {},
     "TerminalRetainArgs": {
       "type": "object",
       "properties": {
@@ -693,33 +941,153 @@
         "additionalProperties": false
       }
     },
-    "terminal/write:data": {
-      "type": "string"
-    },
-    "TerminalWriteArgs": {
+    "TerminalWatchArgs": {
       "type": "object",
       "properties": {
-        "agentId": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "attachmentId": {
-          "type": "string"
-        },
-        "data": {
+        "sessionId": {
           "type": "string"
         }
       },
       "required": [
-        "agentId",
-        "attachmentId",
-        "data",
-        "id"
+        "sessionId"
       ],
       "additionalProperties": false
     },
-    "terminal/write:result": {}
+    "terminal/watch:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "shell": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "args",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "cwd": {
+            "description": "Initial working directory; shell directory changes do not update this field.",
+            "type": "string"
+          },
+          "cols": {
+            "type": "number"
+          },
+          "rows": {
+            "type": "number"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "running"
+              },
+              {
+                "type": "string",
+                "const": "failed"
+              },
+              {
+                "type": "string",
+                "const": "exited"
+              }
+            ]
+          },
+          "exitCode": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "origin": {
+            "description": "Party that created the terminal.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "user"
+              },
+              {
+                "type": "string",
+                "const": "agent"
+              }
+            ]
+          },
+          "control": {
+            "description": "Input owner; an agent terminal passes to the user on the user's first typed input and returns when the user hands it back.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "user"
+              },
+              {
+                "type": "string",
+                "const": "agent"
+              }
+            ]
+          },
+          "agentReleased": {
+            "description": "True once the Agent that opened the terminal gave it up; the user then controls it and cannot hand it back.",
+            "type": "boolean"
+          },
+          "sandboxMode": {
+            "description": "Sandbox mode an agent terminal started under; user terminals run with system-user permissions and omit it.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "read-only"
+              },
+              {
+                "type": "string",
+                "const": "workspace-write"
+              },
+              {
+                "type": "string",
+                "const": "danger-full-access"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "shell",
+          "cwd",
+          "cols",
+          "rows",
+          "state",
+          "exitCode",
+          "origin",
+          "control"
+        ],
+        "additionalProperties": false
+      }
+    }
   }
 }

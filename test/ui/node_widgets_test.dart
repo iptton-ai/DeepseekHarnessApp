@@ -4,7 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singleman/sessions/event_nodes.dart';
+import 'package:singleman/ui/message_selection.dart';
 import 'package:singleman/ui/node_widgets.dart';
+import 'package:singleman/wire/generated/wire_generated.dart';
+
+/// 气泡内 SelectableText 是否处于「已选中文本」态(长按后 EditableText 的
+/// selection 不再折叠)—— 长按文本选择真的生效的稳定信号。
+bool _hasTextSelection(WidgetTester tester) => tester
+    .widgetList<EditableText>(find.byType(EditableText))
+    .any((e) => !e.controller.selection.isCollapsed);
 
 /// 360dp 宽度的移动视口包装(硬性移动形态验收)。
 Widget _wrap(Widget child) => MaterialApp(
@@ -114,7 +122,7 @@ void main() {
     expect(dxOf('全新的一行'), 0);
   });
 
-  testWidgets('定稿助手消息操作区:复制全文进剪贴板;分叉回调带消息 seq', (tester) async {
+  testWidgets('定稿助手消息操作区:复制全文进剪贴板;分叉只在轮末渲染(R2)', (tester) async {
     // 剪贴板走 mock messenger(真 platform channel 在测试环境永挂)。
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -132,31 +140,32 @@ void main() {
         null,
       ),
     );
-    final nodes = <ChatNode>[
-      const ChatNodeAssistant(
-        seq: 7,
-        type: 'assistant/message',
-        text: '复制我,全文进剪贴板',
-      ),
-    ];
     int? forkedSeq;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 360,
-              height: 640,
-              child: ChatNodeList(
-                nodes: nodes,
-                onFork: (seq) => forkedSeq = seq,
-              ),
+    Widget build(ChatNode node) => MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 360,
+            height: 640,
+            child: ChatNodeList(
+              nodes: <ChatNode>[node],
+              onFork: (seq) => forkedSeq = seq,
             ),
           ),
         ),
       ),
     );
-    // 常显操作区:复制 + 分叉;流式结束(定稿)才出现。
+    // 轮末定稿:复制 + 分叉常显。
+    await tester.pumpWidget(
+      build(
+        const ChatNodeAssistant(
+          seq: 7,
+          type: 'assistant/message',
+          text: '复制我,全文进剪贴板',
+          turnEnd: true,
+        ),
+      ),
+    );
     expect(find.byTooltip('复制全文'), findsOneWidget);
     expect(find.byTooltip('从此处分叉新会话'), findsOneWidget);
     final copySize = tester.getSize(find.byTooltip('复制全文'));
@@ -175,6 +184,19 @@ void main() {
     await tester.tap(find.byTooltip('从此处分叉新会话'));
     await tester.pump();
     expect(forkedSeq, 7);
+    // R2 反例:非轮末的定稿 assistant 只留复制,不渲染分叉。
+    await tester.pumpWidget(
+      build(
+        const ChatNodeAssistant(
+          seq: 9,
+          type: 'assistant/message',
+          text: '轮内中间消息',
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byTooltip('复制全文'), findsOneWidget);
+    expect(find.byTooltip('从此处分叉新会话'), findsNothing);
     // 流式消息不出现操作区(定稿才挂)。
     await tester.pumpWidget(
       _wrap(
@@ -192,6 +214,127 @@ void main() {
     );
     await tester.pump();
     expect(find.byTooltip('复制全文'), findsNothing);
+  });
+
+  testWidgets('R2:extractNodes 按 turn/end 标记轮末助手消息(无指标也标)', (tester) async {
+    SessionEvent ev(int seq, String type, dynamic data) => SessionEvent(
+      type: type,
+      seq: seq,
+      time: 1786723605000 + seq.toDouble(),
+      data: data,
+    );
+    Map<String, dynamic> msg(String text, int turn) => <String, dynamic>{
+      'turn': turn,
+      'step': 1,
+      'message': {
+        'content': [
+          {'type': 'text', 'text': text},
+        ],
+      },
+    };
+    final nodes = extractNodes([
+      // 第 1 轮:无 turn/start、无 usage → 零指标,但仍是轮末。
+      EventNodeInput(ev(1, 'assistant/message', msg('第一轮', 1))),
+      EventNodeInput(
+        ev(2, 'turn/end', {
+          'turn': 1,
+          'reason': {'kind': 'completed'},
+        }),
+      ),
+      // 第 2 轮:尚无 turn/end。
+      EventNodeInput(ev(3, 'assistant/message', msg('第二轮', 2))),
+    ]);
+    final assistants = nodes.whereType<ChatNodeAssistant>().toList();
+    expect(assistants, hasLength(2));
+    expect(assistants[0].turnEnd, isTrue);
+    expect(assistants[0].runMs, isNull); // 标记不依赖指标
+    expect(assistants[1].turnEnd, isFalse);
+  });
+
+  testWidgets('R2 端到端:两个助手节点只有轮末那个出分叉按钮', (tester) async {
+    SessionEvent ev(int seq, String type, dynamic data) => SessionEvent(
+      type: type,
+      seq: seq,
+      time: 1786723605000 + seq.toDouble(),
+      data: data,
+    );
+    Map<String, dynamic> msg(String text) => <String, dynamic>{
+      'turn': 1,
+      'step': 1,
+      'message': {
+        'content': [
+          {'type': 'text', 'text': text},
+        ],
+      },
+    };
+    final nodes = extractNodes([
+      EventNodeInput(ev(1, 'assistant/message', msg('第一条'))),
+      EventNodeInput(ev(2, 'assistant/message', msg('轮末这条'))),
+      EventNodeInput(
+        ev(3, 'turn/end', {
+          'turn': 1,
+          'reason': {'kind': 'completed'},
+        }),
+      ),
+    ]);
+    await tester.pumpWidget(
+      _wrap(ChatNodeList(nodes: nodes, onFork: (_) {})),
+    );
+    await tester.pump();
+    expect(find.byTooltip('复制全文'), findsNWidgets(2));
+    expect(find.byTooltip('从此处分叉新会话'), findsOneWidget);
+  });
+
+  testWidgets('R3:气泡正文长按可选;多选激活后退回不可选且点按勾选', (tester) async {
+    final selection = MessageSelectionController();
+    addTearDown(selection.dispose);
+    final nodes = <ChatNode>[
+      const ChatNodeAssistant(
+        seq: 1,
+        type: 'assistant/message',
+        text: '可以被长按选中的正文',
+        turnEnd: true,
+      ),
+    ];
+    await tester.pumpWidget(
+      _wrap(ChatNodeList(nodes: nodes, selection: selection)),
+    );
+    // 未激活:markdown 正文走 SelectableText,长按真的选中文本(R3)。
+    expect(find.byType(SelectableText), findsOneWidget);
+    expect(_hasTextSelection(tester), isFalse);
+    await tester.longPress(find.text('可以被长按选中的正文'));
+    await tester.pump();
+    expect(_hasTextSelection(tester), isTrue);
+    expect(selection.active, isFalse); // 长按不再进多选(入口在工具栏)
+    await tester.pump(const Duration(milliseconds: 900));
+    // 多选激活(工具栏「更多 → 多选」的 enter()):正文让位 → 点按勾选。
+    selection.enter();
+    await tester.pump();
+    expect(find.byType(SelectableText), findsNothing);
+    // 多选态内容被 IgnorePointer 包住 → 用中心点直接点(opaque 外壳命中)。
+    await tester.tapAt(
+      tester.getCenter(find.text('可以被长按选中的正文'), warnIfMissed: false),
+    );
+    await tester.pump();
+    expect(selection.count, 1);
+    expect(find.byKey(const ValueKey('node-check-1')), findsOneWidget);
+  });
+
+  testWidgets('think 展开正文可选(标题行不动)', (tester) async {
+    final nodes = <ChatNode>[
+      ChatNodeThink(seq: 3, type: 'assistant/reasoning', text: '深度思考正文可选'),
+    ];
+    await tester.pumpWidget(_wrap(ChatNodeList(nodes: nodes)));
+    await tester.tap(find.text('思考过程'));
+    await tester.pump();
+    expect(find.text('深度思考正文可选'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('深度思考正文可选'),
+        matching: find.byType(SelectableText),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('think 生成中可展开且展开态在后续流式更新下保持', (tester) async {
@@ -344,6 +487,12 @@ void main() {
       ChatNodeRetry(seq: 6, type: 'llm/retry', reason: '速率限制', attempt: 2),
     ];
     await tester.pumpWidget(_wrap(ChatNodeList(nodes: nodes)));
+    // 工作步骤展示:失败轮有「处理失败」控件行;todo 属过程证据,收进二级组
+    //(组级开合保留,web 已停止/失败轮同规);错误行与重试行不参与折叠。
+    expect(find.text('处理失败'), findsOneWidget);
+    expect(find.textContaining('计划 3 项'), findsNothing);
+    await tester.tap(find.text('更新任务清单'));
+    await tester.pump();
     expect(find.textContaining('计划 3 项'), findsOneWidget);
     expect(find.textContaining('完成 1 项'), findsOneWidget);
     expect(find.text('模型调用失败'), findsOneWidget);

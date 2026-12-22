@@ -78,8 +78,8 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get presetStandardDescription =>
       'Agent do programowania z pełnym zestawem możliwości: edycja plików, '
-          'shell, wyszukiwanie w plikach i internecie, Skills, plan, cele, '
-          'podagenci i przepływy pracy.';
+      'shell, wyszukiwanie w plikach i internecie, Skills, plan, cele, '
+      'podagenci i przepływy pracy.';
 
   @override
   String get presetCodeName => 'Tryb PTC';
@@ -87,8 +87,8 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get presetCodeDescription =>
       'Wszystkie możliwości trybu standardowego, a narzędzia udostępnione '
-          'przez Code Mode SDK, dzięki czemu model składa operacje '
-          'wieloetapowe w jednym programie w TypeScript.';
+      'przez Code Mode SDK, dzięki czemu model składa operacje '
+      'wieloetapowe w jednym programie w TypeScript.';
 
   @override
   String get presetMinimalName => 'Tryb minimalny';
@@ -96,7 +96,7 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get presetMinimalDescription =>
       'Agent do programowania zaledwie z dwoma narzędziami: trwałym bash '
-          'i str_replace_editor.';
+      'i str_replace_editor.';
 
   @override
   String get presetCordisName => 'Tryb tworzenia';
@@ -104,8 +104,8 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get presetCordisDescription =>
       'Do tworzenia własnych Agent preset: wszystko z trybu standardowego '
-          'plus inspekcja w czasie działania, eksperymenty z wtyczkami '
-          'i wskazówki do pisania preset.';
+      'plus inspekcja w czasie działania, eksperymenty z wtyczkami '
+      'i wskazówki do pisania preset.';
 
   // ── 工作模式切换业务错误码 ──
   @override
@@ -115,12 +115,12 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get presetErrLocked =>
       'Sesja już wystartowała; tryb pracy jest zablokowany '
-          '(agent-preset-locked)';
+      '(agent-preset-locked)';
 
   @override
   String get presetErrNotFound =>
       'Tego trybu nie ma; katalog mógł się zaktualizować '
-          '(agent-preset-not-found)';
+      '(agent-preset-not-found)';
 
   @override
   String get presetErrConflict =>
@@ -148,9 +148,9 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get presetStaleMountHint =>
       'Plik kompozycji tego trybu zmienił się, gdy host działał (często po '
-          'aktualizacji dsh bez restartu); stara i nowa wersje są w konflikcie '
-          'i ponowna próba nic nie da — zrestartuj hosta z dsh, aby przywrócić '
-          'działanie';
+      'aktualizacji dsh bez restartu); stara i nowa wersje są w konflikcie '
+      'i ponowna próba nic nie da — zrestartuj hosta z dsh, aby przywrócić '
+      'działanie';
 
   // ── 目录浏览 ──
   @override
@@ -158,8 +158,7 @@ class ConnectionPl implements ConnectionL10n {
       'Nie można połączyć się z hostem: $reason';
 
   @override
-  String get dirListTimeout =>
-      'Upłynął limit czasu wczytywania katalogu';
+  String get dirListTimeout => 'Upłynął limit czasu wczytywania katalogu';
 
   @override
   String get dirListFailedFallback => 'Nie udało się wczytać katalogu';
@@ -171,7 +170,7 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get pickerModeBrowse =>
       'Host używa natywnego selektora; zdalne przeglądanie katalogu jest '
-          'niedostępne';
+      'niedostępne';
 
   @override
   String get pathInvalidFallback => 'Nieprawidłowa ścieżka';
@@ -189,7 +188,7 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get pickerModeOperate =>
       'Host używa natywnego selektora; zdalne operacje na katalogu są '
-          'niedostępne';
+      'niedostępne';
 
   @override
   String get folderNameInvalidFallback => 'Nieprawidłowa nazwa folderu';
@@ -208,7 +207,7 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get subagentNotResumable =>
       'Z tym podagentem nie można kontynuować rozmowy (jednorazowe wykonanie '
-          'albo już zakończone)';
+      'albo już zakończone)';
 
   @override
   String get subagentUnauthorized => 'Brak dostępu do tego podagenta';
@@ -216,12 +215,12 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String get subagentDeliveryUnavailable =>
       'Dostarczanie wiadomości podagenta jest tymczasowo niedostępne; '
-          'spróbuj ponownie za chwilę';
+      'spróbuj ponownie za chwilę';
 
   @override
   String get subagentCatalogDiagnostic =>
       'Katalog podagentów ma problemy diagnostyczne; część wierszy jest '
-          'niewykorzystywalna';
+      'niewykorzystywalna';
 
   @override
   String opFailedTyped(String type) => 'Operacja nieudana ($type)';
@@ -239,37 +238,16 @@ class ConnectionPl implements ConnectionL10n {
       'Nie można połączyć się z $authority: $detail';
 
   @override
-  String connectionInterrupted(String detail) =>
-      'Połączenie przerwane: $detail';
-
-  @override
-  String tlsHandshakeFailed(String detail) =>
-      'Błąd uzgadniania TLS: $detail';
+  String tlsHandshakeFailed(String detail) => 'Błąd uzgadniania TLS: $detail';
 
   @override
   String get gatewayResponseNotJson => 'Odpowiedź bramy to nie JSON';
 
   @override
-  String get gatewayMissingToken =>
-      'W odpowiedzi bramy brakuje tokenu';
+  String get gatewayMissingToken => 'W odpowiedzi bramy brakuje tokenu';
 
   @override
-  String get wrongPassword => 'Nieprawidłowe hasło';
-
-  @override
-  String get passwordLoginDisabled =>
-      'Na tej bramie logowanie hasłem jest wyłączone; użyj parowania';
-
-  @override
-  String get tooManyAttempts =>
-      'Za dużo prób; spróbuj ponownie później';
-
-  @override
-  String gatewayHttpError(int status) => 'Błąd bramy (HTTP $status)';
-
-  @override
-  String get gatewayNotJsonObject =>
-      'Odpowiedź bramy nie jest obiektem JSON';
+  String get gatewayNotJsonObject => 'Odpowiedź bramy nie jest obiektem JSON';
 
   @override
   String get pairCodeConflictRetry =>
@@ -288,8 +266,7 @@ class ConnectionPl implements ConnectionL10n {
       'Nie udało się wykonać polecenia: $detail';
 
   @override
-  String get commandExecuteTimeout =>
-      'Upłynął limit czasu wykonania polecenia';
+  String get commandExecuteTimeout => 'Upłynął limit czasu wykonania polecenia';
 
   // ── 消息反馈 ──
   @override
@@ -298,19 +275,16 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String noteTooLarge(int maxBytes) =>
       'Notatka jest zbyt długa (limit — $maxBytes '
-          '${_p(maxBytes, 'znak', 'znaki', 'znaków')})';
+      '${_p(maxBytes, 'znak', 'znaki', 'znaków')})';
 
   @override
-  String get feedbackReadTimeout =>
-      'Upłynął limit czasu odczytu opinii';
+  String get feedbackReadTimeout => 'Upłynął limit czasu odczytu opinii';
 
   @override
-  String get ratingSubmitTimeout =>
-      'Upłynął limit czasu wysyłania oceny';
+  String get ratingSubmitTimeout => 'Upłynął limit czasu wysyłania oceny';
 
   @override
-  String get ratingWithdrawTimeout =>
-      'Upłynął limit czasu cofania oceny';
+  String get ratingWithdrawTimeout => 'Upłynął limit czasu cofania oceny';
 
   // ── 图片附件本地预拒 ──
   @override
@@ -324,7 +298,7 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String imageTooLarge(int bytes, int max) =>
       'Obraz jest zbyt duży ($bytes > $max '
-          '${_p(bytes, 'bajt', 'bajty', 'bajtów')})';
+      '${_p(bytes, 'bajt', 'bajty', 'bajtów')})';
 
   @override
   String pixelsExceeded(int pixels, int max) =>
@@ -333,5 +307,5 @@ class ConnectionPl implements ConnectionL10n {
   @override
   String messageImageBytesExceeded(int total, int max) =>
       'Łączny rozmiar obrazów wiadomości przekroczył limit ($total > $max '
-          '${_p(total, 'bajt', 'bajty', 'bajtów')})';
+      '${_p(total, 'bajt', 'bajty', 'bajtów')})';
 }

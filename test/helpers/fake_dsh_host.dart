@@ -16,6 +16,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 class FakeDshHost {
   FakeDshHost._(this._server);
@@ -51,8 +52,28 @@ class FakeDshHost {
   /// session/follow 开流但永不下发快照(半死连接;快照超时回归靶)。
   bool hangFollowSnapshot = false;
   bool hangDescribe = false;
+
+  /// $events 开流但永不下发 ready 帧(WS 腿握手超时的回归靶;
+  /// 与 hangDescribe 分离 —— 探测腿挂起不再拖住握手,见 controller
+  /// ready-wins 竞速)。
+  bool hangEventsReady = false;
   bool wrongRpcIdEcho = false;
   bool businessError = false;
+
+  // ── workspaceFiles 状态(0.2.1 workspace-files 假面)──────────────────
+  /// [scopeId][path] → 完整文件文本(\n 分行;末尾 \n = 终止符不产空行)。
+  final workspaceFiles = <String, Map<String, String>>{};
+
+  /// read 调用次数与最近一次 args 断言(信封形状回归靶)。
+  int workspaceFileReadCalls = 0;
+  Map<String, dynamic>? lastWorkspaceFileArgs;
+
+  /// 非空时:下一次 workspaceFiles/read 返回该业务失败
+  /// {code,message}(not-text / too-large 靶),然后清空。
+  Map<String, dynamic>? failNextWorkspaceFileRead;
+
+  /// 假页大小(行):缩小页让分页行为在小文件上可观测。
+  int workspaceFilePageSize = 2;
 
   /// 非空时挂住 session/list 响应(complete 即放行)。
   Completer<void>? listGate;
@@ -76,6 +97,10 @@ class FakeDshHost {
   /// 非空时:下一次 createTask/updateTask 返回该业务失败信封
   /// {code,message}(team-task-conflict / team-rejected),然后清空。
   Map<String, dynamic>? failNextTeamMutation;
+
+  /// agentTeams/setEnabled(0.3.0)落点:按会话保存的 Team 模式 + 最近入参。
+  bool teamModeEnabled = false;
+  Map<String, dynamic>? lastTeamSetEnabledArgs;
 
   /// 往某会话追加一条 team/* 事件并推 follow 帧(TeamStore 触发器的
   /// 回归靶;形状 = projection.ts 的 v2 事件)。
@@ -126,6 +151,9 @@ class FakeDshHost {
   final _workspaceStreams = <String>[];
   // ownerKey(sessionId / childSessionId)→ streamId(session/follow)。
   final _followStreams = <String, String>{};
+  /// 收到的 session/follow 请求体(args.request,按到达序;断言请求面用,
+  /// 如 0.3.0 的 activate:true)。
+  final followRequests = <Map<String, dynamic>>[];
 
   static Future<FakeDshHost> start() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -176,7 +204,7 @@ class FakeDshHost {
     }
 
     // ── 探测/模型目录(host.describe 与 session.models 的 alpha 归宿)────
-    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+    if (req.method == 'POST' && path == '/api/models/catalog') {
       describeCalls += 1;
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
@@ -418,6 +446,53 @@ class FakeDshHost {
       await _ok(req, envelope['rpcId'] as String, {'title': title, 'seq': 999});
       return;
     }
+    if (req.method == 'POST' && path == '/api/workspaceFiles/read') {
+      // 契约(codegen 快照 WorkspaceFilesReadArgs/WorkspaceFileText):
+      // args 平铺 {path, range:{offset?,limit?}, workspaceFileScopeId};
+      // 值 = {offset, text, lines, eof, absolutePath, version, bytes?}。
+      workspaceFileReadCalls += 1;
+      final envelope = await _envelope(req);
+      final rpcId = envelope['rpcId'] as String;
+      if (failNextWorkspaceFileRead != null) {
+        final fail = failNextWorkspaceFileRead!;
+        failNextWorkspaceFileRead = null;
+        await _bizError(req, rpcId, fail['code'] as String,
+            {'message': fail['message']});
+        return;
+      }
+      final args = _argsOf(envelope);
+      lastWorkspaceFileArgs = args;
+      final scopeId = args['workspaceFileScopeId'] as String?;
+      final filePath = args['path'] as String? ?? '';
+      final content = workspaceFiles[scopeId]?[filePath];
+      if (content == null) {
+        await _bizError(req, rpcId, 'bad-request', {'message': 'not found'});
+        return;
+      }
+      final range = (args['range'] as Map<String, dynamic>?) ?? const {};
+      final offset = ((range['offset'] as num?) ?? 1).toInt();
+      final limit = (range['limit'] as num?)?.toInt();
+      // 宿主语义:末尾 \n 终止最后一行,不产空行。
+      var all = content.split('\n');
+      if (all.isNotEmpty && all.last.isEmpty && content.endsWith('\n')) {
+        all = all.sublist(0, all.length - 1);
+      }
+      final pageSize = limit ?? workspaceFilePageSize;
+      final end = math.min(all.length, offset - 1 + pageSize);
+      final window = (offset - 1 < all.length && offset >= 1)
+          ? all.sublist(math.max(0, offset - 1), math.max(offset - 1, end))
+          : <String>[];
+      await _ok(req, rpcId, {
+        'offset': offset,
+        'text': window.join('\n'),
+        'lines': window.length,
+        'eof': offset - 1 + window.length >= all.length,
+        'absolutePath': '/fake/ws/' + filePath,
+        'version': 'v1',
+        'bytes': content.length,
+      });
+      return;
+    }
     if (req.method == 'GET' && path == '/api/session.export') {
       // 最小合法 ZIP(空档案的 22 字节 EOCD)。
       final zip = <int>[0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -522,6 +597,21 @@ class FakeDshHost {
         'members': teamMembers,
         'tasks': teamTasks,
       });
+      return;
+    }
+    if (path == '/api/agentTeams/setEnabled') {
+      final envelope = await _envelope(req);
+      if (!enableAgentTeams) {
+        req.response.statusCode = 404;
+        req.response.write('not found');
+        await req.response.close();
+        return;
+      }
+      final args = _argsOf(envelope);
+      teamModeEnabled = args['enabled'] == true;
+      lastTeamSetEnabledArgs = args;
+      // 注册表:agentTeams/setEnabled:result = {}(无返回值)。
+      await _ok(req, envelope['rpcId'] as String, <String, dynamic>{});
       return;
     }
     if (path == '/api/agentTeams/createTask') {
@@ -655,6 +745,7 @@ class FakeDshHost {
       case r'$events':
         _eventStreams.add(streamId);
         eventClientId = 'fake-client-$streamId';
+        if (hangEventsReady) return; // 流开成功但 ready 永不到达
         _item(ws, streamId, {
           'type': 'ready',
           'clientId': eventClientId,
@@ -674,7 +765,33 @@ class FakeDshHost {
         final payloadArgs = payload is Map<String, dynamic>
             ? payload['args'] as Map<String, dynamic>? ?? const <String, dynamic>{}
             : const <String, dynamic>{};
-        final request = requestOfMap(payloadArgs);
+        // 镜像真实网关(0.3.0-rc.2 活体实锤):args 层按参数描述符严格
+        // 校验,多余键 → gateway/arguments-invalid;json 参数对象(request)
+        // 内部走非严格 codec,未知键静默剥离后才到处理器。
+        final unknownArgs = <String>[
+          for (final k in payloadArgs.keys)
+            if (k != 'request') k,
+        ];
+        if (unknownArgs.isNotEmpty) {
+          _streamError(
+              ws,
+              streamId,
+              'gateway/arguments-invalid',
+              'args fields do not match the descriptor: unexpected ' +
+                  unknownArgs.toString());
+          return;
+        }
+        const knownFields = <String>{
+          'address',
+          'activate',
+          'assistantStream',
+          'maxMessages',
+          'turnWindow',
+        };
+        final request = <String, dynamic>{
+          for (final e in requestOfMap(payloadArgs).entries)
+            if (knownFields.contains(e.key)) e.key: e.value,
+        };
         final address = request['address'] as Map<String, dynamic>? ??
             const <String, dynamic>{};
         final owner = address['kind'] == 'subagent'
@@ -684,6 +801,7 @@ class FakeDshHost {
           _streamError(ws, streamId, 'bad-request', 'follow without address');
           return;
         }
+        followRequests.add(request);
         historyCalls += 1;
         if (hangFollowSnapshot) {
           // 半死连接注入:流开成功但快照永不下发(客户端快照等待超时
@@ -937,19 +1055,37 @@ class FakeDshHost {
     }
   }
 
-  /// 推投影帧(session/control 的 projection 帧)。
+  /// 推投影帧(session/control 的 projection 帧)。dsh 0.2.2-alpha.2 起
+  /// wire 形状是 `{type:'projection', sessionId, seq, changes:[{key,val}]}`
+  /// (一帧多键);本辅助是单键便捷形式 —— 多键帧用
+  /// [pushProjectionChanges]。
   void pushProjectionFrame({
     required String sessionId,
     required String key,
     required Object value,
     required int seq,
+  }) =>
+      pushProjectionChanges(
+        sessionId: sessionId,
+        seq: seq,
+        changes: <String, Object?>{key: value},
+      );
+
+  /// 推多键投影帧(同一已提交事件改动的全部键,键序 = 插入序;镜像真实
+  /// 宿主的 `changes` 数组,测试据此钉「一帧多键」解码)。
+  void pushProjectionChanges({
+    required String sessionId,
+    required int seq,
+    required Map<String, Object?> changes,
   }) {
     _broadcastControlFrame({
       'type': 'projection',
       'sessionId': sessionId,
-      'key': key,
-      'value': value,
       'seq': seq,
+      'changes': [
+        for (final e in changes.entries)
+          <String, dynamic>{'key': e.key, 'val': e.value},
+      ],
     });
   }
 

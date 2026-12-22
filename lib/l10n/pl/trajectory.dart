@@ -72,8 +72,8 @@ class TrajectoryPl implements TrajectoryL10n {
   @override
   String jsonTruncated(int chars) =>
       '…(skrócono, łącznie $chars '
-          '${_p(chars, 'znak', 'znaki', 'znaków')}; pełny JSON przyciskiem '
-          '„Kopiuj wszystko”)';
+      '${_p(chars, 'znak', 'znaki', 'znaków')}; pełny JSON przyciskiem '
+      '„Kopiuj wszystko”)';
 
   @override
   String get timeLabel => 'Czas';
@@ -131,7 +131,7 @@ class TrajectoryPl implements TrajectoryL10n {
   @override
   String get hostCrashedDetail =>
       'Host zakończył działanie awaryjnie; tura nie została poprawnie '
-          'zakończona';
+      'zakończona';
 
   @override
   String get abortedByUser => 'Zatrzymano przez użytkownika';
@@ -165,7 +165,7 @@ class TrajectoryPl implements TrajectoryL10n {
   @override
   String get errSteerUnavailable =>
       'Nie można się wtrącić: bieżąca tura się zakończyła albo sesja nie '
-          'przyjmuje wtrąceń (steer-unavailable)';
+      'przyjmuje wtrąceń (steer-unavailable)';
 
   @override
   String get errAgentBusy =>
@@ -174,7 +174,7 @@ class TrajectoryPl implements TrajectoryL10n {
   @override
   String get errUnknownCommand =>
       'Nieznane polecenie: obsługiwane są tylko polecenia z katalogu '
-          '(unknown-command)';
+      '(unknown-command)';
 
   @override
   String get errCommandError =>
@@ -183,7 +183,7 @@ class TrajectoryPl implements TrajectoryL10n {
   @override
   String get errModelUnavailable =>
       'Bieżący model nie jest kierowalny; nie można wysłać '
-          '(model-unavailable)';
+      '(model-unavailable)';
 
   @override
   String get errSessionNotFound =>
@@ -192,7 +192,7 @@ class TrajectoryPl implements TrajectoryL10n {
   @override
   String get errQueueItemNotFound =>
       'Nie znaleziono elementu kolejki; możliwe, że już go obsłużono '
-          '(queue-item-not-found)';
+      '(queue-item-not-found)';
 
   @override
   String get errCancelled => 'Operację anulowano (cancelled)';

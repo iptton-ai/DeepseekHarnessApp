@@ -46,9 +46,7 @@ void main() {
         'goal': {'objective': 'x'},
       }),
     ]);
-    await tester.pumpWidget(
-      _wrap(ChatNodeList(nodes: nodes)),
-    );
+    await tester.pumpWidget(_wrap(ChatNodeList(nodes: nodes)));
     await tester.pump();
     expect(find.byKey(const ValueKey('command-card-1')), findsOneWidget);
     expect(find.textContaining('permission'), findsOneWidget);
@@ -64,10 +62,7 @@ void main() {
     final nodes = extractNodes([
       _in(1, 'user/message', {
         'content': [
-          {
-            'type': 'text',
-            'text': '# AGENTS.md — 项目入口\n这是注入的工作区指令正文。',
-          },
+          {'type': 'text', 'text': '# AGENTS.md — 项目入口\n这是注入的工作区指令正文。'},
         ],
         'source': {
           'kind': 'agent-instructions',
@@ -78,16 +73,22 @@ void main() {
           ],
         },
       }),
+      // 工作步骤展示批(2026-10-27 对齐 web):普通上下文注入行(无工具
+      // 添加/移除记录)在 Chat 所有模式下不显示 —— 只有含记录的形态可见。
+      _in(2, 'user/message', {
+        'content': [
+          {'type': 'text', 'text': '普通技能注入正文'},
+        ],
+        'source': {'kind': 'skill-invocation', 'name': 'some-skill'},
+      }),
     ]);
     await tester.pumpWidget(
-      _wrap(
-        SizedBox(
-          width: 600,
-          child: ChatNodeList(nodes: nodes)),
-      ),
+      _wrap(SizedBox(width: 600, child: ChatNodeList(nodes: nodes))),
     );
     await tester.pump();
+    // 只有含记录的上下文行渲染;普通注入行整行不出现。
     expect(find.byKey(const ValueKey('context-row-title')), findsOneWidget);
+    expect(find.textContaining('普通技能注入正文'), findsNothing);
     expect(find.text('上下文注入'), findsOneWidget);
     expect(find.textContaining('AGENTS.md'), findsOneWidget);
     // 未展开:正文不显示。
@@ -140,8 +141,10 @@ void main() {
         'name': 'edit',
         'callId': 'c1',
         'input': {'path': 'x'},
-      }, ),
-      _in(3, 'turn/end', {'reason': {'kind': 'completed'}}),
+      }),
+      _in(3, 'turn/end', {
+        'reason': {'kind': 'completed'},
+      }),
     ]);
     // 无 view 的历史回放没有 locations → 无产出行。
     await tester.pumpWidget(_wrap(ChatNodeList(nodes: nodes)));
@@ -164,14 +167,11 @@ void main() {
             'content': [
               {'type': 'text', 'text': 'a.txt'},
             ],
-          }
+          },
         ],
       },
     }, time: 17867236054520 + 0.0 - 1786723605000 + 1786723605000);
-    final nodes = extractNodes([
-      EventNodeInput(call),
-      EventNodeInput(result),
-    ]);
+    final nodes = extractNodes([EventNodeInput(call), EventNodeInput(result)]);
     await tester.pumpWidget(_wrap(ChatNodeList(nodes: nodes)));
     await tester.pump();
     expect(find.byKey(const ValueKey('tool-duration')), findsOneWidget);
@@ -191,9 +191,13 @@ void main() {
       outputTokens: 517,
       cacheReadTokens: 6100,
     );
-    await tester.pumpWidget(_wrap(const Column(children: [SessionStatsBar(stats: stats)])));
+    await tester.pumpWidget(
+      _wrap(const Column(children: [SessionStatsBar(stats: stats)])),
+    );
     await tester.pump();
-    final text = tester.widget<Text>(find.byKey(const ValueKey('session-stats-bar')));
+    final text = tester.widget<Text>(
+      find.byKey(const ValueKey('session-stats-bar')),
+    );
     expect(text.data, contains('3 轮'));
     expect(text.data, contains('7 步'));
     expect(text.data, contains('LLM 45.0s')); // llmMs(一位小数,web 同款)
@@ -223,9 +227,16 @@ void main() {
 
     // 投影存在但 goal 缺席(如 {goal: null, roundsStarted: 0})同样零渲染。
     await tester.pumpWidget(
-      _wrap(const Column(children: [
-        GoalPanel(projection: {'goal': null, 'roundsStarted': 0}, busy: false),
-      ])),
+      _wrap(
+        const Column(
+          children: [
+            GoalPanel(
+              projection: {'goal': null, 'roundsStarted': 0},
+              busy: false,
+            ),
+          ],
+        ),
+      ),
     );
     await tester.pump();
     expect(find.byKey(const ValueKey('goal-panel-title')), findsNothing);
@@ -289,13 +300,21 @@ void main() {
 
   test('A2 formatNodeTime:同日 HH:mm,跨日带日期', () {
     final now = DateTime.now();
-    final sameDay = DateTime(now.year, now.month, now.day, 14, 5)
-        .millisecondsSinceEpoch
-        .toDouble();
+    final sameDay = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      14,
+      5,
+    ).millisecondsSinceEpoch.toDouble();
     expect(formatNodeTime(sameDay), '14:05');
-    final other = DateTime(now.year, now.month, now.day - 3, 9, 1)
-        .millisecondsSinceEpoch
-        .toDouble();
+    final other = DateTime(
+      now.year,
+      now.month,
+      now.day - 3,
+      9,
+      1,
+    ).millisecondsSinceEpoch.toDouble();
     expect(formatNodeTime(other).contains('09:01'), isTrue);
   });
 
@@ -332,7 +351,9 @@ void main() {
           'content': [],
         },
       }, time: 1786723605300),
-      _ev(6, 'turn/end', {'reason': {'kind': 'completed'}}),
+      _ev(6, 'turn/end', {
+        'reason': {'kind': 'completed'},
+      }),
     ];
     final stats = deriveSessionStats(events);
     expect(stats.turns, 1);

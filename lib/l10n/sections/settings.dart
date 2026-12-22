@@ -134,7 +134,7 @@ abstract class SettingsL10n {
   /// 自定义提供方徽标「自定义」。
   String get customBadge;
 
-  // ---- 通用分区:权限预设与配置文件 ----
+  // ---- 通用分区:权限预设 ----
 
   /// 权限预设行标题与底部选择器标题「默认权限预设」。
   String get defaultPermissionPreset;
@@ -144,18 +144,6 @@ abstract class SettingsL10n {
 
   /// 预设行未设置占位「未设置」。
   String get notSet;
-
-  /// 打开配置文件行标题「打开配置文件」。
-  String get openConfigFile;
-
-  /// 有文档时的副标题「settings.yaml（使用桌面编辑器打开）」。
-  String get openConfigAvailableSubtitle;
-
-  /// 无文档时的副标题「当前主机没有可打开的配置文件」。
-  String get openConfigMissingSubtitle;
-
-  /// 打开请求已发出提示「已请求打开配置文件」。
-  String get openConfigRequested;
 
   // ---- 风险确认(danger-full-access) ----
 
@@ -473,4 +461,32 @@ abstract class SettingsL10n {
 
   /// 空目录占位「此目录为空」。
   String get directoryEmpty;
+
+  // ---- 消息多选 ----
+
+  /// 多选包含思考与工具内容(开关标题)。
+  String get selectAuxiliaryTitle;
+
+  /// 开关副标题:说明打开后可选中思考过程与工具调用文本。
+  String get selectAuxiliarySubtitle;
+
+  // ---- 工作步骤展示 ----
+
+  /// 工作步骤展示(四选一行标题;web ui-chat settings.transcript.title)。
+  String get transcriptViewTitle;
+
+  /// 行副标题:说明选择希望看到多少工具调用细节。
+  String get transcriptViewSubtitle;
+
+  /// 档位:简洁(compact)。
+  String get transcriptModeCompact;
+
+  /// 档位:标准(standard)。
+  String get transcriptModeStandard;
+
+  /// 档位:详细(detailed)。
+  String get transcriptModeDetailed;
+
+  /// 档位:完全展开(verbose)。
+  String get transcriptModeVerbose;
 }

@@ -81,8 +81,7 @@ class CordisEn implements CordisL10n {
   String get cancelAction => 'Cancel';
 
   @override
-  String approvalToast(String name) =>
-      'Plugin "$name" is requesting approval';
+  String approvalToast(String name) => 'Plugin "$name" is requesting approval';
 
   @override
   String get viewAction => 'View';
@@ -142,8 +141,7 @@ class CordisEn implements CordisL10n {
   String get loadOlderButton => 'Load earlier';
 
   @override
-  String partialEventsError(String error) =>
-      'Some events not loaded: $error';
+  String partialEventsError(String error) => 'Some events not loaded: $error';
 
   @override
   String get noEventsYet => 'This subagent has no events yet';
@@ -270,8 +268,7 @@ class CordisEn implements CordisL10n {
   String get steerTooltip => 'Send as steer';
 
   @override
-  String get steerDisabledTooltip =>
-      'Steering is only available while running';
+  String get steerDisabledTooltip => 'Steering is only available while running';
 
   @override
   String get previewEmptyMessage => '(empty message body)';
@@ -279,6 +276,6 @@ class CordisEn implements CordisL10n {
   @override
   String get previewNonTextMessage => '(non-text message)';
   @override
-  String get degradedSkills => 'Skill catalog failed to load; showing commands only';
-
+  String get degradedSkills =>
+      'Skill catalog failed to load; showing commands only';
 }

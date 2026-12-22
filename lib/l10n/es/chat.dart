@@ -6,7 +6,8 @@ class ChatEs implements ChatL10n {
 
   // ── 审批/问答应答 ──
   @override
-  String get approvalChannelUnavailable => 'El canal de aprobación no está disponible';
+  String get approvalChannelUnavailable =>
+      'El canal de aprobación no está disponible';
   @override
   String get approvalLateProcessed =>
       'Esta aprobación ya se atendió (respuesta tardía)';
@@ -21,12 +22,14 @@ class ChatEs implements ChatL10n {
   @override
   String answerIncomplete(String detail) => 'Respuesta incompleta: $detail';
   @override
-  String get questionLateProcessed => 'Esta pregunta ya se atendió (respuesta tardía)';
+  String get questionLateProcessed =>
+      'Esta pregunta ya se atendió (respuesta tardía)';
   @override
   String get answerRejectedFormat =>
       'Respuesta rechazada: formato de respuesta incorrecto';
   @override
-  String answerSendFailed(Object error) => 'Error al enviar la respuesta: $error';
+  String answerSendFailed(Object error) =>
+      'Error al enviar la respuesta: $error';
   @override
   String get queueRemoveFailed =>
       'No se pudo quitar: puede que este mensaje ya se esté enviando';
@@ -49,7 +52,8 @@ class ChatEs implements ChatL10n {
   @override
   String get collapseSidebarTooltip => 'Contraer barra lateral';
   @override
-  String get newSessionHereTooltip => 'Nueva sesión (espacio de trabajo actual)';
+  String get newSessionHereTooltip =>
+      'Nueva sesión (espacio de trabajo actual)';
   @override
   String get newWorkspaceTooltip => 'Nuevo espacio de trabajo';
   @override
@@ -150,7 +154,7 @@ class ChatEs implements ChatL10n {
   @override
   String get emptyConversationGuide =>
       'Elige una sesión o crea una nueva desde la barra lateral.\n'
-          'Puedes describir un objetivo, pegar código o usar un comando /.';
+      'Puedes describir un objetivo, pegar código o usar un comando /.';
   @override
   String get hintPillCode => 'Colaboración en código';
   @override
@@ -208,7 +212,7 @@ class ChatEs implements ChatL10n {
   @override
   String get fullAccessWarningBody =>
       '«Acceso total» (danger-full-access) otorga a las herramientas permisos '
-          'ilimitados sobre el sistema de archivos y la ejecución de comandos.';
+      'ilimitados sobre el sistema de archivos y la ejecución de comandos.';
   @override
   String get riskAcceptContinue => 'Entiendo el riesgo, continuar';
 
@@ -229,7 +233,7 @@ class ChatEs implements ChatL10n {
   @override
   String commandDirectoryNotReady(String name) =>
       'El catálogo de comandos aún no está listo; no se puede resolver /$name, '
-          'inténtalo de nuevo en un momento';
+      'inténtalo de nuevo en un momento';
   @override
   String commandExecuteFailed(Object error) =>
       'Error al ejecutar el comando: $error';
@@ -287,6 +291,41 @@ class ChatEs implements ChatL10n {
   @override
   String get viewFullThinkingLabel => 'Ver el razonamiento completo';
 
+  // ── tarjeta de grupo de proceso y control de turno (visualización de pasos) ──
+  @override
+  String get processKindThinking => 'Reflexión';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) => count == 1 ? '1 paso' : '$count pasos';
+
+  @override
+  String turnCompletedTook(String duration) => 'Completado en $duration';
+
+  @override
+  String get turnCompletedLabel => 'Completado';
+
+  @override
+  String get turnStoppedLabel => 'Detenido';
+
+  @override
+  String get turnFailedLabel => 'Falló';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '$h h',
+      if (seconds >= 60) '$m min',
+      '$s s',
+    ];
+    return parts.join(' ');
+  }
+
   // ── 工具卡 ──
   @override
   String toolErrorLine(Object error) => 'Error: $error';
@@ -317,7 +356,7 @@ class ChatEs implements ChatL10n {
   @override
   String displayTruncatedSuffix(int total) =>
       '…(truncado; $total caracteres en total — usa «Ver a pantalla completa» '
-          'para verlo íntegro)';
+      'para verlo íntegro)';
   @override
   String get statusRunning => 'En ejecución';
   @override
@@ -364,7 +403,7 @@ class ChatEs implements ChatL10n {
   @override
   String todoProgress(int total, int done) =>
       'Plan: $total ${total == 1 ? 'elemento' : 'elementos'} · '
-          'completados: $done';
+      'completados: $done';
 
   // ── 压缩检查点行 ──
   @override
@@ -378,9 +417,8 @@ class ChatEs implements ChatL10n {
   @override
   String get compactionGenericLabel => 'Compactación';
   @override
-  String compactionMessagesDetail(int count) => count == 1
-      ? 'Se compactó 1 mensaje'
-      : 'Se compactaron $count mensajes';
+  String compactionMessagesDetail(int count) =>
+      count == 1 ? 'Se compactó 1 mensaje' : 'Se compactaron $count mensajes';
 
   // ── 重试/错误内联细行 ──
   @override
@@ -518,6 +556,24 @@ class ChatEs implements ChatL10n {
   String get linkCopiedFallback =>
       'No se pudo abrir el enlace; dirección copiada';
 
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) => 'Error al cargar el archivo: $error';
+  @override
+  String get fileEmptyLabel => 'Archivo vacío';
+  @override
+  String get fileCopyTooltip => 'Copiar todo';
+  @override
+  String get fileCopiedToast => 'Contenido del archivo copiado';
+  @override
+  String get fileReloadTooltip => 'Recargar';
+  @override
+  String get fileLoadEarlier => 'Cargar anteriores';
+  @override
+  String get fileLoadMore => 'Cargar más';
+  @override
+  String get fileEofLabel => 'Fin del archivo';
+
   // ── 图片拾取 ──
   @override
   String imagePickerOpenFailed(Object error) =>
@@ -535,6 +591,40 @@ class ChatEs implements ChatL10n {
   String actionFailed(Object error) => 'Error en la operación: $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Error al cargar mensajes anteriores: $error';
+  String loadOlderFailed(Object error) =>
+      'Error al cargar mensajes anteriores: $error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Seleccionar mensajes';
+  @override
+  String selectedCount(int count) =>
+      count == 1 ? '1 seleccionado' : '$count seleccionados';
+  @override
+  String get copySelectedTooltip => 'Copiar selección';
+  @override
+  String copySelectedDone(int count) =>
+      count == 1 ? 'Se copió 1 mensaje' : 'Se copiaron $count mensajes';
+  @override
+  String get copySelectedEmpty => 'No hay contenido que copiar';
+  @override
+  String get cancelSelectionTooltip => 'Salir de la selección';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'Más acciones';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Contexto usado al $percent%';
+  @override
+  String get contextDetailTitle => 'Uso del contexto';
+  @override
+  String get contextSystemLabel => 'Prompt del sistema';
+  @override
+  String get contextToolsLabel => 'Herramientas';
+  @override
+  String get contextMessagesLabel => 'Mensajes';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

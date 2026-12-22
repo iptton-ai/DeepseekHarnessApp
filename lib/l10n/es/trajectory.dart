@@ -147,10 +147,11 @@ class TrajectoryEs implements TrajectoryL10n {
   @override
   String get errSteerUnavailable =>
       'No se puede intercalar: el turno actual terminó o la sesión no admite '
-          'intercalar (steer-unavailable)';
+      'intercalar (steer-unavailable)';
 
   @override
-  String get errAgentBusy => 'La sesión está ocupada; inténtalo enseguida (agent-busy)';
+  String get errAgentBusy =>
+      'La sesión está ocupada; inténtalo enseguida (agent-busy)';
 
   @override
   String get errUnknownCommand =>

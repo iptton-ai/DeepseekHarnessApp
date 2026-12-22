@@ -61,11 +61,11 @@ class WorkspaceRu implements WorkspaceL10n {
 
   @override
   String subagentsRunningTooltip(int count) => _p(
-        count,
-        'Работает $count субагент',
-        'Работают $count субагента',
-        'Работают $count субагентов',
-      );
+    count,
+    'Работает $count субагент',
+    'Работают $count субагента',
+    'Работают $count субагентов',
+  );
 
   // ── 展开/收起 ──
   @override
@@ -131,5 +131,4 @@ class WorkspaceRu implements WorkspaceL10n {
   String get noJobs => 'Нет фоновых задач';
   @override
   String get loadFailedSessions => 'Список сеансов временно недоступен';
-
 }

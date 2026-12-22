@@ -1,8 +1,149 @@
 {
   "module": "api-workspace-files",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
+    "desktopFiles/applications:request": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "DesktopFilesApplicationsArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "desktopFiles/applications:result": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "OS application identifier; callers must revalidate it against the file's current handlers before opening.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "default": {
+            "type": "boolean"
+          },
+          "icon": {
+            "description": "PNG or SVG data URL, or null when the desktop supplies no icon.",
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "default",
+          "icon"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "desktopFiles/canOpen:result": {
+      "type": "boolean"
+    },
+    "DesktopFileOpenRequest": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "description": "File-manager navigation when requested; omission uses the default application.",
+          "type": "string",
+          "const": "reveal"
+        },
+        "application": {
+          "description": "Registered application identifier; ignored for reveal. Omission preserves the operating system default.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Host filesystem path; Session-aware callers resolve workspace-relative paths first.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "DesktopFilesOpenArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "description": "File-manager navigation when requested; omission uses the default application.",
+              "type": "string",
+              "const": "reveal"
+            },
+            "application": {
+              "description": "Registered application identifier; ignored for reveal. Omission preserves the operating system default.",
+              "type": "string"
+            },
+            "path": {
+              "description": "Host filesystem path; Session-aware callers resolve workspace-relative paths first.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "DesktopFileOpenValue": {
+      "type": "object",
+      "properties": {
+        "opened": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "opened"
+      ],
+      "additionalProperties": false
+    },
     "SessionId": {
+      "type": "string"
+    },
+    "workspaceFiles/changes:path": {
       "type": "string"
     },
     "WorkspaceFilesChangesArgs": {
@@ -10,9 +151,13 @@
       "properties": {
         "workspaceFileScopeId": {
           "type": "string"
+        },
+        "path": {
+          "type": "string"
         }
       },
       "required": [
+        "path",
         "workspaceFileScopeId"
       ],
       "additionalProperties": false
@@ -45,9 +190,11 @@
                   "type": "object",
                   "properties": {
                     "absolutePath": {
+                      "description": "Absolute target path, in the same form as {@link WorkspaceFileStat.absolutePath}.",
                       "type": "string"
                     },
                     "version": {
+                      "description": "Opaque freshness token from the current stat; never parsed.",
                       "type": "string"
                     }
                   },
@@ -61,9 +208,11 @@
                   "type": "object",
                   "properties": {
                     "absolutePath": {
+                      "description": "Absolute target path, in the same form as {@link WorkspaceFileStat.absolutePath}.",
                       "type": "string"
                     },
                     "absent": {
+                      "description": "The target was observed to be gone.",
                       "type": "boolean",
                       "const": true
                     }
@@ -108,17 +257,21 @@
       "type": "object",
       "properties": {
         "path": {
+          "description": "The listed directory as a workspace path, relative to the workspace root and empty for the root itself: the resolved directory when it is inside the root, and its child names below the root when a link on its path resolves outside. A child's path is this value joined with {@link WorkspaceDirectoryEntry.name} by `/`.",
           "type": "string"
         },
         "entries": {
+          "description": "Direct children in the backend's stable name order, cut to the configured entry cap. Presentation order is the caller's choice.",
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "name": {
+                "description": "Basename inside the listed directory.",
                 "type": "string"
               },
               "type": {
+                "description": "What the child resolves to. A symlink reports the type of its destination, and `other` covers everything that is neither a regular file nor a directory; `read` still refuses a symlink, so `file` here is a listing fact, not a promise that the content is readable.",
                 "anyOf": [
                   {
                     "type": "string",
@@ -126,15 +279,16 @@
                   },
                   {
                     "type": "string",
-                    "const": "directory"
+                    "const": "other"
                   },
                   {
                     "type": "string",
-                    "const": "other"
+                    "const": "directory"
                   }
                 ]
               },
               "size": {
+                "description": "Byte size, present only for a regular file whose backend reports it.",
                 "type": "number"
               }
             },
@@ -146,6 +300,7 @@
           }
         },
         "truncated": {
+          "description": "Whether the entry cap dropped children from {@link entries}.",
           "type": "boolean"
         }
       },
@@ -163,9 +318,11 @@
       "type": "object",
       "properties": {
         "offset": {
+          "description": "First line of the page. Defaults to 1.",
           "type": "number"
         },
         "limit": {
+          "description": "Largest number of lines on the page. Defaults to, and may not exceed, the configured `maxLines`.",
           "type": "number"
         }
       },
@@ -184,9 +341,11 @@
           "type": "object",
           "properties": {
             "offset": {
+              "description": "First line of the page. Defaults to 1.",
               "type": "number"
             },
             "limit": {
+              "description": "Largest number of lines on the page. Defaults to, and may not exceed, the configured `maxLines`.",
               "type": "number"
             }
           },
@@ -204,24 +363,31 @@
       "type": "object",
       "properties": {
         "offset": {
+          "description": "First line of the page, as requested.",
           "type": "number"
         },
         "text": {
+          "description": "The page's lines joined by `\\n`, without a terminator after the last one. Empty for a page past the file's last line and for a page holding one empty line; `lines` tells them apart.",
           "type": "string"
         },
         "lines": {
+          "description": "How many lines the page holds; `0` when `offset` lies past the file's last line.",
           "type": "number"
         },
         "eof": {
+          "description": "Whether the page includes the file's last line.",
           "type": "boolean"
         },
         "absolutePath": {
+          "description": "Absolute path of the file in the filesystem's execution world, symlinks resolved: `/`-separated on POSIX, drive-rooted with the platform separator on Windows. What a `dsh-resource://file/absolute/…` address carries, and what a `dsh-resource://file/session/<sessionId>/…` address's workspace-relative path resolves to against that Session's root.",
           "type": "string"
         },
         "version": {
+          "description": "Opaque freshness token at the time of the stat; never parsed.",
           "type": "string"
         },
         "bytes": {
+          "description": "Byte size of the complete file, when the backend reports it.",
           "type": "number"
         }
       },
@@ -235,67 +401,30 @@
       ],
       "additionalProperties": false
     },
-    "workspaceFiles/readAll:path": {
-      "type": "string"
-    },
-    "WorkspaceFilesReadAllArgs": {
-      "type": "object",
-      "properties": {
-        "workspaceFileScopeId": {
-          "type": "string"
-        },
-        "path": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "path",
-        "workspaceFileScopeId"
-      ],
-      "additionalProperties": false
-    },
-    "WorkspaceFileBytes": {
-      "type": "object",
-      "properties": {
-        "offset": {
-          "type": "number"
-        },
-        "data": {
-          "type": "string"
-        },
-        "eof": {
-          "type": "boolean"
-        },
-        "absolutePath": {
-          "type": "string"
-        },
-        "version": {
-          "type": "string"
-        },
-        "bytes": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "offset",
-        "data",
-        "eof",
-        "absolutePath",
-        "version"
-      ],
-      "additionalProperties": false
-    },
     "workspaceFiles/readBytes:path": {
       "type": "string"
     },
-    "WorkspaceByteRange": {
+    "WorkspaceByteReadOptions": {
       "type": "object",
       "properties": {
-        "offset": {
-          "type": "number"
+        "range": {
+          "description": "Byte window; omit to read the complete file under the configured `maxFileBytes` cap.",
+          "type": "object",
+          "properties": {
+            "offset": {
+              "description": "First byte of the window. Defaults to 0.",
+              "type": "number"
+            },
+            "length": {
+              "description": "Largest number of bytes in the window. Defaults to, and may not exceed, the configured `maxBytes`.",
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
-        "length": {
-          "type": "number"
+        "baseFile": {
+          "description": "Base file, absolute or workspace-relative; resolve the relative target from its directory.",
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -309,49 +438,201 @@
         "path": {
           "type": "string"
         },
-        "range": {
+        "options": {
           "type": "object",
           "properties": {
-            "offset": {
-              "type": "number"
+            "range": {
+              "description": "Byte window; omit to read the complete file under the configured `maxFileBytes` cap.",
+              "type": "object",
+              "properties": {
+                "offset": {
+                  "description": "First byte of the window. Defaults to 0.",
+                  "type": "number"
+                },
+                "length": {
+                  "description": "Largest number of bytes in the window. Defaults to, and may not exceed, the configured `maxBytes`.",
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
             },
-            "length": {
-              "type": "number"
+            "baseFile": {
+              "description": "Base file, absolute or workspace-relative; resolve the relative target from its directory.",
+              "type": "string"
             }
           },
           "additionalProperties": false
         }
       },
       "required": [
+        "options",
         "path",
-        "range",
         "workspaceFileScopeId"
       ],
       "additionalProperties": false
     },
-    "workspaceFiles/readRelated:path": {
-      "type": "string"
+    "WorkspaceFileBytes": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "description": "First byte of the window, as requested.",
+          "type": "number"
+        },
+        "data": {
+          "description": "Native file bytes; empty at or past EOF."
+        },
+        "eof": {
+          "description": "Whether the window includes the file's last byte.",
+          "type": "boolean"
+        },
+        "absolutePath": {
+          "description": "Absolute path of the file in the filesystem's execution world, symlinks resolved: `/`-separated on POSIX, drive-rooted with the platform separator on Windows. What a `dsh-resource://file/absolute/…` address carries, and what a `dsh-resource://file/session/<sessionId>/…` address's workspace-relative path resolves to against that Session's root.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Opaque freshness token at the time of the stat; never parsed.",
+          "type": "string"
+        },
+        "bytes": {
+          "description": "Byte size of the complete file, when the backend reports it.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "offset",
+        "data",
+        "eof",
+        "absolutePath",
+        "version"
+      ],
+      "additionalProperties": false
     },
-    "workspaceFiles/readRelated:relativePath": {
-      "type": "string"
+    "WorkspaceFileSearchRequest": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "Case-insensitive substring to find. Surrounding whitespace is trimmed, and an empty result is refused. Without `/` it matches entry names; with `/` it matches `/`-joined workspace-relative paths.",
+          "type": "string"
+        },
+        "excludedPaths": {
+          "description": "Literal exclusions passed as escaped rg globs. A value without `/` excludes that name at any depth; a value with `/` excludes the exact path rooted at the workspace. Glob metacharacters in names are not interpreted as patterns.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "includeHidden": {
+          "description": "Whether rg includes hidden files and directories; VCS metadata remains excluded.",
+          "type": "boolean"
+        },
+        "respectGitignore": {
+          "description": "Whether native rg ignore rules apply, including repository detection, nested and parent `.gitignore`, `.git/info/exclude`, global Git excludes and `.ignore`. The service does not read `core.ignorecase`; false passes `--no-ignore`.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "query",
+        "excludedPaths",
+        "includeHidden",
+        "respectGitignore"
+      ],
+      "additionalProperties": false
     },
-    "WorkspaceFilesReadRelatedArgs": {
+    "WorkspaceFilesSearchArgs": {
       "type": "object",
       "properties": {
         "workspaceFileScopeId": {
           "type": "string"
         },
-        "path": {
-          "type": "string"
-        },
-        "relativePath": {
-          "type": "string"
+        "request": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "description": "Case-insensitive substring to find. Surrounding whitespace is trimmed, and an empty result is refused. Without `/` it matches entry names; with `/` it matches `/`-joined workspace-relative paths.",
+              "type": "string"
+            },
+            "excludedPaths": {
+              "description": "Literal exclusions passed as escaped rg globs. A value without `/` excludes that name at any depth; a value with `/` excludes the exact path rooted at the workspace. Glob metacharacters in names are not interpreted as patterns.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "includeHidden": {
+              "description": "Whether rg includes hidden files and directories; VCS metadata remains excluded.",
+              "type": "boolean"
+            },
+            "respectGitignore": {
+              "description": "Whether native rg ignore rules apply, including repository detection, nested and parent `.gitignore`, `.git/info/exclude`, global Git excludes and `.ignore`. The service does not read `core.ignorecase`; false passes `--no-ignore`.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "query",
+            "excludedPaths",
+            "includeHidden",
+            "respectGitignore"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
-        "path",
-        "relativePath",
+        "request",
         "workspaceFileScopeId"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceFileSearchResult": {
+      "type": "object",
+      "properties": {
+        "matches": {
+          "description": "Matching files and inferred ancestor directories from the bounded set of listed files, sorted by depth then workspace-relative path and cut to the configured result cap.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "`/`-joined path relative to the workspace root, never empty.",
+                "type": "string"
+              },
+              "type": {
+                "description": "What the entry resolves to, as {@link WorkspaceDirectoryEntry.type} reports it.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  {
+                    "type": "string",
+                    "const": "other"
+                  },
+                  {
+                    "type": "string",
+                    "const": "directory"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "truncated": {
+          "description": "Whether matches exceeded the result cap after scanning the bounded file set.",
+          "type": "boolean"
+        },
+        "incomplete": {
+          "description": "Whether rg listed more files than the file cap and was terminated early, or exited with code 2 to report partial discovery.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "matches",
+        "truncated",
+        "incomplete"
       ],
       "additionalProperties": false
     },
@@ -378,12 +659,15 @@
       "type": "object",
       "properties": {
         "absolutePath": {
+          "description": "Absolute path of the file in the filesystem's execution world, symlinks resolved: `/`-separated on POSIX, drive-rooted with the platform separator on Windows. What a `dsh-resource://file/absolute/…` address carries, and what a `dsh-resource://file/session/<sessionId>/…` address's workspace-relative path resolves to against that Session's root.",
           "type": "string"
         },
         "version": {
+          "description": "Opaque freshness token at the time of the stat; never parsed.",
           "type": "string"
         },
         "bytes": {
+          "description": "Byte size of the complete file, when the backend reports it.",
           "type": "number"
         }
       },

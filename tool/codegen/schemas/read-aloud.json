@@ -1,0 +1,317 @@
+{
+  "module": "read-aloud",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "VoiceSelection": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "voice"
+      ],
+      "additionalProperties": false
+    },
+    "ReadAloudConfigureArgs": {
+      "type": "object",
+      "properties": {
+        "selection": {
+          "type": "object",
+          "properties": {
+            "voice": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "voice"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "selection"
+      ],
+      "additionalProperties": false
+    },
+    "readAloud/configure:result": {},
+    "ReadAloudStatus": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "ready"
+            },
+            {
+              "type": "string",
+              "const": "sign-in-required"
+            }
+          ]
+        },
+        "synthesis": {
+          "description": "Voices and audio rate of the configured provider; absent while it is not registered.",
+          "type": "object",
+          "properties": {
+            "voices": {
+              "description": "Voice ids in menu order; never empty.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "voice": {
+              "description": "Voice a reading started now uses; one of `voices`.",
+              "type": "string"
+            },
+            "sampleRate": {
+              "description": "Samples per second of the 16-bit mono PCM that `synthesize` and `sample` stream.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "voices",
+            "voice",
+            "sampleRate"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "ReadingTarget": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "messageId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "messageId"
+      ],
+      "additionalProperties": false
+    },
+    "ReadAloudPlanArgs": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "type": "string"
+            },
+            "messageId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "sessionId",
+            "messageId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "ReadingPlan": {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "description": "Session event sequence number of the message; `synthesize` reads the message there.",
+          "type": "number"
+        },
+        "segments": {
+          "description": "Segments in reading order; empty when the message holds no readable text.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number"
+              },
+              "end": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "dispatchBelowMs": {
+          "description": "The next segment is requested once this many milliseconds of received audio, or fewer, remain unplayed.",
+          "type": "number"
+        },
+        "sampleRate": {
+          "description": "Samples per second of the 16-bit mono PCM that `synthesize` streams.",
+          "type": "number"
+        },
+        "voice": {
+          "description": "Voice that speaks every segment of this reading, fixed when the plan is made.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "segments",
+        "dispatchBelowMs",
+        "sampleRate",
+        "voice"
+      ],
+      "additionalProperties": false
+    },
+    "SampleRequest": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "description": "One of `SynthesisFacts.voices`.",
+          "type": "string"
+        },
+        "language": {
+          "description": "Language of the Host's sample sentence, such as `zh`; a language without one hears the English sentence.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "voice",
+        "language"
+      ],
+      "additionalProperties": false
+    },
+    "ReadAloudSampleArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "voice": {
+              "description": "One of `SynthesisFacts.voices`.",
+              "type": "string"
+            },
+            "language": {
+              "description": "Language of the Host's sample sentence, such as `zh`; a language without one hears the English sentence.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "voice",
+            "language"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "AudioFrame": {
+      "type": "object",
+      "properties": {
+        "pcm": {
+          "description": "Base64 of the samples.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pcm"
+      ],
+      "additionalProperties": false
+    },
+    "SegmentRequest": {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "description": "`ReadingPlan.seq` of the plan the segment came from.",
+          "type": "number"
+        },
+        "voice": {
+          "description": "`ReadingPlan.voice` of that plan.",
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "messageId": {
+          "type": "string"
+        },
+        "start": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "seq",
+        "voice",
+        "sessionId",
+        "messageId",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "ReadAloudSynthesizeArgs": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "seq": {
+              "description": "`ReadingPlan.seq` of the plan the segment came from.",
+              "type": "number"
+            },
+            "voice": {
+              "description": "`ReadingPlan.voice` of that plan.",
+              "type": "string"
+            },
+            "sessionId": {
+              "type": "string"
+            },
+            "messageId": {
+              "type": "string"
+            },
+            "start": {
+              "type": "number"
+            },
+            "end": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "seq",
+            "voice",
+            "sessionId",
+            "messageId",
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

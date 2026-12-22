@@ -38,8 +38,7 @@ class ChatRu implements ChatL10n {
   String get answerRejectedFormat =>
       'Ответ отклонён: некорректный формат ответа';
   @override
-  String answerSendFailed(Object error) =>
-      'Не удалось отправить ответ: $error';
+  String answerSendFailed(Object error) => 'Не удалось отправить ответ: $error';
   @override
   String get queueRemoveFailed =>
       'Не удалось убрать: возможно, сообщение уже отправляется';
@@ -62,7 +61,8 @@ class ChatRu implements ChatL10n {
   @override
   String get collapseSidebarTooltip => 'Свернуть боковую панель';
   @override
-  String get newSessionHereTooltip => 'Новая сессия (в текущей рабочей области)';
+  String get newSessionHereTooltip =>
+      'Новая сессия (в текущей рабочей области)';
   @override
   String get newWorkspaceTooltip => 'Новая рабочая область';
   @override
@@ -121,8 +121,7 @@ class ChatRu implements ChatL10n {
   @override
   String get historyLoadFailedPrefix => 'Не удалось загрузить историю:';
   @override
-  String forkFailed(Object error) =>
-      'Не удалось создать ответвление: $error';
+  String forkFailed(Object error) => 'Не удалось создать ответвление: $error';
 
   // ── 会话行菜单与重命名对话框 ──
   @override
@@ -163,7 +162,7 @@ class ChatRu implements ChatL10n {
   @override
   String get emptyConversationGuide =>
       'Выберите сессию или создайте её в боковой панели.\n'
-          'Опишите цель, вставьте код или введите команду, начинающуюся с «/».';
+      'Опишите цель, вставьте код или введите команду, начинающуюся с «/».';
   @override
   String get hintPillCode => 'Работа над кодом';
   @override
@@ -222,7 +221,7 @@ class ChatRu implements ChatL10n {
   @override
   String get fullAccessWarningBody =>
       '«Полный доступ» (danger-full-access) предоставляет инструментам '
-          'неограниченный доступ к файловой системе и выполнению команд.';
+      'неограниченный доступ к файловой системе и выполнению команд.';
   @override
   String get riskAcceptContinue => 'Я понимаю риск, продолжить';
 
@@ -300,6 +299,42 @@ class ChatRu implements ChatL10n {
   @override
   String get viewFullThinkingLabel => 'Посмотреть размышления целиком';
 
+  // ── карточка группы процесса и управление ходом (показ шагов работы) ──
+  @override
+  String get processKindThinking => 'Анализ';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) =>
+      '$count ${_p(count, 'шаг', 'шага', 'шагов')}';
+
+  @override
+  String turnCompletedTook(String duration) => 'Завершено за $duration';
+
+  @override
+  String get turnCompletedLabel => 'Завершено';
+
+  @override
+  String get turnStoppedLabel => 'Остановлено';
+
+  @override
+  String get turnFailedLabel => 'Не удалось';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '$h ч',
+      if (seconds >= 60) '$m мин',
+      '$s с',
+    ];
+    return parts.join(' ');
+  }
+
   // ── 工具卡 ──
   @override
   String toolErrorLine(Object error) => 'Ошибка: $error';
@@ -330,7 +365,7 @@ class ChatRu implements ChatL10n {
   @override
   String displayTruncatedSuffix(int total) =>
       '…(обрезано, всего $total ${_p(total, 'символ', 'символа', 'символов')}'
-          ' — остальное в полноэкранном режиме)';
+      ' — остальное в полноэкранном режиме)';
   @override
   String get statusRunning => 'Выполняется';
   @override
@@ -400,9 +435,8 @@ class ChatRu implements ChatL10n {
   @override
   String retryAttemptSingle(int attempt) => '(попытка $attempt)';
   @override
-  String retryTitle(String attemptSuffix) => attemptSuffix.isEmpty
-      ? 'Повторить'
-      : 'Повторить $attemptSuffix';
+  String retryTitle(String attemptSuffix) =>
+      attemptSuffix.isEmpty ? 'Повторить' : 'Повторить $attemptSuffix';
 
   // ── 注入上下文行 ──
   @override
@@ -442,7 +476,7 @@ class ChatRu implements ChatL10n {
   @override
   String noteTooLarge(int limit) =>
       'Примечание слишком длинное (лимит — $limit '
-          '${_p(limit, 'символ', 'символа', 'символов')}, note-too-large)';
+      '${_p(limit, 'символ', 'символа', 'символов')}, note-too-large)';
   @override
   String get ratingFailed => 'Не удалось поставить оценку';
   @override
@@ -493,10 +527,10 @@ class ChatRu implements ChatL10n {
   @override
   String get goalCompleteChip => 'Завершить';
   @override
-  String get skillSheetHeader => 'Навыки (/name отправляется как обычный prompt)';
+  String get skillSheetHeader =>
+      'Навыки (/name отправляется как обычный prompt)';
   @override
-  String skillCatalogLoadFailed(Object error) =>
-      'Не удалось загрузить: $error';
+  String skillCatalogLoadFailed(Object error) => 'Не удалось загрузить: $error';
 
   // ── 图片附件视图与灯箱 ──
   @override
@@ -534,7 +568,26 @@ class ChatRu implements ChatL10n {
   @override
   String get unsupportedLinkMessage => 'Ссылки такого типа открывать нельзя';
   @override
-  String get linkCopiedFallback => 'Не удалось открыть ссылку; адрес скопирован';
+  String get linkCopiedFallback =>
+      'Не удалось открыть ссылку; адрес скопирован';
+
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) => 'Не удалось загрузить файл: $error';
+  @override
+  String get fileEmptyLabel => 'Пустой файл';
+  @override
+  String get fileCopyTooltip => 'Копировать всё';
+  @override
+  String get fileCopiedToast => 'Содержимое файла скопировано';
+  @override
+  String get fileReloadTooltip => 'Обновить';
+  @override
+  String get fileLoadEarlier => 'Загрузить более ранние';
+  @override
+  String get fileLoadMore => 'Загрузить ещё';
+  @override
+  String get fileEofLabel => 'Конец файла';
 
   // ── 图片拾取 ──
   @override
@@ -554,6 +607,40 @@ class ChatRu implements ChatL10n {
   String actionFailed(Object error) => 'Не удалось выполнить операцию: $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Не удалось загрузить более ранние сообщения: $error';
+  String loadOlderFailed(Object error) =>
+      'Не удалось загрузить более ранние сообщения: $error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Выбрать сообщения';
+  @override
+  String selectedCount(int count) =>
+      'Выбрано $count ${_p(count, 'сообщение', 'сообщения', 'сообщений')}';
+  @override
+  String get copySelectedTooltip => 'Копировать выбранное';
+  @override
+  String copySelectedDone(int count) =>
+      'Скопировано $count ${_p(count, 'сообщение', 'сообщения', 'сообщений')}';
+  @override
+  String get copySelectedEmpty => 'Нет содержимого для копирования';
+  @override
+  String get cancelSelectionTooltip => 'Выйти из выбора';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'Другие действия';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Контекст занят на $percent%';
+  @override
+  String get contextDetailTitle => 'Использование контекста';
+  @override
+  String get contextSystemLabel => 'Системная инструкция';
+  @override
+  String get contextToolsLabel => 'Инструменты';
+  @override
+  String get contextMessagesLabel => 'Сообщения';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

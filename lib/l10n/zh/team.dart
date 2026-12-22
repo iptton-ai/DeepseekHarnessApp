@@ -5,7 +5,7 @@ class TeamZh implements TeamL10n {
   const TeamZh();
 
   @override
-  String get teamTitle => '团队';
+  String get teamTitle => '智能体团队协作';
 
   @override
   String get refreshTooltip => '刷新团队';
@@ -24,13 +24,13 @@ class TeamZh implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => '运行中',
-        'idle' => '空闲',
-        'inactive' => '未运行',
-        'provisioning' => '准备中',
-        'failed' => '失败',
-        _ => status,
-      };
+    'running' => '运行中',
+    'idle' => '空闲',
+    'inactive' => '未运行',
+    'provisioning' => '准备中',
+    'failed' => '失败',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => '打开 teammate 会话';
@@ -58,11 +58,11 @@ class TeamZh implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => '待处理',
-        'in_progress' => '进行中',
-        'completed' => '已完成',
-        _ => '已完成',
-      };
+    'pending' => '待处理',
+    'in_progress' => '进行中',
+    'completed' => '已完成',
+    _ => '已完成',
+  };
 
   @override
   String get newTaskAction => '新建任务';
@@ -132,4 +132,39 @@ class TeamZh implements TeamL10n {
 
   @override
   String get rejectedFallback => '操作被拒绝';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => '开启智能体团队协作';
+
+  @override
+  String get modeDescription => '通过共享任务板协调多个智能体的分工与进度，复杂任务表现更佳，token 开销也相应更高。';
+
+  @override
+  String get modeOn => '开启';
+
+  @override
+  String get modeOff => '关闭';
+
+  @override
+  String get disableTitle => '关闭智能体团队协作？';
+
+  @override
+  String get disableDescription => '对话过程中关闭智能体团队协作，将停止共享任务工具和团队协调指令。';
+
+  @override
+  String get disableWarning => '关闭后可能影响缓存复用、增加后续 token 用量与开销，并影响当前任务的协作效果。';
+
+  @override
+  String get disableConfirm => '确认关闭';
+
+  @override
+  String get disabledHint => '团队协作已关闭。开启后，智能体会通过共享任务板协调多个智能体的分工与进度。';
+
+  @override
+  String modeSaveFailed(String message) => '无法确认智能体团队协作设置已保存，请重试：$message';
+
+  @override
+  String failureLine(String message) => '任务记录无效：$message';
 }

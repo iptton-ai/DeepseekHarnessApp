@@ -12,7 +12,10 @@
 // - 数据腿断开:代理杀桥接流(应用侧断线重连),本客户端退避重连
 // - 升级被拒 401/403(令牌吊销/未绑定宿主)= rejected 终态 —— 上层须回
 //   配对页;宿主不在线 = 升级前 503 host-offline,瞬时故障退避重试
-// - 心跳由网关侧发起(20s ping),客户端只应答(与信令面共用模型)
+// - 心跳由网关侧发起(20s ping),客户端只应答(与信令面共用模型);
+//   客户端侧入站看门狗(lastInbound 静默超阈 → 断腿重连)兜住
+//   「网关 ping 收不到 = 半开死腿」—— TCP 层对静默断流可能数分钟
+//   无 RST,不等它。
 //
 // 手动 Upgrade 握手与 signal_client 同款:dart:io WebSocket.connect 对
 // 一切升级失败抛同一 WebSocketException 且不带状态码,区分不了「吊销」
@@ -42,6 +45,7 @@ class RelayChannel implements VstreamChannel {
   RelayChannel._(this._ws) {
     _wsSub = _ws.listen(
       (data) async {
+        _lastInbound = DateTime.now();
         if (data is String) {
           if (!_texts.isClosed) _texts.add(data);
         } else if (_rxKey != null) {
@@ -84,6 +88,12 @@ class RelayChannel implements VstreamChannel {
   int _txCounter = 0;
   int _rxNext = 0;
   bool get isEncrypted => _txKey != null;
+
+  /// 最近一次收到任何入站帧(文本控制面/二进制 vstream)的时刻 ——
+  /// 客户端侧入站活性看门狗的采样源。网关健康时每 20s ping 一次,
+  /// 该值持续老化即「网关不可达/腿已半开」的最早客户端可见证据。
+  DateTime _lastInbound = DateTime.now();
+  DateTime get lastInbound => _lastInbound;
 
   /// crypto-ok 后调用:此后二进制帧按方向信封加解密。
   void enableCrypto(RelayKeys keys) {
@@ -170,6 +180,8 @@ class _RelayClient {
     Future<WebSocket> Function(Uri uri)? connectOverride,
     Duration initialBackoff = const Duration(milliseconds: 500),
     Duration maxBackoff = const Duration(seconds: 10),
+    this.watchdogSilence = const Duration(seconds: 45),
+    this.watchdogTick = const Duration(seconds: 15),
   })  : _gatewayBase = gatewayBase,
         _token = token,
         _psk = psk,
@@ -179,6 +191,14 @@ class _RelayClient {
 
   final Uri _gatewayBase;
   final String? Function() _token;
+
+  /// 入站静默阈值:超过即判腿半开、主动断腿重连。网关 20s ping,
+  /// 45s ≈ 连失 2 个 ping(+1 个在途),不会误杀偶发抖动的健康腿。
+  final Duration watchdogSilence;
+
+  /// 看门狗检查周期。后台冻结期 Timer 停摆,回前台解冻即触发检查
+  /// (= 恢复检测从「等 TCP 报错」变「立即可判」)。
+  final Duration watchdogTick;
 
   /// 本宿主配对 PSK(b64url;扫码配对才有)。每腿拨号时现取 —— 重配对
   /// 换 PSK 后,下一条腿即用新钥。
@@ -194,6 +214,7 @@ class _RelayClient {
   StreamSubscription<String>? _textsSub;
   StreamSubscription<void>? _closedSub;
   Timer? _retryTimer;
+  Timer? _watchdogTimer;
   int _attempt = 0;
   bool _disposed = false;
   LinkPhase _phase = LinkPhase.connecting;
@@ -232,12 +253,16 @@ class _RelayClient {
     _emit(const LinkState(LinkPhase.disposed));
     _retryTimer?.cancel();
     _retryTimer = null;
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
     await _teardownChannel();
     await _states.close();
     await _channels.close();
   }
 
   Future<void> _teardownChannel() async {
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
     await _textsSub?.cancel();
     _textsSub = null;
     await _closedSub?.cancel();
@@ -330,6 +355,7 @@ class _RelayClient {
       _attempt = 0;
       _emit(const LinkState(LinkPhase.tunnelUp));
       if (!_channels.isClosed) _channels.add(channel);
+      _startWatchdog();
     }
 
     Future<void> startCryptoHandshake() async {
@@ -407,6 +433,25 @@ class _RelayClient {
       _open,
     );
   }
+
+  /// 入站活性看门狗:隧道在通时周期检查 lastInbound。静默超阈 = 半开
+  /// (NAT 映射过期/冻结期死腿/NAT 重绑定后旧腿黑洞)—— 此时 TCP 写
+  /// 入本地缓冲「成功」,错误可能数分钟不浮现,上层只会反复吃 RPC
+  /// 超时;主动断腿按退避重连(新 rsid),恢复收敛到 ≤ 阈值+一次重连。
+  /// 健康腿由网关 20s ping 持续刷新 lastInbound,永不触发。
+  void _startWatchdog() {
+    _watchdogTimer?.cancel();
+    _watchdogTimer = Timer.periodic(watchdogTick, (_) {
+      if (_disposed || _phase == LinkPhase.rejected) return;
+      final channel = _channel;
+      if (channel == null) return;
+      final silent = DateTime.now().difference(channel.lastInbound);
+      if (silent > watchdogSilence) {
+        _retryLater(
+            'watchdog: inbound silent ${silent.inSeconds}s (gateway ping expected 20s)');
+      }
+    });
+  }
 }
 
 /// 中转链路编排:VstreamProxy + 中转客户端。
@@ -433,14 +478,23 @@ class RelayLink implements RemoteLink {
 
   /// 绑定代理并启动中转客户端。返回链路(业务 baseUri = proxyBase)。
   /// [psk] 每腿拨号时现取(重配对换钥后下一条腿即用新钥);null = 明文。
+  /// [watchdogSilence]/[watchdogTick] 入站看门狗参数(测试注入用)。
   static Future<RelayLink> start({
     required Uri gatewayBase,
     required String? Function() token,
     String? Function()? psk,
     VstreamProxy? proxy,
+    Duration watchdogSilence = const Duration(seconds: 45),
+    Duration watchdogTick = const Duration(seconds: 15),
   }) async {
     final p = proxy ?? await VstreamProxy.bind();
-    final client = _RelayClient(gatewayBase: gatewayBase, token: token, psk: psk);
+    final client = _RelayClient(
+      gatewayBase: gatewayBase,
+      token: token,
+      psk: psk,
+      watchdogSilence: watchdogSilence,
+      watchdogTick: watchdogTick,
+    );
     final link = RelayLink._(proxy: p, client: client);
     link._start();
     return link;

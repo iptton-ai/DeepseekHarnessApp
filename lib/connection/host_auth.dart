@@ -76,12 +76,14 @@ class HostAuth {
 
   Future<void> _mint() async {
     // 1) 插件端点取 launch-token URL(经隧道/直连均到达;loopback 门靠
-    //    隧道天然的 127.0.0.1 来源放行)。
+    //    隧道天然的 127.0.0.1 来源放行,直连桥靠 Host 头改写放行)。额外头
+    //    (网关 Bearer / 直连桥钥匙)一并携带:直连桥按钥匙门禁,缺头 403。
     final Uri authUrl;
     try {
       final req = await _client
           .getUrl(baseUri.replace(path: '/pair/api/auth-url'))
           .timeout(timeout);
+      bearer?.call().forEach(req.headers.set);
       final res = await req.close().timeout(timeout);
       final body = await res.transform(utf8.decoder).join();
       if (res.statusCode != 200) {
@@ -109,6 +111,7 @@ class HostAuth {
       final req = await _client
           .getUrl(baseUri.replace(path: '/', queryParameters: {'token': token}))
           .timeout(timeout);
+      bearer?.call().forEach(req.headers.set);
       req.followRedirects = false;
       final res = await req.close().timeout(timeout);
       // 读完即弃(303 的 location 是宿主视角路径,对我们无意义)。

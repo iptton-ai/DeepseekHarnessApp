@@ -31,7 +31,7 @@ class _FakeHost with AlphaMuxServer {
 
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
-    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+    if (req.method == 'POST' && path == '/api/models/catalog') {
       await handleProbe(req);
       return;
     }
@@ -96,6 +96,9 @@ class _FakeJobStore implements JobStoreView {
 
   @override
   Stream<Map<String, List<JobEntry>>> get jobs => _controller.stream;
+
+  @override
+  void attach(String sessionId) {}
 
   @override
   List<JobEntry> jobsFor(String sessionId) =>
@@ -190,6 +193,32 @@ void main() {
       final after = store.jobsFor('session-s1');
       expect(after, hasLength(1));
       expect(after.single.task.id, 'b');
+    });
+
+    test('0.1.7-alpha.2 job/list 流:attach 开流,rows 帧整帧收敛', () async {
+      // control baseline 已不携带 jobs —— attach 后事实源 = job/list 流。
+      final emission =
+          store.jobs.first.timeout(const Duration(seconds: 3));
+      store.attach('session-s1');
+      await emission; // 开流即下发初始 rows(空表)
+      expect(store.jobsFor('session-s1'), isEmpty);
+
+      final next = store.jobs.first.timeout(const Duration(seconds: 3));
+      host.pushJobRows('session-s1', [
+        job(id: 'r', kind: 'bash', label: 'build', status: 'running', startedAt: 1000),
+        job(id: 'c', kind: 'bash', label: 'done', status: 'completed',
+            startedAt: 1000, finishedAt: 9000),
+      ]);
+      await next;
+      expect(store.jobsFor('session-s1'), hasLength(2));
+      expect(store.badgeFor('session-s1'), 1);
+
+      // 未 attach 的会话不受影响。
+      host.pushJobRows('session-other', [
+        job(id: 'x', kind: 'bash', label: 'x', status: 'running', startedAt: 1000),
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(store.jobsFor('session-other'), isEmpty);
     });
 
     test('排序:活跃在前,活跃按 startedAt 升序', () async {

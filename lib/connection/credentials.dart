@@ -19,6 +19,7 @@ class StoredCredentials {
     this.hostLabel = '',
     this.hostRef = '',
     this.psk,
+    this.directKey,
   });
 
   /// 条目 id:网关地址归一化([hostIdForBase])+ 宿主标识复合([hostIdFor])。
@@ -30,16 +31,24 @@ class StoredCredentials {
   /// 远程网关的设备令牌;loopback 直连形态恒为 null。
   final String? token;
 
-  /// 配对来源机器名快照(展示用;密码登录/旧凭证为空)。
+  /// 配对来源机器名快照(展示用;旧凭证为空)。
   final String hostLabel;
 
   /// 来源宿主稳定标识(rust = 隧道端口字符串;CF = 隧道主机名;旧网关为空)。
   /// 非空时参与条目 id 复合;持久化以便簿重载后保持键稳定。
   final String hostRef;
 
-  /// 端到端加密 PSK(b64url;扫码配对入簿;手输/密码登录/旧簿目为空 =
+  /// 端到端加密 PSK(b64url;扫码配对入簿;裸码/手输/旧簿目为空 =
   /// 明文中转)。中转链路每腿按它派生方向子密钥。
   final String? psk;
+
+  /// 直连桥钥匙(dshapp-direct 邀请入簿;非空 = 直连形态:HTTP/WS 全部
+  /// 请求带 `x-dshapp-direct` 头,不经中转网关,无网关令牌)。钥匙即门禁,
+  /// 与扫码配对同一信任模型 —— 持有邀请二维码 = 持有钥匙。
+  final String? directKey;
+
+  /// 直连形态判定([directKey] 非空)。
+  bool get isDirect => directKey != null && directKey!.isNotEmpty;
 
   @override
   bool operator ==(Object other) =>
@@ -49,10 +58,12 @@ class StoredCredentials {
       other.token == token &&
       other.hostLabel == hostLabel &&
       other.hostRef == hostRef &&
-      other.psk == psk;
+      other.psk == psk &&
+      other.directKey == directKey;
 
   @override
-  int get hashCode => Object.hash(id, baseUri, token, hostLabel, hostRef, psk);
+  int get hashCode =>
+      Object.hash(id, baseUri, token, hostLabel, hostRef, psk, directKey);
 }
 
 /// 网关地址归一化(条目去重键):scheme/host 小写,默认端口显式化,
@@ -68,7 +79,7 @@ String hostIdForBase(Uri base) {
 }
 
 /// 条目 id:同网关多宿主 = 地址归一化 + '#' + 宿主标识复合(2026-08-18
-/// 多宿主网关改造)。[hostRef] 为空(旧网关/密码登录)= 裸网关地址(旧语义,
+/// 多宿主网关改造)。[hostRef] 为空(旧网关)= 裸网关地址(旧语义,
 /// 同网关原地刷新)。
 String hostIdFor(Uri base, String hostRef) =>
     hostRef.isEmpty ? hostIdForBase(base) : '${hostIdForBase(base)}#$hostRef';
@@ -172,6 +183,7 @@ Map<String, dynamic> _hostToJson(StoredCredentials c) => <String, dynamic>{
   if (c.hostLabel.isNotEmpty) 'hostLabel': c.hostLabel,
   if (c.hostRef.isNotEmpty) 'hostRef': c.hostRef,
   if (c.psk != null) 'psk': c.psk,
+  if (c.directKey != null) 'directKey': c.directKey,
 };
 
 /// 主机簿 JSON 编码(v2 形状;文件实现复用)。
@@ -199,6 +211,10 @@ StoredCredentials? _hostFromJson(Map<dynamic, dynamic> raw) {
     hostLabel: hostLabel is String ? hostLabel : '',
     hostRef: hostRef is String ? hostRef : '',
     psk: psk is String && psk.isNotEmpty ? psk : null,
+    // v2 形状的可选新键;旧文件缺失 = null(中转/loopback 形态)。
+    directKey: raw['directKey'] is String && (raw['directKey'] as String).isNotEmpty
+        ? raw['directKey'] as String
+        : null,
   );
 }
 

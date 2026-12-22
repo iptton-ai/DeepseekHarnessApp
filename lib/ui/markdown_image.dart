@@ -73,6 +73,23 @@ bool _isLoopbackHost(String? host) {
   return h == '127.0.0.1' || h == 'localhost' || h == '[::1]' || h == '::1';
 }
 
+/// markdown 目的地是宿主本地文件路径(绝对 POSIX / Windows 盘符风格)?
+///
+/// web 对齐(dsh-client-ui-chat `localPathMediaUrl`):模型常把生成的图片
+/// 以本地绝对路径写进 `![](…)`,web 把它重写成 `GET /api/file?path=<enc>`
+/// 由宿主供图;App 此前无这条路由,路径型图片一律 rejected → 渲染 alt
+/// 占位(用户看到的就是完整路径文本)。协议相对(`//`)与相对路径不算。
+bool isLocalFilePathDestination(String raw) {
+  if (raw.isEmpty) return false;
+  if (raw.startsWith('/') && !raw.startsWith('//')) return true;
+  // Windows 盘符风格 X:\ 或 X:/(web isWindowsStylePath 同语义)
+  return RegExp(r'^[A-Za-z]:[\\/]').hasMatch(raw);
+}
+
+/// 本地路径 → ApiClient 重放端点(path 已编码)。
+String localFilePathApiPath(String raw) =>
+    '/api/file?path=${Uri.encodeComponent(raw)}';
+
 /// 全局缓存 + 取回器(顶层单例;boot 每代 attach)。
 class MarkdownImageCache {
   ApiClient? _api;
@@ -130,13 +147,25 @@ class MarkdownImageCache {
     if (api == null) {
       throw const CarrierError('markdown image: no ApiClient attached');
     }
+    // 本地绝对路径(web pathImages 同语义):经宿主 /api/file 供图,
+    // 走 ApiClient 重放(鉴权/远程形态穿隧道),与桌面语义一致。
+    if (isLocalFilePathDestination(rawUrl)) {
+      final bytes = <int>[];
+      await api.download(
+        '/api/file',
+        queryParameters: {'path': rawUrl},
+        consume: (chunk) async => bytes.addAll(chunk),
+      );
+      return Uint8List.fromList(bytes);
+    }
     final url = Uri.parse(rawUrl);
     final route = hostImageRoute(url, api.baseUri, remoteBase: _remoteBase);
     switch (route) {
       case HostImageRoute.viaApiClient:
         final bytes = <int>[];
         await api.download(
-          url.hasQuery ? '${url.path}?${url.query}' : url.path,
+          url.path,
+          queryParameters: url.queryParameters,
           consume: (chunk) async => bytes.addAll(chunk),
         );
         return Uint8List.fromList(bytes);
@@ -228,8 +257,11 @@ class _MarkdownHostImageState extends State<MarkdownHostImage> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    // 本地绝对路径(web pathImages 对齐)经 /api/file 供图,放行到加载态;
+    // 其余非 http/https 协议:web renderImage 同款,渲染 alt 文本不取字节。
+    final localPath = isLocalFilePathDestination(widget.url);
     final scheme = Uri.tryParse(widget.url)?.scheme;
-    if (scheme != 'http' && scheme != 'https') {
+    if (!localPath && scheme != 'http' && scheme != 'https') {
       // web renderImage 同款:非白名单协议渲染 alt 文本,不取字节。
       return Text(
         widget.alt ?? widget.url,
@@ -282,18 +314,146 @@ class _MarkdownHostImageState extends State<MarkdownHostImage> {
       constraints: const BoxConstraints(maxHeight: kMarkdownImageMaxHeight),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: Image.memory(
-          _bytes!,
-          fit: BoxFit.scaleDown,
-          gaplessPlayback: true,
-          filterQuality: FilterQuality.medium,
-          errorBuilder: (_, __, ___) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              widget.alt ?? tr.chat.imageAltPlaceholder,
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+        child: GestureDetector(
+          // 点按进灯箱:双指缩放 + 下滑关闭(与附件灯箱交互一致)。
+          behavior: HitTestBehavior.opaque,
+          onTap: () => showMarkdownImageLightbox(context, url: widget.url),
+          child: Image.memory(
+            _bytes!,
+            fit: BoxFit.scaleDown,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                widget.alt ?? tr.chat.imageAltPlaceholder,
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+              ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// markdown 图片灯箱:双指缩放(InteractiveViewer)+ 下滑关闭,
+/// 交互与附件灯箱一致;字节来自 MarkdownImageCache(命中缓存直开)。
+Future<void> showMarkdownImageLightbox(
+  BuildContext context, {
+  required String url,
+}) {
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _MarkdownImageLightbox(url: url),
+    ),
+  );
+}
+
+class _MarkdownImageLightbox extends StatefulWidget {
+  const _MarkdownImageLightbox({required this.url});
+  final String url;
+
+  @override
+  State<_MarkdownImageLightbox> createState() => _MarkdownImageLightboxState();
+}
+
+class _MarkdownImageLightboxState extends State<_MarkdownImageLightbox> {
+  final TransformationController _transform = TransformationController();
+  Offset? _down;
+  bool _armed = false;
+
+  @override
+  void dispose() {
+    _transform.dispose();
+    super.dispose();
+  }
+
+  bool get _atIdentity {
+    final m = _transform.value.storage;
+    return (m[0] - 1).abs() < 1e-9 &&
+        (m[5] - 1).abs() < 1e-9 &&
+        (m[10] - 1).abs() < 1e-9 &&
+        m[12].abs() < 1e-9 &&
+        m[13].abs() < 1e-9;
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _down = event.position;
+    _armed = _atIdentity;
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (_down == null || !_armed) return;
+    if (event.position.dy - _down!.dy > 96) {
+      _armed = false;
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    _down = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SizedBox.expand(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Listener(
+                onPointerDown: _onPointerDown,
+                onPointerMove: _onPointerMove,
+                onPointerUp: _onPointerUp,
+                onPointerCancel: (_) => _down = null,
+                behavior: HitTestBehavior.opaque,
+                child: InteractiveViewer(
+                  transformationController: _transform,
+                  minScale: 1,
+                  maxScale: 5,
+                  clipBehavior: Clip.none,
+                  child: Center(
+                    child: FutureBuilder<Uint8List>(
+                      future: markdownImages.fetch(widget.url),
+                      builder: (context, snap) {
+                        if (!snap.hasData) {
+                          return const SizedBox.shrink();
+                        }
+                        return Image.memory(
+                          snap.data!,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.medium,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    IconButton(
+                      key: const ValueKey('markdown-lightbox-close'),
+                      tooltip: tr.chat.closePreviewSemantics,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.close),
+                      color: Colors.white,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

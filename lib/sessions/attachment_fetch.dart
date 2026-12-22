@@ -2,8 +2,12 @@
 // 会话授权图片,LRU 内存缓存 + 进行中 single-flight 去重(纯 Dart,不 import flutter)。
 //
 // 契约(DSH-PROTOCOL §5 + sessions.schema):
-// - session.attachment {sessionId, attachmentId} → SessionAttachmentValue
-//   {attachment: ImageAttachmentRef, data: base64 字符串}
+// - session/attachment {sessionId, attachment: ImageAttachmentRef} →
+//   SessionAttachmentValue {attachment: ImageAttachmentRef, data: base64 字符串}
+//   (dsh 0.2.1-rc.3 起请求必须携带**完整引用**
+//   {attachmentId, mediaType, bytes, width, height, name?} —— 宿主拿它按
+//   id/实际格式/字节数/宽高核对存储对象;旧的 `{sessionId, attachmentId}`
+//   形状被 strictObject 拒绝。sessionId 仅作网关权限范围,不再校验归属)
 // - base64 解码在本域完成,字节以 Uint8List 交付 UI(不碰 wire 的 data 字符串)
 // - 缓存上限:8MiB 或 24 张,先到先清(LRU:命中刷新访问序)
 // - single-flight:同 (sessionId, attachmentId) 并发 fetch 只发一次 RPC,共享同一 Future
@@ -26,8 +30,11 @@ class FetchedAttachment {
 abstract class AttachmentFetchView {
   /// 拉取并解码一张附件图片。
   ///
+  /// [attachment] 是消息图片块里的完整引用(0.2.1-rc.3 起 wire 必填,
+  /// 见文件头);缓存与 single-flight 仍按 (sessionId, attachmentId) 归并。
+  ///
   /// 失败时抛原样异常,不缓存失败结果。
-  Future<FetchedAttachment> fetch(String sessionId, String attachmentId);
+  Future<FetchedAttachment> fetch(String sessionId, ImageAttachmentRef attachment);
 }
 
 /// 默认缓存字节上限:8MiB。
@@ -67,8 +74,8 @@ class AttachmentFetcher implements AttachmentFetchView {
   int get cacheBytes => _cacheBytes;
 
   @override
-  Future<FetchedAttachment> fetch(String sessionId, String attachmentId) {
-    final key = (sessionId, attachmentId);
+  Future<FetchedAttachment> fetch(String sessionId, ImageAttachmentRef attachment) {
+    final key = (sessionId, attachment.attachmentId);
     final hit = _cache[key];
     if (hit != null) {
       _touch(key);
@@ -76,20 +83,23 @@ class AttachmentFetcher implements AttachmentFetchView {
     }
     final running = _inflight[key];
     if (running != null) return running;
-    final future = _tracked(_doFetch(key), key);
+    final future = _tracked(_doFetch(sessionId, attachment), key);
     _inflight[key] = future;
     return future;
   }
 
-  Future<FetchedAttachment> _doFetch((String, String) key) async {
-    final (sessionId, attachmentId) = key;
+  Future<FetchedAttachment> _doFetch(
+      String sessionId, ImageAttachmentRef attachment) async {
     final value = await api.call(
       RpcMethods.sessionAttachment,
-      <String, dynamic>{'sessionId': sessionId, 'attachmentId': attachmentId},
+      // 0.2.1-rc.3 wire:attachment = 消息图片块里的完整 ImageAttachmentRef
+      // (toJson 逐键同形;可选 originalDimensions 是调用方展示信息,App 不用)。
+      <String, dynamic>{'sessionId': sessionId, 'attachment': attachment.toJson()},
       parse: SessionAttachmentValue.fromJson,
     );
     final bytes = base64Decode(value.data);
     final result = FetchedAttachment(ref: value.attachment, bytes: bytes);
+    final key = (sessionId, attachment.attachmentId);
     _put(key, result);
     return result;
   }

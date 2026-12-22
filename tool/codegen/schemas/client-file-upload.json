@@ -1,6 +1,6 @@
 {
   "module": "client-file-upload",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -9,9 +9,11 @@
       "type": "object",
       "properties": {
         "data": {
+          "description": "Canonical base64 encoding of the exact file bytes.",
           "type": "string"
         },
         "name": {
+          "description": "Optional display name; the Host sanitizes it into the stored leaf name.",
           "type": "string"
         }
       },
@@ -30,9 +32,11 @@
           "type": "object",
           "properties": {
             "data": {
+              "description": "Canonical base64 encoding of the exact file bytes.",
               "type": "string"
             },
             "name": {
+              "description": "Optional display name; the Host sanitizes it into the stored leaf name.",
               "type": "string"
             }
           },
@@ -52,19 +56,23 @@
       "type": "object",
       "properties": {
         "receiptId": {
+          "description": "Per-upload authority accepted only inside the receiving Agent scope.",
           "type": "string"
         },
         "file": {
           "type": "object",
           "properties": {
             "attachmentId": {
-              "type": "string"
+              "type": "string",
+              "description": "Opaque content-addressed storage identifier; never a filesystem path or bearer URL."
             },
             "name": {
-              "type": "string"
+              "type": "string",
+              "description": "Sanitized display filename, also the stored object's leaf name."
             },
             "bytes": {
-              "type": "number"
+              "type": "number",
+              "description": "Exact byte length."
             }
           },
           "required": [

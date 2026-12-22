@@ -54,8 +54,7 @@ class TrajectoryDe implements TrajectoryL10n {
   String rowCount(int rows) => '$rows ${rows == 1 ? 'Zeile' : 'Zeilen'}';
 
   @override
-  String betweenEvents(int count) =>
-      'Ereignisse außerhalb von Runden ($count)';
+  String betweenEvents(int count) => 'Ereignisse außerhalb von Runden ($count)';
 
   @override
   String jsonTruncated(int chars) =>
@@ -111,12 +110,10 @@ class TrajectoryDe implements TrajectoryL10n {
   String get turnAbortedTitle => 'Runde gestoppt';
 
   @override
-  String get maxTokensTitle =>
-      'Ausgabe hat das Längenlimit erreicht';
+  String get maxTokensTitle => 'Ausgabe hat das Längenlimit erreicht';
 
   @override
-  String get sessionInterruptedTitle =>
-      'Sitzung unerwartet unterbrochen';
+  String get sessionInterruptedTitle => 'Sitzung unerwartet unterbrochen';
 
   @override
   String get hostCrashedDetail =>
@@ -126,15 +123,13 @@ class TrajectoryDe implements TrajectoryL10n {
   String get abortedByUser => 'Vom Benutzer gestoppt';
 
   @override
-  String get abortedByParent =>
-      'Von der übergeordneten Sitzung gestoppt';
+  String get abortedByParent => 'Von der übergeordneten Sitzung gestoppt';
 
   @override
   String get hookStopped => 'Durch Hook gestoppt';
 
   @override
-  String hookStoppedReason(String reason) =>
-      'Durch Hook gestoppt: $reason';
+  String hookStoppedReason(String reason) => 'Durch Hook gestoppt: $reason';
 
   @override
   String get sessionDisposedDetail => 'Sitzung freigegeben';
@@ -158,17 +153,17 @@ class TrajectoryDe implements TrajectoryL10n {
   @override
   String get errSteerUnavailable =>
       'Einschieben nicht möglich: Die aktuelle Runde ist beendet oder die '
-          'Sitzung nimmt kein Einschieben an (steer-unavailable)';
+      'Sitzung nimmt kein Einschieben an (steer-unavailable)';
 
   @override
   String get errAgentBusy =>
       'Die Sitzung ist beschäftigt; bitte gleich erneut versuchen '
-          '(agent-busy)';
+      '(agent-busy)';
 
   @override
   String get errUnknownCommand =>
       'Unbekannter Befehl: Nur Befehle aus dem Katalog werden unterstützt '
-          '(unknown-command)';
+      '(unknown-command)';
 
   @override
   String get errCommandError =>
@@ -177,7 +172,7 @@ class TrajectoryDe implements TrajectoryL10n {
   @override
   String get errModelUnavailable =>
       'Das aktuelle Modell ist nicht routbar; Senden nicht möglich '
-          '(model-unavailable)';
+      '(model-unavailable)';
 
   @override
   String get errSessionNotFound =>
@@ -186,7 +181,7 @@ class TrajectoryDe implements TrajectoryL10n {
   @override
   String get errQueueItemNotFound =>
       'Warteschlangeneintrag nicht gefunden; er wurde möglicherweise bereits '
-          'verarbeitet (queue-item-not-found)';
+      'verarbeitet (queue-item-not-found)';
 
   @override
   String get errCancelled => 'Operation abgebrochen (cancelled)';
@@ -199,6 +194,5 @@ class TrajectoryDe implements TrajectoryL10n {
   String get errSendFailedFallback => 'Senden fehlgeschlagen';
 
   @override
-  String errSendFailedCode(String code) =>
-      'Senden fehlgeschlagen ($code)';
+  String errSendFailedCode(String code) => 'Senden fehlgeschlagen ($code)';
 }

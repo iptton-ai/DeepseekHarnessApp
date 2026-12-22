@@ -57,8 +57,7 @@ class ConnectionDa implements ConnectionL10n {
   String get fetchTimedOut => 'Hentning fik timeout';
 
   @override
-  String transportFailed(String detail) =>
-      'Transporten mislykkedes: $detail';
+  String transportFailed(String detail) => 'Transporten mislykkedes: $detail';
 
   @override
   String get presetStandardName => 'Standardtilstand';
@@ -130,8 +129,7 @@ class ConnectionDa implements ConnectionL10n {
   String get presetSwitchFailedFallback => 'Skiftet mislykkedes';
 
   @override
-  String presetSwitchFailedCode(String code) =>
-      'Skiftet mislykkedes ($code)';
+  String presetSwitchFailedCode(String code) => 'Skiftet mislykkedes ($code)';
 
   @override
   String get presetStaleMountHint =>
@@ -140,16 +138,13 @@ class ConnectionDa implements ConnectionL10n {
       'og forsøg hjælper ikke — genstart dsh-værten for at gendanne';
 
   @override
-  String hostUnreachable(String reason) =>
-      'Kan ikke nå værten: $reason';
+  String hostUnreachable(String reason) => 'Kan ikke nå værten: $reason';
 
   @override
-  String get dirListTimeout =>
-      'Timeout ved indlæsning af mappen';
+  String get dirListTimeout => 'Timeout ved indlæsning af mappen';
 
   @override
-  String get dirListFailedFallback =>
-      'Kunne ikke indlæse mappen';
+  String get dirListFailedFallback => 'Kunne ikke indlæse mappen';
 
   @override
   String get dirUnreadableFallback =>
@@ -167,12 +162,10 @@ class ConnectionDa implements ConnectionL10n {
       'Kan ikke læse ”$path”: $base';
 
   @override
-  String get dirExistsFallback =>
-      'Der findes allerede en mappe med det navn';
+  String get dirExistsFallback => 'Der findes allerede en mappe med det navn';
 
   @override
-  String get dirCreateFailedFallback =>
-      'Kunne ikke oprette mappen';
+  String get dirCreateFailedFallback => 'Kunne ikke oprette mappen';
 
   @override
   String get pickerModeOperate =>
@@ -182,12 +175,10 @@ class ConnectionDa implements ConnectionL10n {
   String get folderNameInvalidFallback => 'Ugyldigt mappenavn';
 
   @override
-  String subagentDiagnosticTitle(String reason) =>
-      'Diagnose ($reason)';
+  String subagentDiagnosticTitle(String reason) => 'Diagnose ($reason)';
 
   @override
-  String get subagentNotFound =>
-      'Underagenten findes ikke eller er udløbet';
+  String get subagentNotFound => 'Underagenten findes ikke eller er udløbet';
 
   @override
   String get subagentParentUnavailable =>
@@ -198,8 +189,7 @@ class ConnectionDa implements ConnectionL10n {
       'Underagenten kan ikke fortsættes (one-shot eller afsluttet)';
 
   @override
-  String get subagentUnauthorized =>
-      'Ingen adgang til underagenten';
+  String get subagentUnauthorized => 'Ingen adgang til underagenten';
 
   @override
   String get subagentDeliveryUnavailable =>
@@ -210,63 +200,37 @@ class ConnectionDa implements ConnectionL10n {
       'Underagentkataloget har diagnoseproblemer; nogle rækker er ubrugelige';
 
   @override
-  String opFailedTyped(String type) =>
-      'Handlingen mislykkedes ($type)';
+  String opFailedTyped(String type) => 'Handlingen mislykkedes ($type)';
 
   @override
   String requestTimeoutDetail(String detail) =>
       'Anmodningen fik timeout: $detail';
 
   @override
-  String opFailedDetail(String detail) =>
-      'Handlingen mislykkedes: $detail';
+  String opFailedDetail(String detail) => 'Handlingen mislykkedes: $detail';
 
   @override
   String unreachable(String authority, String detail) =>
       'Kan ikke forbinde til $authority: $detail';
 
   @override
-  String connectionInterrupted(String detail) =>
-      'Forbindelsen blev afbrudt: $detail';
-
-  @override
   String tlsHandshakeFailed(String detail) =>
       'TLS-håndtryk mislykkedes: $detail';
 
   @override
-  String get gatewayResponseNotJson =>
-      'Gateway-svaret er ikke JSON';
+  String get gatewayResponseNotJson => 'Gateway-svaret er ikke JSON';
 
   @override
-  String get gatewayMissingToken =>
-      'Gateway-svaret mangler en token';
+  String get gatewayMissingToken => 'Gateway-svaret mangler en token';
 
   @override
-  String get wrongPassword => 'Forkert adgangskode';
+  String get gatewayNotJsonObject => 'Gateway-svaret er ikke et JSON-objekt';
 
   @override
-  String get passwordLoginDisabled =>
-      'Adgangskodelogin er deaktiveret på gatewayen; brug parring i stedet';
+  String get pairCodeConflictRetry => 'Sammenstød af parringskode; prøv igen';
 
   @override
-  String get tooManyAttempts =>
-      'For mange forsøg; prøv igen senere';
-
-  @override
-  String gatewayHttpError(int status) =>
-      'Gateway-fejl (HTTP $status)';
-
-  @override
-  String get gatewayNotJsonObject =>
-      'Gateway-svaret er ikke et JSON-objekt';
-
-  @override
-  String get pairCodeConflictRetry =>
-      'Sammenstød af parringskode; prøv igen';
-
-  @override
-  String unknownCommandName(String name) =>
-      'Ukendt kommando /$name';
+  String unknownCommandName(String name) => 'Ukendt kommando /$name';
 
   @override
   String commandDirectoryNotReady(String name) =>
@@ -277,24 +241,20 @@ class ConnectionDa implements ConnectionL10n {
       'Kommandoen mislykkedes: $detail';
 
   @override
-  String get commandExecuteTimeout =>
-      'Kommandoudførelsen fik timeout';
+  String get commandExecuteTimeout => 'Kommandoudførelsen fik timeout';
 
   @override
-  String get ratingStale =>
-      'Din vurdering er forældet; prøv igen';
+  String get ratingStale => 'Din vurdering er forældet; prøv igen';
 
   @override
   String noteTooLarge(int maxBytes) =>
       'Bemærkningen er for lang (grænsen er $maxBytes tegn)';
 
   @override
-  String get feedbackReadTimeout =>
-      'Timeout ved læsning af feedback';
+  String get feedbackReadTimeout => 'Timeout ved læsning af feedback';
 
   @override
-  String get ratingSubmitTimeout =>
-      'Timeout ved afsendelse af vurderingen';
+  String get ratingSubmitTimeout => 'Timeout ved afsendelse af vurderingen';
 
   @override
   String get ratingWithdrawTimeout =>

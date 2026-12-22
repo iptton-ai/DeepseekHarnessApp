@@ -446,8 +446,8 @@ class _AttachmentImageState extends State<_AttachmentImage> {
       _bytes = null;
     });
     try {
-      final result =
-          await widget.fetcher.fetch(widget.sessionId, widget.ref.attachmentId);
+      // 传完整引用(0.2.1-rc.3 起 session/attachment 的 wire 必填形状)。
+      final result = await widget.fetcher.fetch(widget.sessionId, widget.ref);
       if (!mounted || gen != _generation) return;
       setState(() {
         _bytes = result.bytes;

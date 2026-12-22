@@ -299,7 +299,7 @@ void main() {
       _in(17, 'approval/asked', {'toolName': 'bash'}),
       _in(18, 'approval/decided', {'outcome': 'allowed-once'}),
       _in(19, 'goal/change', {
-        'goal': {'objective': 'x'}
+        'goal': {'objective': 'x'},
       }),
       _in(20, 'plan/mode', {'active': true}),
       _in(21, 'schedule/change', {'name': '日报'}),
@@ -309,32 +309,36 @@ void main() {
     expect(nodes, isEmpty);
   });
 
-
-// ---------------------------------------------------------------------------
-// 展示逻辑对齐真实线上形状(dsh-session known-event-types + 本机日志普查)
-// ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // 展示逻辑对齐真实线上形状(dsh-session known-event-types + 本机日志普查)
+  // ---------------------------------------------------------------------------
 
   test('assistant/chunk 流式折叠:同 (turn,step) 的 delta 合并为直播节点', () {
     final nodes = extractNodes([
       _in(1, 'turn/start', {'turn': 1}),
       _in(2, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'block-start', 'index': 0, 'blockType': 'reasoning'},
       }),
       _in(3, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'reasoning-delta', 'index': 0, 'text': '想想'},
       }),
       _in(4, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'block-start', 'index': 1, 'blockType': 'text'},
       }),
       _in(5, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'text-delta', 'index': 1, 'text': '你好'},
       }),
       _in(6, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'text-delta', 'index': 1, 'text': ',世界'},
       }),
     ]);
@@ -354,27 +358,33 @@ void main() {
     final grown = extractNodes([
       _in(1, 'turn/start', {'turn': 1}),
       _in(2, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'block-start', 'index': 0, 'blockType': 'reasoning'},
       }),
       _in(3, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'reasoning-delta', 'index': 0, 'text': '想想'},
       }),
       _in(4, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'block-start', 'index': 1, 'blockType': 'text'},
       }),
       _in(5, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'text-delta', 'index': 1, 'text': '你好'},
       }),
       _in(6, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'text-delta', 'index': 1, 'text': ',世界'},
       }),
       _in(7, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'text-delta', 'index': 1, 'text': '!!'},
       }),
     ]);
@@ -386,11 +396,13 @@ void main() {
   test('assistant/chunk 折叠被同 (turn,step) 的 assistant/message 定稿替换', () {
     final nodes = extractNodes([
       _in(2, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'text-delta', 'index': 0, 'text': '直播中'},
       }),
       _in(3, 'assistant/message', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'message': {
           'role': 'assistant',
           'content': [
@@ -408,7 +420,8 @@ void main() {
   test('assistant/chunk 折叠:turn/end 之后的残留游不再标记 streaming', () {
     final nodes = extractNodes([
       _in(2, 'assistant/chunk', {
-        'turn': 1, 'step': 1,
+        'turn': 1,
+        'step': 1,
         'chunk': {'type': 'text-delta', 'index': 0, 'text': '被中断的输出'},
       }),
       _in(3, 'turn/end', {'turn': 1}),
@@ -418,47 +431,49 @@ void main() {
     expect(n.streaming, isFalse);
   });
 
-  test('tool/result 嵌套形状(线上 data.message.content[].tool-result)无 view 完整渲染', () {
-    final nodes = extractNodes([
-      _in(10, 'tool/call', {
-        'turn': 1, 'step': 2,
-        'callId': 'call_x',
-        'name': 'bash',
-        'arguments': '{"command":"ls","description":"x"}',
-      }),
-      _in(11, 'tool/result', {
-        'turn': 1, 'step': 2,
-        'message': {
-          'source': {'kind': 'tool', 'callId': 'call_x'},
-          'role': 'user',
-          'content': [
-            {
-              'type': 'tool-result',
-              'toolCallId': 'call_x',
-              'content': [
-                {'type': 'text', 'text': 'file-a.txt'},
-                {'type': 'text', 'text': 'file-b.txt'},
-              ],
-              'isError': false,
-            },
-          ],
-        },
-      }),
-    ]);
-    expect(nodes, hasLength(1));
-    final tool = nodes.single as ChatNodeTool;
-    expect(tool.toolName, 'bash');
-    expect(tool.callId, 'call_x');
-    expect(tool.status, ToolStatus.success);
-    // 输出从嵌套 tool-result 块拼接;输入 JSON 字符串被解码为结构。
-    expect(tool.output, 'file-a.txt\nfile-b.txt');
-    expect(tool.input, {
-      'command': 'ls',
-      'description': 'x',
-    });
-    // bash 摘要取 command 字段。
-    expect(tool.summary, 'ls');
-  });
+  test(
+    'tool/result 嵌套形状(线上 data.message.content[].tool-result)无 view 完整渲染',
+    () {
+      final nodes = extractNodes([
+        _in(10, 'tool/call', {
+          'turn': 1,
+          'step': 2,
+          'callId': 'call_x',
+          'name': 'bash',
+          'arguments': '{"command":"ls","description":"x"}',
+        }),
+        _in(11, 'tool/result', {
+          'turn': 1,
+          'step': 2,
+          'message': {
+            'source': {'kind': 'tool', 'callId': 'call_x'},
+            'role': 'user',
+            'content': [
+              {
+                'type': 'tool-result',
+                'toolCallId': 'call_x',
+                'content': [
+                  {'type': 'text', 'text': 'file-a.txt'},
+                  {'type': 'text', 'text': 'file-b.txt'},
+                ],
+                'isError': false,
+              },
+            ],
+          },
+        }),
+      ]);
+      expect(nodes, hasLength(1));
+      final tool = nodes.single as ChatNodeTool;
+      expect(tool.toolName, 'bash');
+      expect(tool.callId, 'call_x');
+      expect(tool.status, ToolStatus.success);
+      // 输出从嵌套 tool-result 块拼接;输入 JSON 字符串被解码为结构。
+      expect(tool.output, 'file-a.txt\nfile-b.txt');
+      expect(tool.input, {'command': 'ls', 'description': 'x'});
+      // bash 摘要取 command 字段。
+      expect(tool.summary, 'ls');
+    },
+  );
 
   test('tool/result isError=true → 失败卡 + 错误文本取输出', () {
     final nodes = extractNodes([
@@ -527,10 +542,7 @@ void main() {
         'callId': 'c9',
         'reason': 'escalate sandbox',
       }),
-      _in(41, 'approval/decided', {
-        'id': 'ap1',
-        'outcome': 'allowed-once',
-      }),
+      _in(41, 'approval/decided', {'id': 'ap1', 'outcome': 'allowed-once'}),
     ]);
     expect(nodes, isEmpty);
   });
@@ -557,10 +569,7 @@ void main() {
 
   test('tool-workflow 四事件 → 单张聚合运行卡(A7 对齐 web workflow-run)', () {
     final nodes = extractNodes([
-      _in(1, 'tool-workflow/run-start', {
-        'runId': 'r1',
-        'name': 'audit',
-      }),
+      _in(1, 'tool-workflow/run-start', {'runId': 'r1', 'name': 'audit'}),
       _in(2, 'tool-workflow/agent-start', {
         'runId': 'r1',
         'seq': 0,
@@ -579,10 +588,7 @@ void main() {
         'seq': 0,
         'outcome': 'completed',
       }),
-      _in(5, 'tool-workflow/run-end', {
-        'runId': 'r1',
-        'stopReason': 'error',
-      }),
+      _in(5, 'tool-workflow/run-end', {'runId': 'r1', 'stopReason': 'error'}),
     ]);
     expect(nodes, hasLength(1));
     final run = nodes.single as ChatNodeWorkflowRun;
@@ -621,10 +627,7 @@ void main() {
     expect(cmd.seq, 10); // 锚定 run 事件
     // 只有 run 无 done:运行中卡。
     final running = extractNodes([
-      _in(12, 'command/run', {
-        'commandId': 'cmd-2',
-        'name': 'export',
-      }),
+      _in(12, 'command/run', {'commandId': 'cmd-2', 'name': 'export'}),
     ]);
     final r2 = running.single as ChatNodeCommand;
     expect(r2.done, isFalse);
@@ -634,17 +637,22 @@ void main() {
   test('A1 轮末产出文件:修改意图 view locations 在 turn/end 结转为 Deliverables', () {
     final nodes = extractNodes([
       _in(1, 'turn/start', {'turn': 1}),
-      _in(2, 'tool/call', {
-        'name': 'edit',
-        'callId': 'c1',
-        'input': {'path': 'a.dart'},
-      }, _callView({
-        'card': 'generic',
-        'kind': 'edit',
-        'locations': [
-          {'path': 'lib/a.dart'},
-        ],
-      })),
+      _in(
+        2,
+        'tool/call',
+        {
+          'name': 'edit',
+          'callId': 'c1',
+          'input': {'path': 'a.dart'},
+        },
+        _callView({
+          'card': 'generic',
+          'kind': 'edit',
+          'locations': [
+            {'path': 'lib/a.dart'},
+          ],
+        }),
+      ),
       _in(3, 'tool/result', {
         'message': {
           'source': {'callId': 'c1'},
@@ -654,22 +662,27 @@ void main() {
               'content': [
                 {'type': 'text', 'text': 'ok'},
               ],
-            }
+            },
           ],
-        }
+        },
       }),
       // 同路径二次编辑:首见去重。
-      _in(4, 'tool/call', {
-        'name': 'edit',
-        'callId': 'c2',
-        'input': {'path': 'a.dart'},
-      }, _callView({
-        'card': 'diff',
-        'locations': [
-          {'path': 'lib/a.dart'},
-          {'path': 'lib/b.dart'},
-        ],
-      })),
+      _in(
+        4,
+        'tool/call',
+        {
+          'name': 'edit',
+          'callId': 'c2',
+          'input': {'path': 'a.dart'},
+        },
+        _callView({
+          'card': 'diff',
+          'locations': [
+            {'path': 'lib/a.dart'},
+            {'path': 'lib/b.dart'},
+          ],
+        }),
+      ),
       _in(5, 'tool/result', {
         'message': {
           'source': {'callId': 'c2'},
@@ -679,11 +692,13 @@ void main() {
               'content': [
                 {'type': 'text', 'text': 'ok'},
               ],
-            }
+            },
           ],
-        }
+        },
       }),
-      _in(6, 'turn/end', {'reason': {'kind': 'completed'}}),
+      _in(6, 'turn/end', {
+        'reason': {'kind': 'completed'},
+      }),
     ]);
     final deliverables = nodes.whereType<ChatNodeDeliverables>().single;
     expect(deliverables.paths, ['lib/a.dart', 'lib/b.dart']);
@@ -693,17 +708,22 @@ void main() {
   test('A1 失败调用的产出不计入;读类调用无产出', () {
     final nodes = extractNodes([
       _in(1, 'turn/start', {'turn': 1}),
-      _in(2, 'tool/call', {
-        'name': 'edit',
-        'callId': 'c1',
-        'input': {'path': 'a.dart'},
-      }, _callView({
-        'card': 'generic',
-        'kind': 'edit',
-        'locations': [
-          {'path': 'lib/failed.dart'},
-        ],
-      })),
+      _in(
+        2,
+        'tool/call',
+        {
+          'name': 'edit',
+          'callId': 'c1',
+          'input': {'path': 'a.dart'},
+        },
+        _callView({
+          'card': 'generic',
+          'kind': 'edit',
+          'locations': [
+            {'path': 'lib/failed.dart'},
+          ],
+        }),
+      ),
       _in(3, 'tool/result', {
         'message': {
           'source': {'callId': 'c1'},
@@ -714,11 +734,13 @@ void main() {
               'content': [
                 {'type': 'text', 'text': 'boom'},
               ],
-            }
+            },
           ],
-        }
+        },
       }),
-      _in(4, 'turn/end', {'reason': {'kind': 'completed'}}),
+      _in(4, 'turn/end', {
+        'reason': {'kind': 'completed'},
+      }),
     ]);
     expect(nodes.whereType<ChatNodeDeliverables>(), isEmpty);
   });
@@ -729,7 +751,12 @@ void main() {
         'content': [
           {'type': 'text', 'text': 'p'},
         ],
-        'source': {'kind': 'plugin', 'plugin': 'tool-jobs', 'form': 'notice', 'summary': 'job done'},
+        'source': {
+          'kind': 'plugin',
+          'plugin': 'tool-jobs',
+          'form': 'notice',
+          'summary': 'job done',
+        },
       }),
       _in(2, 'user/message', {
         'content': [
@@ -835,25 +862,91 @@ void main() {
     expect(users[1].steering, isFalse);
   });
 
-  test('摘要种子兜底:Map 输入无 command/path 键 → 格式化 JSON 预览(不崩溃)', () {
-    // 回归:线上 run_code 等工具的 input 是 Map 但没有 cmdKeys/pathKeys,
-    // _summarySeed 曾声明 String? 却 return Map → 运行时隐式下转崩溃
-    // (type '_Map<String, dynamic>' is not a subtype of 'String?')。
+  test('摘要种子:run_code 类 Map 输入取 description(不再展示 JSON 首行 "{")', () {
+    // 回归:线上 run_code 的 input 是 {description, code},既无 cmdKeys 也无
+    // pathKeys,_summarySeed 曾把整 Map 交给 _preview 缩进 JSON → 收起副标题
+    // 首行永远是 "{"(maxLines:1 只露出它);且该分支曾因 return Map 隐式
+    // 下转崩溃(type '_Map<String, dynamic>' is not a subtype of 'String?')。
     final nodes = extractNodes([
       _in(1, 'tool/call', {
         'name': 'run_code',
         'callId': 'c1',
-        'input': {
-          'description': '列出文件',
-          'code': 'ls -la',
-        },
+        'input': {'description': '列出文件', 'code': 'ls -la'},
       }),
     ]);
     final tool = nodes.single as ChatNodeTool;
     expect(tool.toolName, 'run_code');
-    expect(tool.summary, isNotNull);
-    // 摘要是格式化 JSON 的截断预览(含键名),不再是崩溃。
-    expect(tool.summary, contains('description'));
+    expect(tool.summary, '列出文件');
+  });
+
+  test(
+    '摘要种子兜底:Map 输入无 command/description/path 键 → 取首个字符串值(不再 JSON 首行「{」)',
+    () {
+      // web deriveSummary 万能兜底:任意首个非空字符串值 —— 这里 code 值
+      // 被捞起(旧行为是整 Map 缩进 JSON,maxLines:1 只露出 "{")。
+      final nodes = extractNodes([
+        _in(1, 'tool/call', {
+          'name': 'run_code',
+          'callId': 'c1',
+          'input': {'code': 'ls -la'},
+        }),
+      ]);
+      final tool = nodes.single as ChatNodeTool;
+      expect(tool.toolName, 'run_code');
+      expect(tool.summary, 'ls -la');
+    },
+  );
+
+  test('摘要种子:未知工具(pkg_manager 类)带可读参数 → 取参数文本;空参 {} → callId', () {
+    // 用户实报:pkg_manager 收起态只显示 "{「"。web 同款输入(未知工具、
+    // 参数含冷门键)走 deriveSummary 首个字符串值兜底。
+    final nodes = extractNodes([
+      _in(1, 'tool/call', {
+        'name': 'pkg_manager',
+        'callId': 'call-pkg-1',
+        'input': {
+          'operation': 'install',
+          'packages': ['flutter_lints'],
+        },
+      }),
+      _in(2, 'tool/call', {
+        'name': 'browser_screenshot',
+        'callId': 'call-shot-2',
+        'input': <String, dynamic>{},
+      }),
+    ]);
+    final pkg = nodes[0] as ChatNodeTool;
+    expect(pkg.summary, 'install');
+    final shot = nodes[1] as ChatNodeTool;
+    // 空参:web `argsRaw === '' ? block.callId` —— callId 站进摘要位。
+    expect(shot.summary, 'call-shot-2');
+  });
+
+  test('摘要种子:queries 数组 → 前 3 项逗号连接;对象数组浅兜底取首项字符串字段', () {
+    final nodes = extractNodes([
+      _in(1, 'tool/call', {
+        'name': 'web_search',
+        'callId': 'c1',
+        'input': {
+          'queries': ['a 检索', 'b 检索', 'c 检索', 'd 检索'],
+        },
+      }),
+      _in(2, 'tool/call', {
+        'name': 'ask_user_question',
+        'callId': 'c2',
+        'input': {
+          'questions': [
+            {'id': 'q1', 'header': '方向', 'question': '主角的专业定哪个?'},
+          ],
+        },
+      }),
+    ]);
+    final search = nodes[0] as ChatNodeTool;
+    expect(search.summary, 'a 检索, b 检索, c 检索');
+    final ask = nodes[1] as ChatNodeTool;
+    // question 键本身未列入专属表时,浅兜底取对象内首个字符串字段(id)。
+    expect(ask.summary, isNotNull);
+    expect(ask.summary, isNot('{'));
   });
 
   test('乱序输入 → seq 升序输出;两次提取一致(纯函数可重放)', () {
@@ -890,10 +983,10 @@ void main() {
     expect(texts, ['A', 'B', 'E']);
   });
 
-// ---------------------------------------------------------------------------
-// 中断/异常落点(0.1.0-rc.6 权威形状:dsh-session TurnEndReasonMap +
-// dsh-agent-loop appendSkippedToolCall + interruptedTurnClosers 崩溃修复)
-// ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // 中断/异常落点(0.1.0-rc.6 权威形状:dsh-session TurnEndReasonMap +
+  // dsh-agent-loop appendSkippedToolCall + interruptedTurnClosers 崩溃修复)
+  // ---------------------------------------------------------------------------
 
   /// 线上合成 tool/result 的权威形状:message.content[].tool-result +
   /// 顶层 data.error = {name, code}(无 message 字段)。
@@ -919,13 +1012,21 @@ void main() {
   test('取消未派发调用:ABORTED_BEFORE_DISPATCH → 中断卡,不显示红错误框', () {
     final nodes = extractNodes([
       _in(4, 'tool/call', {
-        'turn': 1, 'step': 1,
-        'name': 'bash', 'callId': 'c1',
+        'turn': 1,
+        'step': 1,
+        'name': 'bash',
+        'callId': 'c1',
         'arguments': '{"command":"sleep 10"}',
       }),
-      _in(5, 'tool/result', abortResult(
-        'c1', 'ABORTED_BEFORE_DISPATCH', 'Error: tool call aborted before dispatch',
-      )),
+      _in(
+        5,
+        'tool/result',
+        abortResult(
+          'c1',
+          'ABORTED_BEFORE_DISPATCH',
+          'Error: tool call aborted before dispatch',
+        ),
+      ),
     ]);
     expect(nodes, hasLength(1));
     final tool = nodes.single as ChatNodeTool;
@@ -936,7 +1037,11 @@ void main() {
   });
 
   test('已派发被中断:ABORTED → 中断卡;崩溃修复 code 同样判中断', () {
-    for (final code in ['ABORTED', 'TOOL_OUTCOME_UNKNOWN', 'TOOL_NOT_STARTED']) {
+    for (final code in [
+      'ABORTED',
+      'TOOL_OUTCOME_UNKNOWN',
+      'TOOL_NOT_STARTED',
+    ]) {
       final nodes = extractNodes([
         _in(4, 'tool/call', {'name': 'bash', 'callId': 'c1'}),
         _in(5, 'tool/result', abortResult('c1', code, 'unknown outcome')),
@@ -979,8 +1084,10 @@ void main() {
         ],
       }),
       _in(3, 'tool/call', {
-        'turn': 1, 'step': 1,
-        'name': 'bash', 'callId': 'c1',
+        'turn': 1,
+        'step': 1,
+        'name': 'bash',
+        'callId': 'c1',
         'arguments': '{"command":"sleep 100"}',
       }),
       _in(4, 'turn/end', {
@@ -1006,13 +1113,17 @@ void main() {
   test('step/end 精确结算同 (turn,step) 的运行卡;其他 step 不受影响', () {
     final nodes = extractNodes([
       _in(3, 'tool/call', {
-        'turn': 1, 'step': 1,
-        'name': 'read', 'callId': 'cA',
+        'turn': 1,
+        'step': 1,
+        'name': 'read',
+        'callId': 'cA',
       }),
       _in(4, 'step/end', {'turn': 1, 'step': 1}),
       _in(5, 'tool/call', {
-        'turn': 1, 'step': 2,
-        'name': 'bash', 'callId': 'cB',
+        'turn': 1,
+        'step': 2,
+        'name': 'bash',
+        'callId': 'cB',
       }),
       _in(6, 'step/end', {'turn': 2, 'step': 1}), // 别的 turn 边界
     ]);
@@ -1029,8 +1140,16 @@ void main() {
   test('结算后的真实结果不再重复占卡(pending 已消耗)', () {
     // 极端乱序:结算后同 callId 的迟到 result 只能成独立卡,不覆盖。
     final nodes = extractNodes([
-      _in(3, 'tool/call', {'turn': 1, 'step': 1, 'name': 'bash', 'callId': 'c1'}),
-      _in(4, 'turn/end', {'turn': 1, 'reason': {'kind': 'aborted'}}),
+      _in(3, 'tool/call', {
+        'turn': 1,
+        'step': 1,
+        'name': 'bash',
+        'callId': 'c1',
+      }),
+      _in(4, 'turn/end', {
+        'turn': 1,
+        'reason': {'kind': 'aborted'},
+      }),
       _in(5, 'tool/result', {'callId': 'c1', 'output': 'late'}),
     ]);
     expect(nodes, hasLength(3));
@@ -1075,33 +1194,50 @@ void main() {
     expect((unknown.single as ChatNodeError).message, 'boom');
   });
 
-  test('turn/end reason=max-tokens / interrupted → 各一行提示;completed/blocked 不占位', () {
-    final maxTokens = extractNodes([
-      _in(4, 'turn/end', {
-        'turn': 1,
-        'reason': {'kind': 'max-tokens'},
-      }),
-    ]);
-    final mt = maxTokens.single as ChatNodeNotice;
-    expect(mt.title, '输出已达长度上限');
-
-    final crashed = extractNodes([
-      _in(5, 'turn/end', {
-        'turn': 1,
-        'reason': {'kind': 'interrupted'},
-      }),
-    ]);
-    final cr = crashed.single as ChatNodeNotice;
-    expect(cr.title, '会话异常中断');
-    expect(cr.icon, 'warning');
-
-    for (final kind in ['completed', 'blocked']) {
-      final quiet = extractNodes([
-        _in(6, 'turn/end', {'turn': 1, 'reason': {'kind': kind}}),
+  test(
+    'turn/end reason=max-tokens / interrupted → 各一行提示;completed/blocked 不占位',
+    () {
+      final maxTokens = extractNodes([
+        _in(4, 'turn/end', {
+          'turn': 1,
+          'reason': {'kind': 'max-tokens'},
+        }),
       ]);
-      expect(quiet, isEmpty, reason: kind);
-    }
-  });
+      final mt = maxTokens.single as ChatNodeNotice;
+      expect(mt.title, '输出已达长度上限');
+
+      final crashed = extractNodes([
+        _in(5, 'turn/end', {
+          'turn': 1,
+          'reason': {'kind': 'interrupted'},
+        }),
+      ]);
+      final cr = crashed.single as ChatNodeNotice;
+      expect(cr.title, '会话异常中断');
+      expect(cr.icon, 'warning');
+
+      for (final kind in ['completed', 'blocked']) {
+        final quiet = extractNodes([
+          _in(6, 'turn/end', {
+            'turn': 1,
+            'reason': {'kind': kind},
+          }),
+        ]);
+        expect(quiet, isEmpty, reason: kind);
+      }
+
+      // forked = 分叉种子在切割点合成的闭合(dsh-session types.ts:
+      // 「Only fork seeds carry this marker — the loop never emits it」),
+      // 宿主侧源会话从未中断;web turn-error.ts 同样不给 forked 失败行。
+      final forked = extractNodes([
+        _in(7, 'turn/end', {
+          'turn': 1,
+          'reason': {'kind': 'forked'},
+        }),
+      ]);
+      expect(forked, isEmpty, reason: 'forked 不占位(用户实报「会话异常中断」误报源)');
+    },
+  );
 
   test('aborted 终止原因变体:parent / hook(带 reason)/ 缺 reason', () {
     String? detailOf(Map<String, dynamic> reason) {
@@ -1110,8 +1246,12 @@ void main() {
       ]);
       return (nodes.single as ChatNodeNotice).detail;
     }
+
     expect(
-      detailOf({'kind': 'aborted', 'reason': {'kind': 'parent'}}),
+      detailOf({
+        'kind': 'aborted',
+        'reason': {'kind': 'parent'},
+      }),
       '父级会话停止',
     );
     expect(

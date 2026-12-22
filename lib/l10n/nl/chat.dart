@@ -53,8 +53,7 @@ class ChatNl implements ChatL10n {
   @override
   String get collapseSidebarTooltip => 'Zijbalk inklappen';
   @override
-  String get newSessionHereTooltip =>
-      'Nieuwe sessie (huidige werkruimte)';
+  String get newSessionHereTooltip => 'Nieuwe sessie (huidige werkruimte)';
   @override
   String get newWorkspaceTooltip => 'Nieuwe werkruimte';
   @override
@@ -148,14 +147,13 @@ class ChatNl implements ChatL10n {
 
   // ── 空态引导 ──
   @override
-  String get emptyHeroImageLabel =>
-      'Illustratie van de DshAPP-werkbank';
+  String get emptyHeroImageLabel => 'Illustratie van de DshAPP-werkbank';
   @override
   String get readyToStartTitle => 'Klaar om te beginnen?';
   @override
   String get emptyConversationGuide =>
       'Kies een sessie of maak er een aan via de zijbalk.\n'
-          'Beschrijf een doel, plak code of gebruik een /-commando.';
+      'Beschrijf een doel, plak code of gebruik een /-commando.';
   @override
   String get hintPillCode => 'Samenwerken aan code';
   @override
@@ -185,15 +183,13 @@ class ChatNl implements ChatL10n {
   @override
   String get switchingNow => 'Bezig met wisselen';
   @override
-  String get noWorkModesAvailable =>
-      'Geen werkmodi beschikbaar op deze host';
+  String get noWorkModesAvailable => 'Geen werkmodi beschikbaar op deze host';
   @override
   String get defaultLabel => 'Standaard';
   @override
   String get standardModeLabel => 'Normaal';
   @override
-  String get modelCommandDescription =>
-      'Model voor deze sessie wisselen';
+  String get modelCommandDescription => 'Model voor deze sessie wisselen';
   @override
   String presetCatalogLoadFailed(String detail) =>
       'Presetcatalogus laden mislukt: $detail';
@@ -210,15 +206,13 @@ class ChatNl implements ChatL10n {
   @override
   String get permissionFullAccess => 'Volledige toegang';
   @override
-  String get confirmFullAccessTitle =>
-      'Volledige toegang inschakelen?';
+  String get confirmFullAccessTitle => 'Volledige toegang inschakelen?';
   @override
   String get fullAccessWarningBody =>
       '“Volledige toegang” (danger-full-access) geeft hulpmiddelen onbeperkte '
-          'machtigingen voor het bestandssysteem en het uitvoeren van opdrachten.';
+      'machtigingen voor het bestandssysteem en het uitvoeren van opdrachten.';
   @override
-  String get riskAcceptContinue =>
-      'Ik begrijp het risico, doorgaan';
+  String get riskAcceptContinue => 'Ik begrijp het risico, doorgaan';
 
   // ── goal 面板 dock 与标题栏 ──
   @override
@@ -228,8 +222,7 @@ class ChatNl implements ChatL10n {
   @override
   String get objectiveHint => 'Omschrijving van het doel';
   @override
-  String goalOperationFailed(Object error) =>
-      'Doelactie mislukt: $error';
+  String goalOperationFailed(Object error) => 'Doelactie mislukt: $error';
   @override
   String get trajectoryTooltip => 'Traject';
   @override
@@ -237,7 +230,7 @@ class ChatNl implements ChatL10n {
   @override
   String commandDirectoryNotReady(String name) =>
       'Commandocatalogus nog niet gereed; kan /$name niet interpreteren, '
-          'probeer het zo dadelijk opnieuw';
+      'probeer het zo dadelijk opnieuw';
   @override
   String commandExecuteFailed(Object error) =>
       'Uitvoeren van opdracht mislukt: $error';
@@ -278,8 +271,7 @@ class ChatNl implements ChatL10n {
   @override
   String get copyFullTextTooltip => 'Alle tekst kopiëren';
   @override
-  String get forkFromHereTooltip =>
-      'Vanaf hier een nieuwe sessie afsplitsen';
+  String get forkFromHereTooltip => 'Vanaf hier een nieuwe sessie afsplitsen';
 
   // ── think 折叠块 ──
   @override
@@ -295,6 +287,42 @@ class ChatNl implements ChatL10n {
   String get thinkFullTextTitle => 'Volledige denktekst';
   @override
   String get viewFullThinkingLabel => 'Volledig denkproces bekijken';
+
+  // ── procesgroepkaart & turnbesturing (werkstappenweergave) ──
+  @override
+  String get processKindThinking => 'Denkproces';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) =>
+      count == 1 ? '1 stap' : '$count stappen';
+
+  @override
+  String turnCompletedTook(String duration) => 'Voltooid in $duration';
+
+  @override
+  String get turnCompletedLabel => 'Voltooid';
+
+  @override
+  String get turnStoppedLabel => 'Gestopt';
+
+  @override
+  String get turnFailedLabel => 'Mislukt';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '$h u',
+      if (seconds >= 60) '$m min',
+      '$s s',
+    ];
+    return parts.join(' ');
+  }
 
   // ── 工具卡 ──
   @override
@@ -385,9 +413,8 @@ class ChatNl implements ChatL10n {
   @override
   String get compactionGenericLabel => 'Comprimeren';
   @override
-  String compactionMessagesDetail(int count) => count == 1
-      ? '1 bericht gecomprimeerd'
-      : '$count berichten gecomprimeerd';
+  String compactionMessagesDetail(int count) =>
+      count == 1 ? '1 bericht gecomprimeerd' : '$count berichten gecomprimeerd';
 
   // ── 重试/错误内联细行 ──
   @override
@@ -440,8 +467,7 @@ class ChatNl implements ChatL10n {
   @override
   String get ratingFailed => 'Beoordeling mislukt';
   @override
-  String get ratingWithdrawFailed =>
-      'Terugtrekken van beoordeling mislukt';
+  String get ratingWithdrawFailed => 'Terugtrekken van beoordeling mislukt';
   @override
   String get rateBeforeNoteError =>
       'Kies eerst 👍/👎 voordat u een notitie opslaat';
@@ -454,11 +480,9 @@ class ChatNl implements ChatL10n {
   @override
   String get feedbackNoteSheetTitle => 'Notitie bij berichtfeedback';
   @override
-  String get currentRatingPositive =>
-      'Huidige beoordeling: 👍 Behulpzaam';
+  String get currentRatingPositive => 'Huidige beoordeling: 👍 Behulpzaam';
   @override
-  String get currentRatingNegative =>
-      'Huidige beoordeling: 👎 Niet behulpzaam';
+  String get currentRatingNegative => 'Huidige beoordeling: 👎 Niet behulpzaam';
   @override
   String get noteFieldHint => 'Extra notitie (optioneel)';
 
@@ -530,6 +554,24 @@ class ChatNl implements ChatL10n {
   String get linkCopiedFallback =>
       'Kan de koppeling niet openen; adres gekopieerd';
 
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) => 'Bestand laden mislukt: $error';
+  @override
+  String get fileEmptyLabel => 'Leeg bestand';
+  @override
+  String get fileCopyTooltip => 'Alles kopiëren';
+  @override
+  String get fileCopiedToast => 'Bestandsinhoud gekopieerd';
+  @override
+  String get fileReloadTooltip => 'Opnieuw laden';
+  @override
+  String get fileLoadEarlier => 'Eerder laden';
+  @override
+  String get fileLoadMore => 'Meer laden';
+  @override
+  String get fileEofLabel => 'Einde van bestand';
+
   // ── 图片拾取 ──
   @override
   String imagePickerOpenFailed(Object error) =>
@@ -547,6 +589,39 @@ class ChatNl implements ChatL10n {
   String actionFailed(Object error) => 'Bewerking mislukt: $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Eerdere berichten laden mislukt: $error';
+  String loadOlderFailed(Object error) =>
+      'Eerdere berichten laden mislukt: $error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Berichten selecteren';
+  @override
+  String selectedCount(int count) => '$count geselecteerd';
+  @override
+  String get copySelectedTooltip => 'Selectie kopiëren';
+  @override
+  String copySelectedDone(int count) =>
+      count == 1 ? '1 bericht gekopieerd' : '$count berichten gekopieerd';
+  @override
+  String get copySelectedEmpty => 'Niets om te kopiëren';
+  @override
+  String get cancelSelectionTooltip => 'Selectie beëindigen';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'Meer acties';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Context $percent% gebruikt';
+  @override
+  String get contextDetailTitle => 'Contextgebruik';
+  @override
+  String get contextSystemLabel => 'Systeemprompt';
+  @override
+  String get contextToolsLabel => 'Hulpmiddelen';
+  @override
+  String get contextMessagesLabel => 'Berichten';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

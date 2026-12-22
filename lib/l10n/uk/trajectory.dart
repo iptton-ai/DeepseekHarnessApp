@@ -63,8 +63,7 @@ class TrajectoryUk implements TrajectoryL10n {
   String get statusEnded => 'Завершено';
 
   @override
-  String rowCount(int rows) =>
-      '$rows ${_p(rows, 'рядок', 'рядки', 'рядків')}';
+  String rowCount(int rows) => '$rows ${_p(rows, 'рядок', 'рядки', 'рядків')}';
 
   @override
   String betweenEvents(int count) => 'Події поза ходами ($count)';
@@ -72,8 +71,8 @@ class TrajectoryUk implements TrajectoryL10n {
   @override
   String jsonTruncated(int chars) =>
       '…(обрізано, всього $chars '
-          '${_p(chars, 'символ', 'символи', 'символів')}; повний JSON — '
-          'кнопкою «Копіювати все»)';
+      '${_p(chars, 'символ', 'символи', 'символів')}; повний JSON — '
+      'кнопкою «Копіювати все»)';
 
   @override
   String get timeLabel => 'Час';
@@ -164,25 +163,23 @@ class TrajectoryUk implements TrajectoryL10n {
   @override
   String get errSteerUnavailable =>
       'Неможливо втрутитися: поточний хід завершено або сесія не приймає '
-          'втручань (steer-unavailable)';
+      'втручань (steer-unavailable)';
 
   @override
-  String get errAgentBusy =>
-      'Сесія зайнята; спробуйте пізніше (agent-busy)';
+  String get errAgentBusy => 'Сесія зайнята; спробуйте пізніше (agent-busy)';
 
   @override
   String get errUnknownCommand =>
       'Невідома команда: підтримуються лише команди з каталогу '
-          '(unknown-command)';
+      '(unknown-command)';
 
   @override
-  String get errCommandError =>
-      'Не вдалося виконати команду (command-error)';
+  String get errCommandError => 'Не вдалося виконати команду (command-error)';
 
   @override
   String get errModelUnavailable =>
       'Поточна модель недоступна для маршрутизації; надіслання неможливе '
-          '(model-unavailable)';
+      '(model-unavailable)';
 
   @override
   String get errSessionNotFound =>
@@ -191,19 +188,17 @@ class TrajectoryUk implements TrajectoryL10n {
   @override
   String get errQueueItemNotFound =>
       'Елемент черги не знайдено; можливо, уже оброблено '
-          '(queue-item-not-found)';
+      '(queue-item-not-found)';
 
   @override
   String get errCancelled => 'Операцію скасовано (cancelled)';
 
   @override
-  String get errInternal =>
-      'Внутрішня помилка; спробуйте пізніше (internal)';
+  String get errInternal => 'Внутрішня помилка; спробуйте пізніше (internal)';
 
   @override
   String get errSendFailedFallback => 'Не вдалося надіслати';
 
   @override
-  String errSendFailedCode(String code) =>
-      'Не вдалося надіслати ($code)';
+  String errSendFailedCode(String code) => 'Не вдалося надіслати ($code)';
 }

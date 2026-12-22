@@ -5,15 +5,23 @@
 // - TeamEntryButton:会话标题行动作簇入口(证据驱动可见性:phase
 //   ready/error 才渲染;missing = 宿主未装 experimental profile,零渲染);
 //   徽标 = 运行中成员数。initState 即 setFocus(探测 + 触发器绑定)。
-// - showTeamPanel:底部弹层。成员区(Lead + teammates;teammate 行可点开
-//   其 transcript,复用 SubagentTranscriptPage)+ 任务板区(状态 chip +
-//   owner/阻塞/范围警告行;主动作 = 领取/完成/重开,次动作收溢出菜单:
-//   编辑/改派/删除)+ 内联新建表单。
+// - showTeamPanelSheet:底部弹层。成员区(Lead + teammates;teammate 行可点开
+//   其 transcript,复用 SubagentTranscriptPage)+ 任务板区(只读:状态 chip +
+//   owner/阻塞/范围警告行)。dsh 0.1.7-alpha.2 起 agentTeams/createTask|
+//   updateTask 从 Remote API 退役(任务由 agent 在 Lead log 创建/流转),
+//   面板对齐 web 改只读;新建/领取/完成/重开/编辑/改派/删除全部移除。
 // - 刷新:头部手动刷新 + store 的事件触发自动重拉(team/* 日志事件)。
+// - 模式开关(dsh 0.3.0,web client-ui-agent-team TeamModeToggle/Pane 对齐):
+//   投影带显式 enabled 键的宿主在面板顶部出「开启智能体团队协作」开关
+//   (agentTeams/setEnabled);关闭态下任务板让位给「已关闭」占位(web
+//   teamActivities 对 !enabled 返回空)。对话已开始的会话(modelSelection.
+//   lastUsed ≠ null)关闭前弹确认框(web TeamDisableConfirmation 同款:
+//   停止共享任务工具与协调指令 + 缓存/token 警告)。子会话不出开关
+//   (store 侧 modeToggleAvailable 已判定)。保存失败内联报错 + 可重试
+//   (开关仍在,失败不静默)。
+// - failure(任务记录无效)以 attention 行呈现(web teamActivities 同款)。
 //
-// 移动端语义注记:面板以 root 会话身份调用 updateTask = Lead 权威
-// (web leadSessionId 同款);CAS 冲突(team-task-conflict)由 store 重拉
-// 权威快照,这里只提示。无 spawn/interrupt:宿主未暴露远程端点,绝不伪造。
+// 移动端语义注记:无 spawn/interrupt:宿主未暴露远程端点,绝不伪造。
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -80,8 +88,7 @@ class _TeamEntryButtonState extends State<TeamEntryButton> {
   @override
   Widget build(BuildContext context) {
     // 快照必须属于当前会话的团队(root 相同),换会话瞬间不串门显示。
-    final root = widget.store.rootOf(widget.sessionId);
-    if (!_snap.entryVisible || _snap.rootSessionId != root) {
+    if (!teamEntryVisible(widget.store, widget.sessionId)) {
       return const SizedBox.shrink();
     }
     final running = _snap.runningCount;
@@ -90,7 +97,7 @@ class _TeamEntryButtonState extends State<TeamEntryButton> {
       tooltip: running > 0
           ? '${tr.team.teamTitle} · ${tr.team.memberStatus("running")} $running'
           : tr.team.teamTitle,
-      onPressed: () => showTeamPanel(
+      onPressed: () => showTeamPanelSheet(
         context,
         store: widget.store,
         sessionId: widget.sessionId,
@@ -107,8 +114,18 @@ class _TeamEntryButtonState extends State<TeamEntryButton> {
 
 // ── 弹层面板 ─────────────────────────────────────────────────────────────
 
+/// 「团队」入口证据:快照属于该会话的团队 root 且入口可见(宿主未装
+/// experimental profile → entryVisible false)。
+///
+/// 入口按钮与标题栏「更多」弹层的团队行**共用这一判定** —— 两处可见性
+/// 必须同源,否则会出现「按钮没有、弹层里有」的错位。
+bool teamEntryVisible(TeamStoreView store, String sessionId) {
+  final snap = store.snapshot;
+  return snap.entryVisible && snap.rootSessionId == store.rootOf(sessionId);
+}
+
 /// 打开团队面板(底部弹层,约 82% 视口高;内容自滚)。
-Future<void> showTeamPanel(
+Future<void> showTeamPanelSheet(
   BuildContext context, {
   required TeamStoreView store,
   required String sessionId,
@@ -148,14 +165,8 @@ class _TeamPanelBody extends StatefulWidget {
 class _TeamPanelBodyState extends State<_TeamPanelBody> {
   StreamSubscription<TeamSnapshot>? _sub;
   TeamSnapshot _snap = const TeamSnapshot();
-  bool _formOpen = false;
-
-  // 新建表单控制器(弹层生命周期内复用)。
-  final _subjectCtrl = TextEditingController();
-  final _descriptionCtrl = TextEditingController();
-  final _blockersCtrl = TextEditingController();
-  final _scopesCtrl = TextEditingController();
-  final Set<String> _busy = {};
+  bool _pending = false;
+  String? _modeError;
 
   @override
   void initState() {
@@ -174,190 +185,7 @@ class _TeamPanelBodyState extends State<_TeamPanelBody> {
   @override
   void dispose() {
     _sub?.cancel();
-    _subjectCtrl.dispose();
-    _descriptionCtrl.dispose();
-    _blockersCtrl.dispose();
-    _scopesCtrl.dispose();
     super.dispose();
-  }
-
-  void _toast(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  List<String> _items(String value) => value
-      .split(',')
-      .map((s) => s.trim())
-      .where((s) => s.isNotEmpty)
-      .toList();
-
-  Future<void> _runAction(
-      String busyKey, Future<TeamActionResult> Function() action,
-      {String? conflictToast}) async {
-    if (_busy.contains(busyKey)) return;
-    setState(() => _busy.add(busyKey));
-    try {
-      final result = await action();
-      if (!result.ok) {
-        _toast(conflictToast != null && result.conflict
-            ? conflictToast
-            : (result.message ?? tr.team.rejectedFallback));
-      }
-    } finally {
-      if (mounted) setState(() => _busy.remove(busyKey));
-    }
-  }
-
-  Future<void> _submitCreate() async {
-    final subject = _subjectCtrl.text.trim();
-    if (subject.isEmpty) {
-      _toast(tr.team.subjectRequired);
-      return;
-    }
-    await _runAction('create', () => widget.store.createTask(
-          subject: subject,
-          description: _descriptionCtrl.text.trim(),
-          blockedBy: _items(_blockersCtrl.text),
-          writeScopes: _items(_scopesCtrl.text),
-        ));
-    if (!mounted) return;
-    // 成功与否都收起表单(失败 toast 已提示;重开重填成本低于半成品表单)。
-    setState(() {
-      _formOpen = false;
-      _subjectCtrl.clear();
-      _descriptionCtrl.clear();
-      _blockersCtrl.clear();
-      _scopesCtrl.clear();
-    });
-  }
-
-  Future<void> _confirmDelete(TeamTask task) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr.team.deleteTaskTitle),
-        content: Text(tr.team.deleteTaskBody(task.subject)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(tr.team.cancelAction),
-          ),
-          FilledButton(
-            key: ValueKey('team-delete-confirm-${task.id}'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(tr.team.deleteAction),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await _runAction(
-      'task-${task.id}',
-      () => widget.store.updateTask(
-        task.id,
-        expectedRevision: task.revision,
-        action: 'delete',
-      ),
-      conflictToast: tr.team.conflictToast,
-    );
-  }
-
-  Future<void> _editTask(TeamTask task) async {
-    final subjectCtrl = TextEditingController(text: task.subject);
-    final descriptionCtrl = TextEditingController(text: task.description);
-    final scopesCtrl = TextEditingController(text: task.writeScopes.join(', '));
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr.team.editTaskTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: subjectCtrl,
-                decoration: InputDecoration(labelText: tr.team.subjectLabel),
-              ),
-              TextField(
-                controller: descriptionCtrl,
-                decoration:
-                    InputDecoration(labelText: tr.team.descriptionLabel),
-                maxLines: 3,
-              ),
-              TextField(
-                controller: scopesCtrl,
-                decoration: InputDecoration(labelText: tr.team.scopesLabel),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(tr.team.cancelAction),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(tr.team.saveAction),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final subject = subjectCtrl.text.trim();
-    final description = descriptionCtrl.text.trim();
-    final scopes = _items(scopesCtrl.text);
-    if (subject.isEmpty) {
-      _toast(tr.team.subjectRequired);
-      return;
-    }
-    await _runAction(
-      'task-${task.id}',
-      () => widget.store.updateTask(
-        task.id,
-        expectedRevision: task.revision,
-        action: 'edit',
-        // 空字段不随包(宿主 requiredText 拒绝空串)。
-        subject: subject,
-        description: description.isEmpty ? null : description,
-        writeScopes: scopes,
-      ),
-      conflictToast: tr.team.conflictToast,
-    );
-  }
-
-  Future<void> _reassignTask(TeamTask task) async {
-    final names = <String?>[
-      for (final m in _snap.members) m.name,
-      null, // 取消负责人。
-    ];
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(tr.team.reassignTitle),
-        children: [
-          for (final name in names)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop(name ?? ''),
-              child: Text(name ?? tr.team.unassignAction),
-            ),
-        ],
-      ),
-    );
-    if (selected == null) return;
-    await _runAction(
-      'task-${task.id}',
-      () => widget.store.updateTask(
-        task.id,
-        expectedRevision: task.revision,
-        action: 'reassign',
-        owner: selected,
-      ),
-      conflictToast: tr.team.conflictToast,
-    );
   }
 
   void _openTeammate(TeamMember member) {
@@ -379,11 +207,69 @@ class _TeamPanelBodyState extends State<_TeamPanelBody> {
     ));
   }
 
+  /// 模式开关变更:关闭且对话已开始 → 先确认(web 同款);写操作失败
+  /// 内联报错(弹层盖住根 Scaffold 的 SnackBar 位,内联才可见)。
+  Future<void> _onModeChanged(bool enabled) async {
+    if (_pending) return;
+    setState(() => _modeError = null);
+    if (!enabled && widget.store.conversationStarted) {
+      final confirmed = await _confirmDisable(context);
+      if (!confirmed || !mounted) return;
+    }
+    setState(() => _pending = true);
+    try {
+      await widget.store.setEnabled(enabled);
+      if (mounted) setState(() => _modeError = null);
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() => _modeError = tr.team.modeSaveFailed(e.toString()));
+      }
+    } finally {
+      if (mounted) setState(() => _pending = false);
+    }
+  }
+
+  Future<bool> _confirmDisable(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('team-disable-confirm'),
+        icon: Icon(Icons.warning_amber_outlined,
+            color: Theme.of(dialogContext).colorScheme.error),
+        title: Text(tr.team.disableTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr.team.disableDescription),
+            const SizedBox(height: 8),
+            Text(tr.team.disableWarning),
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('team-disable-cancel'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr.team.cancelAction),
+          ),
+          FilledButton(
+            key: const ValueKey('team-disable-ok'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr.team.disableConfirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final members = _snap.members;
     final tasks = _snap.tasks;
+    final showMode = _snap.ready && _snap.modeToggleAvailable;
+    final showTasks = _snap.ready && _snap.enabled;
 
     return Column(
       children: [
@@ -396,8 +282,17 @@ class _TeamPanelBodyState extends State<_TeamPanelBody> {
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w700)),
               ),
+              if (showMode) ...[
+                _modeChip(context),
+                const SizedBox(width: 8),
+              ],
+              // 0.3.0 形状无 members(成员浏览归子代理导航)→ 只显任务数。
               Text(
-                '${members.length} · ${tasks.length}',
+                showTasks
+                    ? (members.isNotEmpty
+                        ? '${members.length} · ${tasks.length}'
+                        : '${tasks.length}')
+                    : '',
                 style:
                     TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
               ),
@@ -418,23 +313,20 @@ class _TeamPanelBodyState extends State<_TeamPanelBody> {
                   children: [
                     if (_snap.phase == TeamLoadPhase.error)
                       _errorRow(context),
+                    if (showMode) _modeRow(context),
                     if (members.isNotEmpty)
                       _sectionHeader(context, tr.team.sectionMembers),
                     for (final member in members)
                       _memberRow(context, member),
-                    if (_snap.ready) ...[
+                    if (_snap.enabled && _snap.failure != null)
+                      _failureRow(context),
+                    if (showTasks) ...[
                       _sectionHeader(
                         context,
                         tr.team.sectionTasks,
-                        trailing: TextButton.icon(
-                          key: const ValueKey('team-new-task'),
-                          onPressed: () =>
-                              setState(() => _formOpen = !_formOpen),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: Text(tr.team.newTaskAction),
-                        ),
+                        // 0.1.7-alpha.2:任务板只读(任务由 agent 在 Lead log
+                        // 里创建/流转,Remote 仅 view;web 同步只读)。
                       ),
-                      if (_formOpen) _createForm(context),
                       if (tasks.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(20),
@@ -449,7 +341,8 @@ class _TeamPanelBodyState extends State<_TeamPanelBody> {
                           ),
                         ),
                       for (final task in tasks) _taskCard(context, task),
-                    ],
+                    ] else if (_snap.ready && !_snap.enabled)
+                      _disabledHint(context),
                   ],
                 ),
         ),
@@ -477,6 +370,117 @@ class _TeamPanelBodyState extends State<_TeamPanelBody> {
             child: Text(tr.team.retryAction),
           ),
         ],
+      ),
+    );
+  }
+
+  /// 标题计数旁的模式状态 chip(开启/关闭)。
+  Widget _modeChip(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final on = _snap.enabled;
+    return Container(
+      key: const ValueKey('team-mode-chip'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: on ? colors.primaryContainer : colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        on ? tr.team.modeOn : tr.team.modeOff,
+        style: TextStyle(
+          fontSize: 10,
+          color: on ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  /// 模式开关行(web RootTeamModePane 对齐:标签 + Switch + 说明)。
+  /// 保存期间开关禁用(值待权威重拉后翻转,不做乐观假翻)。
+  Widget _modeRow(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      key: const ValueKey('team-mode-row'),
+      padding: const EdgeInsets.fromLTRB(20, 8, 8, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr.team.modeLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              Switch(
+                key: const ValueKey('team-mode-switch'),
+                value: _snap.enabled,
+                // 保存期间置灰(不出无限转圈 —— pumpAndSettle 友好)。
+                onChanged: _pending ? null : _onModeChanged,
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Text(
+              tr.team.modeDescription,
+              style:
+                  TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+            ),
+          ),
+          if (_modeError != null)
+            Padding(
+              key: const ValueKey('team-mode-error'),
+              padding: const EdgeInsets.only(top: 6, right: 12),
+              child: Text(
+                _modeError!,
+                style: TextStyle(fontSize: 12, color: colors.error),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 任务记录无效(投影 failure;web teamActivities 的 attention 行)。
+  Widget _failureRow(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('team-failure'),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.errorContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, size: 16, color: colors.onErrorContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              tr.team.failureLine(_snap.failure!),
+              style: TextStyle(fontSize: 12, color: colors.onErrorContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Team 模式关闭时的任务板占位(web:关闭即无团队活动)。
+  Widget _disabledHint(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      key: const ValueKey('team-disabled-hint'),
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: Text(
+          tr.team.disabledHint,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+        ),
       ),
     );
   }
@@ -602,70 +606,8 @@ class _TeamPanelBodyState extends State<_TeamPanelBody> {
     );
   }
 
-  Widget _createForm(BuildContext context) {
-    return Padding(
-      key: const ValueKey('team-create-form'),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Column(
-        children: [
-          TextField(
-            key: const ValueKey('team-create-subject'),
-            controller: _subjectCtrl,
-            decoration: InputDecoration(labelText: tr.team.subjectLabel),
-          ),
-          TextField(
-            controller: _descriptionCtrl,
-            decoration: InputDecoration(labelText: tr.team.descriptionLabel),
-            maxLines: 2,
-          ),
-          TextField(
-            controller: _blockersCtrl,
-            decoration: InputDecoration(labelText: tr.team.blockersLabel),
-          ),
-          TextField(
-            controller: _scopesCtrl,
-            decoration: InputDecoration(labelText: tr.team.scopesLabel),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => setState(() => _formOpen = false),
-                child: Text(tr.team.cancelAction),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                key: const ValueKey('team-create-submit'),
-                onPressed: _busy.contains('create') ? null : _submitCreate,
-                child: _busy.contains('create')
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(tr.team.createAction),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _taskCard(BuildContext context, TeamTask task) {
     final colors = Theme.of(context).colorScheme;
-    final busy = _busy.contains('task-${task.id}');
-    final primary = switch (task.status) {
-      'pending' =>
-        task.ready ? (tr.team.claimAction, 'claim') : null,
-      'in_progress' => (tr.team.completeAction, 'complete'),
-      'completed' => (tr.team.reopenAction, 'reopen'),
-      _ => null,
-    };
-    final (primaryBg, primaryFg) = task.status == 'in_progress'
-        ? (colors.primaryContainer, colors.onPrimaryContainer)
-        : (colors.secondaryContainer, colors.onSecondaryContainer);
 
     return Card(
       key: ValueKey('team-task-${task.id}'),
@@ -708,8 +650,11 @@ class _TeamPanelBodyState extends State<_TeamPanelBody> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    task.ownerName != null
-                        ? tr.team.taskOwnerLine(task.ownerName!)
+                    // web 同款:ownerName ?? ownerId ?? 未分配(0.2.2-alpha.3 起
+                    // 新指派带代理名;历史记录只有会话 id —— 已分配的任务
+                    // 不能误显示成「未分配」)。
+                    (task.ownerName ?? task.ownerId) != null
+                        ? tr.team.taskOwnerLine(task.ownerName ?? task.ownerId!)
                         : tr.team.unowned,
                     style: TextStyle(
                         fontSize: 11, color: colors.onSurfaceVariant),
@@ -738,69 +683,6 @@ class _TeamPanelBodyState extends State<_TeamPanelBody> {
                   style: TextStyle(fontSize: 11, color: colors.tertiary),
                 ),
               ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                if (primary != null && !busy)
-                  FilledButton.tonal(
-                    key: ValueKey('team-task-${task.id}-${primary.$2}'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: primaryBg,
-                      foregroundColor: primaryFg,
-                    ),
-                    onPressed: () => _runAction(
-                      'task-${task.id}',
-                      () => widget.store.updateTask(
-                        task.id,
-                        expectedRevision: task.revision,
-                        action: primary.$2,
-                      ),
-                      conflictToast: tr.team.conflictToast,
-                    ),
-                    child: Text(primary.$1),
-                  ),
-                if (busy)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                const Spacer(),
-                if (!busy)
-                  PopupMenuButton<String>(
-                    key: ValueKey('team-task-menu-${task.id}'),
-                    tooltip: MaterialLocalizations.of(context)
-                        .moreButtonTooltip,
-                    onSelected: (action) {
-                      switch (action) {
-                        case 'edit':
-                          _editTask(task);
-                        case 'reassign':
-                          _reassignTask(task);
-                        case 'delete':
-                          _confirmDelete(task);
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Text(tr.team.editAction),
-                      ),
-                      PopupMenuItem(
-                        value: 'reassign',
-                        child: Text(tr.team.reassignAction),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text(tr.team.deleteAction),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
           ],
         ),
       ),

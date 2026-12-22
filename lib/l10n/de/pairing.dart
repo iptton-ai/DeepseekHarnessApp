@@ -16,8 +16,7 @@ class PairingDe implements PairingL10n {
       'Mit einem Computer verbinden, auf dem DSH läuft — Methode frei wählen';
 
   @override
-  String get scanPairRecommended =>
-      'Per QR-Code koppeln (empfohlen)';
+  String get scanPairRecommended => 'Per QR-Code koppeln (empfohlen)';
 
   @override
   String get pasteInviteRecommended =>
@@ -26,14 +25,14 @@ class PairingDe implements PairingL10n {
   @override
   String get scanInviteHint =>
       'Den QR-Code im Fenster „Mobile-Zugang“ des Mac scannen — die '
-          'Gateway-Adresse kommt mit dem Code; die unten eingetragene Adresse '
-          'wird nicht verwendet';
+      'Gateway-Adresse kommt mit dem Code; die unten eingetragene Adresse '
+      'wird nicht verwendet';
 
   @override
   String get pasteInviteHint =>
       'Den aus dem Fenster „Mobile-Zugang“ des Mac kopierten '
-          'Einladungslink einfügen — die Gateway-Adresse kommt mit der '
-          'Einladung; die unten eingetragene Adresse wird nicht verwendet';
+      'Einladungslink einfügen — die Gateway-Adresse kommt mit der '
+      'Einladung; die unten eingetragene Adresse wird nicht verwendet';
 
   @override
   String get orManualPairing => 'Oder manuell koppeln';
@@ -44,8 +43,8 @@ class PairingDe implements PairingL10n {
   @override
   String get gatewayHelper =>
       'Gateway-Adresse eintragen → Kopplungscode erzeugen → im Fenster '
-          '„Mobile-Zugang“ des Mac eingeben; auch ein bloßer 10-stelliger Code '
-          'koppelt gegen diese Adresse';
+      '„Mobile-Zugang“ des Mac eingeben; auch ein bloßer 10-stelliger Code '
+      'koppelt gegen diese Adresse';
 
   @override
   String deviceNameLabel(String name) => 'Dieses Gerät · $name';
@@ -60,8 +59,8 @@ class PairingDe implements PairingL10n {
   String invalidInvite(String origin) =>
       '$origin enthält keine gültige Kopplungseinladung'
       '(den QR-Code aus dsh web „Mobile-Zugang“ scannen; oder mit der '
-          'Systemkamera scannen, auf der Einstiegsseite „Kopieren“ antippen '
-          'und hier einfügen)';
+      'Systemkamera scannen, auf der Einstiegsseite „Kopieren“ antippen '
+      'und hier einfügen)';
 
   @override
   String get scanOrigin => 'Scaninhalt';
@@ -70,26 +69,41 @@ class PairingDe implements PairingL10n {
   String get clipboardOrigin => 'Zwischenablage-Inhalt';
 
   @override
-  String get badAddressFormat =>
-      'Ungültiges Adressformat — nur http:// oder https:// wird unterstützt';
+  String get directConnectTitle => "Direkt";
 
   @override
-  String get enterPassword => 'Bitte das Passwort eingeben';
+  String directConnectHint(String label) =>
+      'Direkt zu $label (gleiches LAN / Tailscale, ohne Relay-Gateway)';
+
+  @override
+  String get directConnectAction => "Direkt verbinden";
+
+  @override
+  String directConnectFailed(String detail) =>
+      'Direktverbindung fehlgeschlagen: $detail';
+
+  @override
+  String get badAddressFormat =>
+      'Ungültiges Adressformat — nur http:// oder https:// wird unterstützt';
 
   @override
   String pairStartFailed(String detail) =>
       'Kopplung konnte nicht gestartet werden: $detail';
 
   @override
-  String loginFailed(String detail) => 'Anmeldung fehlgeschlagen: $detail';
-
-  @override
-  String pollFailed(String message) =>
-      'Abfrage fehlgeschlagen: $message';
+  String pollFailed(String message) => 'Abfrage fehlgeschlagen: $message';
 
   @override
   String get codeAlreadyUsed =>
       'Dieser Kopplungscode wurde bereits verwendet. Bitte neu starten';
+
+  @override
+  String tokenExpiredNotice(String date) =>
+      'Dein Kopplungstoken ist am $date abgelaufen. Bitte erneut per QR-Code koppeln';
+
+  @override
+  String get tokenRejectedNotice =>
+      'Diese Kopplung ist nicht mehr gültig (Token vom Gateway abgelehnt). Bitte erneut koppeln';
 
   @override
   String get codeExpired =>
@@ -105,19 +119,18 @@ class PairingDe implements PairingL10n {
   @override
   String get waitingNoInvite =>
       'Diesen Code in dsh web „Mobile-Zugang“ auf dem Mac eingeben (oder im '
-          'Terminal pair.sh):';
+      'Terminal pair.sh):';
 
   @override
   String waitingWithInvite(String label, String authority) =>
       'Die gescannte Einladung von $label ist bereit (Gateway $authority); '
-          'der Mac nimmt automatisch an:';
+      'der Mac nimmt automatisch an:';
 
   @override
   String get codeValidDuration => '10 Minuten gültig';
 
   @override
-  String get waitingForHost =>
-      'Warten auf die Bestätigung des Computers…';
+  String get waitingForHost => 'Warten auf die Bestätigung des Computers…';
 
   @override
   String get cancelAction => 'Abbrechen';
@@ -137,13 +150,13 @@ class PairingDe implements PairingL10n {
   @override
   String get verifyMatchGuidance =>
       'Stimmen die Codes mit der Anzeige auf dem Ziel-Mac überein → auf der '
-          'betreffenden Karte das ✓-Symbol zum Bestätigen antippen';
+      'betreffenden Karte das ✓-Symbol zum Bestätigen antippen';
 
   @override
   String get verifyMismatchWarning =>
       'Es ist ein nicht übereinstimmender Code aufgetaucht → möglicherweise '
-          'eine bösartige Verbindung: Ihr Gateway-Server könnte kompromittiert '
-          'sein. Bitte nicht auswählen';
+      'eine bösartige Verbindung: Ihr Gateway-Server könnte kompromittiert '
+      'sein. Bitte nicht auswählen';
 
   @override
   String get scanMatchedBadge => 'Scan-Treffer';
@@ -159,26 +172,10 @@ class PairingDe implements PairingL10n {
   String get confirming => 'Kopplung wird bestätigt…';
 
   @override
-  String get orPasswordLogin => 'Oder mit Passwort anmelden';
+  String get switchPairedHost => 'Zu einem gekoppelten Host wechseln';
 
   @override
-  String get passwordLabel => 'Passwort';
-
-  @override
-  String get passwordHelper =>
-      'Vom Gateway-Administrator gesetztes Zugangspasswort';
-
-  @override
-  String get passwordLoginFallback =>
-      'Mit Passwort anmelden (Rückfallebene)';
-
-  @override
-  String get switchPairedHost =>
-      'Zu einem gekoppelten Host wechseln';
-
-  @override
-  String get tapToSwitchHost =>
-      'Tippen, um zu diesem Host zu wechseln';
+  String get tapToSwitchHost => 'Tippen, um zu diesem Host zu wechseln';
 
   @override
   String get generatePairingCode => 'Kopplungscode erzeugen';
@@ -204,14 +201,14 @@ class PairingDe implements PairingL10n {
   @override
   String get cameraDeniedMessage =>
       'Kameraberechtigung wurde abgelehnt.\nIn den Systemeinstellungen den '
-          'Kamerazugriff für DshAPP erlauben und erneut versuchen, oder mit der '
-          'Systemkamera scannen, auf der Einstiegsseite „Kopieren“ antippen und '
-          'hier einfügen.';
+      'Kamerazugriff für DshAPP erlauben und erneut versuchen, oder mit der '
+      'Systemkamera scannen, auf der Einstiegsseite „Kopieren“ antippen und '
+      'hier einfügen.';
 
   @override
   String cameraUnavailable(String code) =>
       'Kamera nicht verfügbar ($code).\nSie können es erneut versuchen oder '
-          'die Einladung aus der Zwischenablage einfügen.';
+      'die Einladung aus der Zwischenablage einfügen.';
 
   @override
   String get retryAction => 'Wiederholen';
@@ -221,69 +218,69 @@ class PairingDe implements PairingL10n {
   @override
   String get communityDisclaimer =>
       'Diese App ist ein Community-Build ohne direkte Verbindung zum offiziellen '
-          'DeepSeek-Harness-Projekt; sie existiert, um den mobilen Zugriff auf '
-          'DeepSeek Harness auf Hosts von HarmonyOS-Geräten aus bequem zu machen.';
+      'DeepSeek-Harness-Projekt; sie existiert, um den mobilen Zugriff auf '
+      'DeepSeek Harness auf Hosts von HarmonyOS-Geräten aus bequem zu machen.';
 
   @override
   List<String> get summaryPoints => const <String>[
-        'Ein Terminal-Steuerungswerkzeug für DeepSeek Harness (dsh), '
-            'gemacht für Programmierer',
-        'Sammelt keinerlei Daten — keine Konten, keine Werbung, keine '
-            'Statistiken, kein Tracking',
-        'Stellt selbst keine Backend- oder LLM-Dienste bereit; die Dienste '
-            'kommen vom selbst verbundenen Host',
-        'Netzwerkverbindungen starten erst nach dem Antippen von '
-            '„Zustimmen“; Verbindungsziele legen vollständig Sie fest',
-      ];
+    'Ein Terminal-Steuerungswerkzeug für DeepSeek Harness (dsh), '
+        'gemacht für Programmierer',
+    'Sammelt keinerlei Daten — keine Konten, keine Werbung, keine '
+        'Statistiken, kein Tracking',
+    'Stellt selbst keine Backend- oder LLM-Dienste bereit; die Dienste '
+        'kommen vom selbst verbundenen Host',
+    'Netzwerkverbindungen starten erst nach dem Antippen von '
+        '„Zustimmen“; Verbindungsziele legen vollständig Sie fest',
+  ];
 
   @override
   List<PolicySection> get policySections => const <PolicySection>[
-        PolicySection('1. Wie wir Informationen erfassen und verwenden', <String>[
-          'DshAPP erfasst keinerlei persönliche Informationen: kein '
-              'Kontosystem, keine Gerätekennungen, keine Analyse-/Werbe-/'
-              'Tracking-SDKs, keine Absturzberichte.',
-          'Ihre Sitzungsinhalte laufen ausschließlich zwischen Ihrem Gerät und '
-              'dem von Ihnen selbst konfigurierten Host; wir sind nicht '
-              'beteiligt und können sie nicht einsehen.',
-        ]),
-        PolicySection('2. Wie Dienste bereitgestellt werden', <String>[
-          'Diese App ist ein Terminal-Steuerungswerkzeug für das '
-              'Programmierwerkzeug DeepSeek Harness (dsh); sie stellt selbst '
-              'keinerlei Backend- oder LLM-Dienste bereit.',
-          'Alle Dienste kommen vom Backend, mit dem Sie (als Entwickler) sich '
-              'verbinden, und von DeepSeek Harness.',
-        ]),
-        PolicySection('3. Lokale Daten und Speicherung', <String>[
-          'Die App speichert nur auf diesem Gerät: Kopplungsnachweise '
-              '(Geräte-Token), Gerätenamen und Oberflächeneinstellungen; '
-              'bei Deinstallation wird alles entfernt.',
-          'Der Gerätename wird nur während Kopplung/Verbindung an Ihr eigenes '
-              'Gateway gesendet, für die Anzeige der gekoppelten Geräte auf der '
-              'Host-Seite.',
-        ]),
-        PolicySection('4. Systemberechtigungen', <String>[
-          'Netzwerkberechtigung: verbindet sich mit den von Ihnen '
-              'konfigurierten Hosts und Gateways und überträgt Sitzungen und '
-              'Steuerbefehle.',
-          'Kameraberechtigung (mobil unter Android/iOS/OHOS): ausschließlich '
-              'zum Scannen von Kopplungs-QR-Codes; keine Fotos, keine Videos. '
-              'Eine Ablehnung beeinträchtigt andere Funktionen nicht — '
-              'manuelle Eingabe oder Kopplung über die Zwischenablage bleiben '
-              'möglich. Die Desktop-Version fordert niemals Kamerazugriff an.',
-        ]),
-        PolicySection('5. Ihre Rechte', <String>[
-          'Sie können Berechtigungen jederzeit in den Systemeinstellungen '
-              'entziehen; die Deinstallation löscht sämtliche lokalen Daten. '
-              'Wenn Sie dieser Richtlinie nicht zustimmen, können Sie die App '
-              'jederzeit beenden.',
-        ]),
-        PolicySection('6. Richtlinienaktualisierungen und Kontakt', <String>[
-          'Ändert sich diese Richtlinie wesentlich, holen wir Ihre Zustimmung '
-              'in der App erneut ein.',
-          'Bei Fragen oder zur Ausübung Ihrer Datenrechte erreichen Sie uns '
-              'unter: iptton@gmail.com',
-        ]),
-      ];
+    PolicySection('1. Wie wir Informationen erfassen und verwenden', <String>[
+      'DshAPP erfasst keinerlei persönliche Informationen: kein '
+          'Kontosystem, keine Gerätekennungen, keine Analyse-/Werbe-/'
+          'Tracking-SDKs, keine Absturzberichte.',
+      'Ihre Sitzungsinhalte laufen ausschließlich zwischen Ihrem Gerät und '
+          'dem von Ihnen selbst konfigurierten Host; wir sind nicht '
+          'beteiligt und können sie nicht einsehen.',
+    ]),
+    PolicySection('2. Wie Dienste bereitgestellt werden', <String>[
+      'Diese App ist ein Terminal-Steuerungswerkzeug für das '
+          'Programmierwerkzeug DeepSeek Harness (dsh); sie stellt selbst '
+          'keinerlei Backend- oder LLM-Dienste bereit.',
+      'Alle Dienste kommen vom Backend, mit dem Sie (als Entwickler) sich '
+          'verbinden, und von DeepSeek Harness.',
+    ]),
+    PolicySection('3. Lokale Daten und Speicherung', <String>[
+      'Die App speichert nur auf diesem Gerät: Kopplungsnachweise '
+          '(Geräte-Token), Gerätenamen und Oberflächeneinstellungen; '
+          'bei Deinstallation wird alles entfernt.',
+      'Der Gerätename wird nur während Kopplung/Verbindung an Ihr eigenes '
+          'Gateway gesendet, für die Anzeige der gekoppelten Geräte auf der '
+          'Host-Seite.',
+    ]),
+    PolicySection('4. Systemberechtigungen', <String>[
+      'Netzwerkberechtigung: verbindet sich mit den von Ihnen '
+          'konfigurierten Hosts und Gateways und überträgt Sitzungen und '
+          'Steuerbefehle.',
+      'Kameraberechtigung (mobil unter Android/iOS/OHOS): ausschließlich '
+          'zum Scannen von Kopplungs-QR-Codes; keine Fotos, keine Videos. '
+          'Eine Ablehnung beeinträchtigt andere Funktionen nicht — '
+          'manuelle Eingabe oder Kopplung über die Zwischenablage bleiben '
+          'möglich. Die Desktop-Version fordert niemals Kamerazugriff an.',
+    ]),
+    PolicySection('5. Ihre Rechte', <String>[
+      'Sie können Berechtigungen jederzeit in den Systemeinstellungen '
+          'entziehen; die Deinstallation löscht sämtliche lokalen Daten. '
+          'Wenn Sie dieser Richtlinie nicht zustimmen, können Sie die App '
+          'jederzeit beenden.',
+    ]),
+    PolicySection('6. Richtlinienaktualisierungen und Kontakt', <String>[
+      'Ändert sich diese Richtlinie wesentlich, holen wir Ihre Zustimmung '
+          'in der App erneut ein.',
+      'Bei Fragen oder zur Ausübung Ihrer Datenrechte erreichen Sie uns '
+          'unter: iptton@gmail.com',
+    ]),
+  ];
 
   @override
   String get declinedDialogTitle => 'Ablehnen und beenden?';
@@ -291,8 +288,8 @@ class PairingDe implements PairingL10n {
   @override
   String get declinedDialogBody =>
       'Ohne Zustimmung zur Datenschutzrichtlinie lässt sich DshAPP nicht '
-          'nutzen. Wenn Sie Bedenken zu einzelnen Klauseln haben, tippen Sie '
-          'auf „Überlegen“, oder schreiben Sie uns eine E-Mail.';
+      'nutzen. Wenn Sie Bedenken zu einzelnen Klauseln haben, tippen Sie '
+      'auf „Überlegen“, oder schreiben Sie uns eine E-Mail.';
 
   @override
   String get declineReconsider => 'Überlegen';
@@ -316,5 +313,5 @@ class PairingDe implements PairingL10n {
   @override
   String get welcomeSubtitle =>
       'Bitte lesen Sie vor der Nutzung die Datenschutzrichtlinie und '
-          'stimmen Sie ihr zu';
+      'stimmen Sie ihr zu';
 }

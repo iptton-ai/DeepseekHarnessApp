@@ -1,6 +1,6 @@
 {
   "module": "plugin-manager",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "PluginInstallRequestId": {
       "type": "string"
@@ -24,11 +24,11 @@
           "anyOf": [
             {
               "type": "string",
-              "const": "cancelled"
+              "const": "not-running"
             },
             {
               "type": "string",
-              "const": "not-running"
+              "const": "cancelled"
             },
             {
               "type": "string",
@@ -45,14 +45,59 @@
     "pluginManager/inspect:spec": {
       "type": "string"
     },
+    "InspectOptions": {
+      "anyOf": [
+        {},
+        {
+          "type": "object",
+          "properties": {
+            "registry": {
+              "description": "The registry asked first; absent, the configured one.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
     "PluginManagerInspectArgs": {
       "type": "object",
       "properties": {
         "spec": {
           "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {},
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "description": "The registry asked first; absent, the configured one.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         }
       },
       "required": [
+        "options",
         "spec"
       ],
       "additionalProperties": false
@@ -70,11 +115,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "const": "registry"
+                  "const": "path"
                 },
                 {
                   "type": "string",
-                  "const": "path"
+                  "const": "registry"
                 },
                 {
                   "type": "string",
@@ -93,9 +138,11 @@
               "type": "string"
             },
             "description": {
+              "description": "`description` of the package manifest.",
               "type": "string"
             },
             "bundle": {
+              "description": "Whether the package declares a bundle patch; null when the spec's form does not say.",
               "anyOf": [
                 {
                   "type": "null"
@@ -109,12 +156,28 @@
                   "const": true
                 }
               ]
+            },
+            "registry": {
+              "description": "The registry that answered for a name, and for the other forms the one an install of the spec asks first.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "host": {
+              "description": "The host a git spec or a tarball URL is fetched from, which no registry stands in for.",
+              "type": "string"
             }
           },
           "required": [
             "status",
             "kind",
-            "bundle"
+            "bundle",
+            "registry"
           ],
           "additionalProperties": false
         },
@@ -129,6 +192,18 @@
               "anyOf": [
                 {
                   "type": "string",
+                  "const": "unknown"
+                },
+                {
+                  "type": "string",
+                  "const": "network"
+                },
+                {
+                  "type": "string",
+                  "const": "not-found"
+                },
+                {
+                  "type": "string",
                   "const": "invalid-spec"
                 },
                 {
@@ -137,28 +212,31 @@
                 },
                 {
                   "type": "string",
-                  "const": "not-found"
-                },
-                {
-                  "type": "string",
                   "const": "not-a-package"
                 },
                 {
                   "type": "string",
                   "const": "not-a-bundle"
-                },
-                {
-                  "type": "string",
-                  "const": "network"
-                },
-                {
-                  "type": "string",
-                  "const": "unknown"
                 }
               ]
             },
             "reason": {
+              "description": "What pnpm, the registry, or the file system said.",
               "type": "string"
+            },
+            "registries": {
+              "description": "The registries asked, in order, when the refusal came from asking them; `reason` is the last one's.",
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
             }
           },
           "required": [
@@ -182,14 +260,47 @@
             "enabled": {
               "type": "boolean"
             },
+            "saveExact": {
+              "description": "Save the resolved dependency version without a range; applies to any bundle installation.",
+              "type": "boolean"
+            },
             "requestId": {
               "type": "string"
             },
             "approvedBuilds": {
+              "description": "Explicitly allow these pending packages' scripts for this profile, then install; a name no longer pending refuses the call.",
               "type": "array",
               "items": {
                 "type": "string"
               }
+            },
+            "registry": {
+              "description": "The registry asked first; absent, the configured one. The configured fallbacks follow while a registry is unreachable or stale.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "expected": {
+              "description": "The package and manifest version the spec must install. An installation that leaves this package missing or at another version, or that adds or changes another direct dependency, is undone with its profile files and modules before its bundle loads, and fails with `unexpected-package`; one whose package declares no bundle is undone the same way and fails with `not-bundle`, and one whose bundle patches cannot load fails as an operation error.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "version"
+              ],
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -211,14 +322,47 @@
                 "enabled": {
                   "type": "boolean"
                 },
+                "saveExact": {
+                  "description": "Save the resolved dependency version without a range; applies to any bundle installation.",
+                  "type": "boolean"
+                },
                 "requestId": {
                   "type": "string"
                 },
                 "approvedBuilds": {
+                  "description": "Explicitly allow these pending packages' scripts for this profile, then install; a name no longer pending refuses the call.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
+                },
+                "registry": {
+                  "description": "The registry asked first; absent, the configured one. The configured fallbacks follow while a registry is unreachable or stale.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "expected": {
+                  "description": "The package and manifest version the spec must install. An installation that leaves this package missing or at another version, or that adds or changes another direct dependency, is undone with its profile files and modules before its bundle loads, and fails with `unexpected-package`; one whose package declares no bundle is undone the same way and fails with `not-bundle`, and one whose bundle patches cannot load fails as an operation error.",
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "version"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "additionalProperties": false
@@ -246,11 +390,11 @@
             },
             {
               "type": "string",
-              "const": "cancelled"
+              "const": "applied"
             },
             {
               "type": "string",
-              "const": "applied"
+              "const": "cancelled"
             },
             {
               "type": "string",
@@ -259,6 +403,32 @@
             {
               "type": "string",
               "const": "overridden"
+            }
+          ],
+          "description": "`cancelled` is an installation the caller stopped, its files restored."
+        },
+        "restartReason": {
+          "description": "Present with `restart-required`: why the change takes effect only at the next start.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "no-hmr"
+            },
+            {
+              "type": "string",
+              "const": "package-moved"
+            },
+            {
+              "type": "string",
+              "const": "host-module"
+            },
+            {
+              "type": "string",
+              "const": "unmanaged-plugin"
+            },
+            {
+              "type": "string",
+              "const": "module-comparison"
             }
           ]
         },
@@ -276,7 +446,8 @@
               "type": "string",
               "const": "enable"
             }
-          ]
+          ],
+          "description": "Last attempted step; successful installation can proceed to enablement."
         },
         "target": {
           "type": "string"
@@ -307,6 +478,10 @@
                 },
                 {
                   "type": "string",
+                  "const": "already-installed"
+                },
+                {
+                  "type": "string",
                   "const": "ambiguous-install"
                 },
                 {
@@ -331,12 +506,66 @@
                 },
                 {
                   "type": "string",
+                  "const": "incompatible-version"
+                },
+                {
+                  "type": "string",
+                  "const": "unsupported-platform"
+                },
+                {
+                  "type": "string",
+                  "const": "unexpected-package"
+                },
+                {
+                  "type": "string",
                   "const": "operation-error"
                 }
               ]
             },
             "diagnostic": {
               "type": "string"
+            },
+            "incompatible": {
+              "description": "Present with `incompatible-version`: the packages the running DSH version rejects.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "runtimeVersion": {
+                    "type": "string"
+                  },
+                  "requirements": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                  }
+                },
+                "required": [
+                  "name",
+                  "version",
+                  "runtimeVersion",
+                  "requirements"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "platforms": {
+              "description": "Present with `unsupported-platform`: the Host platforms the bundle supports.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": [
@@ -345,6 +574,7 @@
           "additionalProperties": false
         },
         "warnings": {
+          "description": "Pre-existing inactive entries the operation left as they were.",
           "type": "array",
           "items": {
             "type": "string"
@@ -354,7 +584,8 @@
           "type": "object",
           "properties": {
             "exitCode": {
-              "type": "number"
+              "type": "number",
+              "description": "The status the run is read as having ended with; a run the manager terminated records the coerced status 1."
             },
             "output": {
               "type": "string"
@@ -366,10 +597,15 @@
               "type": "string"
             },
             "kind": {
+              "description": "Present when the run failed: what kind of failure its exit and output describe.",
               "anyOf": [
                 {
                   "type": "string",
-                  "const": "not-found"
+                  "const": "unknown"
+                },
+                {
+                  "type": "string",
+                  "const": "timeout"
                 },
                 {
                   "type": "string",
@@ -377,15 +613,15 @@
                 },
                 {
                   "type": "string",
-                  "const": "unknown"
+                  "const": "not-found"
+                },
+                {
+                  "type": "string",
+                  "const": "integrity"
                 },
                 {
                   "type": "string",
                   "const": "pnpm-missing"
-                },
-                {
-                  "type": "string",
-                  "const": "timeout"
                 },
                 {
                   "type": "string",
@@ -402,10 +638,58 @@
                 {
                   "type": "string",
                   "const": "build-blocked"
+                }
+              ]
+            },
+            "timedOut": {
+              "description": "The run outlived its bound: the manager terminated it after it printed nothing for its silence bound, or the GitHub connection check hit its deadline. Such a run reports no exit status of its own, so `exitCode` records the status its failure is read as rather than a status the process returned.",
+              "type": "boolean"
+            },
+            "incompatible": {
+              "description": "Present when a compatibility check refused the run: the packages the running DSH version rejects.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "runtimeVersion": {
+                    "type": "string"
+                  },
+                  "requirements": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                  }
+                },
+                "required": [
+                  "name",
+                  "version",
+                  "runtimeVersion",
+                  "requirements"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unmet": {
+              "description": "Present when an `expected` check refused the run: `unexpected-package` when the run left the expected package missing or at another version, or added or changed another direct dependency; otherwise `not-bundle` when the expected package declares no bundle. The output names what the run installed.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "not-bundle"
                 },
                 {
                   "type": "string",
-                  "const": "integrity"
+                  "const": "unexpected-package"
                 }
               ]
             }
@@ -419,19 +703,53 @@
           "additionalProperties": false
         },
         "bundle": {
+          "description": "The bundle an installation added, once pnpm and the bundle check accepted it.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The installed bundle's manifest version, when declared; pnpm's `minimumReleaseAge` can make it older than the newest release.",
           "type": "string"
         },
         "pendingBuilds": {
+          "description": "Exact `allowBuilds` keys awaiting explicit script approval in the profile's pnpm settings, read after a failed run.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "approvedBuilds": {
+          "description": "Package script permissions saved before this installation attempt.",
           "type": "array",
           "items": {
             "type": "string"
           }
+        },
+        "registries": {
+          "description": "The registries the installation asked, in order; `packageResult` is the last one's run.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "failedAt": {
+          "description": "What the last failed run could not reach or get an answer from: the registry it asked, or the host a git or tarball spec is fetched from, which no registry stands in for; absent for a failure neither explains.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "registry"
+            },
+            {
+              "type": "string",
+              "const": "spec-host"
+            }
+          ]
         }
       },
       "required": [
@@ -439,6 +757,51 @@
         "application",
         "stage",
         "target"
+      ],
+      "additionalProperties": false
+    },
+    "ListBundlesOptions": {
+      "anyOf": [
+        {},
+        {
+          "type": "object",
+          "properties": {
+            "names": {
+              "description": "Package names to list; absent, every bundle. Each listed record equals its record in the full listing, other bundles' files are not read, and a name the full listing does not list is omitted.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PluginManagerListBundlesArgs": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "anyOf": [
+            {},
+            {
+              "type": "object",
+              "properties": {
+                "names": {
+                  "description": "Package names to list; absent, every bundle. Each listed record equals its record in the full listing, other bundles' files are not read, and a name the full listing does not list is omitted.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "options"
       ],
       "additionalProperties": false
     },
@@ -450,23 +813,167 @@
           "name": {
             "type": "string"
           },
+          "official": {
+            "type": "boolean",
+            "description": "Project-maintained shipped optional bundle or on-demand catalog entry, independent of installation and selection."
+          },
+          "availability": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "missing"
+              },
+              {
+                "type": "string",
+                "const": "profile"
+              },
+              {
+                "type": "string",
+                "const": "installation"
+              }
+            ],
+            "description": "Readable package location; on-demand catalog entries exclude undeclared transitive copies, and declared files may be missing."
+          },
+          "installTarget": {
+            "description": "Exact released Host version or same-checkout development link offered for an on-demand catalog entry.",
+            "type": "object",
+            "properties": {
+              "spec": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "spec",
+              "version"
+            ],
+            "additionalProperties": false
+          },
           "version": {
             "type": "string"
           },
+          "meta": {
+            "description": "Local display text with available translations or literal fallbacks, or a metadata diagnostic.",
+            "type": "object",
+            "properties": {
+              "title": {
+                "description": "Display title; omission preserves the consumer's technical-name fallback.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "en"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "description": {
+                "description": "Display introduction after locale and package-field fallback.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "en"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "icon": {
+                "description": "Base64 image data URL from a package root's manifest icon or an exported `<specifier>/icon`; render as an image, not inline markup.",
+                "type": "string"
+              },
+              "error": {
+                "description": "Unmodified local metadata diagnostic; the plugin remains manageable.",
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
           "description": {
+            "description": "Untranslated `description` of this bundle's package manifest.",
             "type": "string"
           },
-          "enabled": {
+          "listedByDefault": {
+            "description": "Default GUI visibility after package and Host checks; selected or profile-installed bundles remain manageable.",
             "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Selected in the profile manifest; a selected bundle whose layer was skipped carries the load `error`, and none of its `rows` has an `entryId`."
           },
           "installed": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether the profile declares this dependency; availability separately reports whether its files can be read."
+          },
+          "source": {
+            "description": "Present for a profile dependency the installation does not also supply: the spec `pnpm add` accepts, with local paths made absolute and the user information of an http(s) URL removed.",
+            "type": "string"
           },
           "optional": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether the installation ships the bundle for the person to switch on: named by the launcher's `OPTIONAL_BUNDLES`, held by the installation's dependencies, selected by no shipped template, and never removable."
           },
           "removable": {
             "type": "boolean"
+          },
+          "update": {
+            "description": "How `updateBundle` replaces the bundle, absent when it cannot: `registry` for a third-party profile dependency saved as a registry spec under its own name, whose newer versions `listVersions` reads; `git` for one saved as a Git spec pinned to a full commit, which updates to another commit of the same repository directory. Either needs a semver manifest version and no plugin management.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "registry"
+              },
+              {
+                "type": "string",
+                "const": "git"
+              }
+            ]
           },
           "readOnlyReason": {
             "anyOf": [
@@ -503,6 +1010,10 @@
                   },
                   {
                     "type": "string",
+                    "const": "already-installed"
+                  },
+                  {
+                    "type": "string",
                     "const": "ambiguous-install"
                   },
                   {
@@ -527,12 +1038,66 @@
                   },
                   {
                     "type": "string",
+                    "const": "incompatible-version"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unsupported-platform"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unexpected-package"
+                  },
+                  {
+                    "type": "string",
                     "const": "operation-error"
                   }
                 ]
               },
               "diagnostic": {
                 "type": "string"
+              },
+              "incompatible": {
+                "description": "Present with `incompatible-version`: the packages the running DSH version rejects.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "runtimeVersion": {
+                      "type": "string"
+                    },
+                    "requirements": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "version",
+                    "runtimeVersion",
+                    "requirements"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "platforms": {
+                "description": "Present with `unsupported-platform`: the Host platforms the bundle supports.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
@@ -546,12 +1111,96 @@
               "type": "object",
               "properties": {
                 "rowId": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The row id as the patch declares it."
                 },
                 "moduleName": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The module the row names."
+                },
+                "meta": {
+                  "description": "Local package display metadata, including rows whose bundle is disabled.",
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "Display title; omission preserves the consumer's technical-name fallback.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "en": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "en"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "description": {
+                      "description": "Display introduction after locale and package-field fallback.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "en": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "en"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "icon": {
+                      "description": "Base64 image data URL from a package root's manifest icon or an exported `<specifier>/icon`; render as an image, not inline markup.",
+                      "type": "string"
+                    },
+                    "error": {
+                      "description": "Unmodified local metadata diagnostic; the plugin remains manageable.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "entryId": {
+                  "description": "The Loader entry carrying this row, when exactly one live entry has its id.",
                   "type": "string"
                 }
               },
@@ -560,17 +1209,21 @@
                 "moduleName"
               ],
               "additionalProperties": false
-            }
+            },
+            "description": "The rows the bundle's patch inserts, in declaration order; empty when the patch cannot be read."
           },
           "overrides": {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Ids of rows the bundle's patch changes without declaring them: the built-in rows it configures or disables."
           }
         },
         "required": [
           "name",
+          "official",
+          "availability",
           "enabled",
           "installed",
           "optional",
@@ -592,15 +1245,102 @@
                 "type": "string"
               },
               "moduleName": {
+                "description": "Exact module specifier imported by the Loader entry.",
                 "type": "string"
               },
+              "meta": {
+                "description": "Local package display metadata, independent of whether the entry is enabled.",
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "description": "Display title; omission preserves the consumer's technical-name fallback.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "description": {
+                    "description": "Display introduction after locale and package-field fallback.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "icon": {
+                    "description": "Base64 image data URL from a package root's manifest icon or an exported `<specifier>/icon`; render as an image, not inline markup.",
+                    "type": "string"
+                  },
+                  "error": {
+                    "description": "Unmodified local metadata diagnostic; the plugin remains manageable.",
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
               "enabled": {
+                "description": "Effective Loader enablement, including disabled ancestor groups.",
                 "type": "boolean"
               },
               "fiberPhase": {
                 "anyOf": [
                   {
                     "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "const": "failed"
                   },
                   {
                     "type": "string",
@@ -612,10 +1352,6 @@
                   },
                   {
                     "type": "string",
-                    "const": "failed"
-                  },
-                  {
-                    "type": "string",
                     "const": "loading"
                   },
                   {
@@ -623,6 +1359,10 @@
                     "const": "unloading"
                   }
                 ]
+              },
+              "diagnostic": {
+                "description": "Current startup failure message; absent when this entry has no failed fiber.",
+                "type": "string"
               },
               "patchId": {
                 "type": "string"
@@ -647,15 +1387,102 @@
                 "type": "string"
               },
               "moduleName": {
+                "description": "Exact module specifier imported by the Loader entry.",
                 "type": "string"
               },
+              "meta": {
+                "description": "Local package display metadata, independent of whether the entry is enabled.",
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "description": "Display title; omission preserves the consumer's technical-name fallback.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "description": {
+                    "description": "Display introduction after locale and package-field fallback.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "icon": {
+                    "description": "Base64 image data URL from a package root's manifest icon or an exported `<specifier>/icon`; render as an image, not inline markup.",
+                    "type": "string"
+                  },
+                  "error": {
+                    "description": "Unmodified local metadata diagnostic; the plugin remains manageable.",
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
               "enabled": {
+                "description": "Effective Loader enablement, including disabled ancestor groups.",
                 "type": "boolean"
               },
               "fiberPhase": {
                 "anyOf": [
                   {
                     "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "const": "failed"
                   },
                   {
                     "type": "string",
@@ -667,10 +1494,6 @@
                   },
                   {
                     "type": "string",
-                    "const": "failed"
-                  },
-                  {
-                    "type": "string",
                     "const": "loading"
                   },
                   {
@@ -678,6 +1501,10 @@
                     "const": "unloading"
                   }
                 ]
+              },
+              "diagnostic": {
+                "description": "Current startup failure message; absent when this entry has no failed fiber.",
+                "type": "string"
               },
               "patchId": {
                 "not": {}
@@ -706,6 +1533,511 @@
           }
         ]
       }
+    },
+    "pluginManager/listVersionExemptions:result": {
+      "type": "object",
+      "properties": {
+        "exemptions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "exemptions",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "pluginManager/listVersions:name": {
+      "type": "string"
+    },
+    "ListVersionsOptions": {
+      "anyOf": [
+        {},
+        {
+          "type": "object",
+          "properties": {
+            "registry": {
+              "description": "The registry asked first; absent, the one this process last installed the package from, else the configured one.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PluginManagerListVersionsArgs": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {},
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "description": "The registry asked first; absent, the one this process last installed the package from, else the configured one.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "PluginVersionList": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "listed"
+            },
+            "installed": {
+              "description": "The installed version the list is newer than.",
+              "type": "string"
+            },
+            "registry": {
+              "description": "The registry that answered; an update installs from it.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "attempts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "registry": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "problem": {
+                    "description": "Why this registry gave no usable answer; absent for the registry that answered.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "unknown"
+                      },
+                      {
+                        "type": "string",
+                        "const": "network"
+                      },
+                      {
+                        "type": "string",
+                        "const": "not-found"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "description": "What pnpm or the registry said, verbatim.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "registry"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "versions": {
+              "description": "Published versions newer than `installed`, newest first, at most `versionListLimit` of them.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "publishedAt": {
+                    "description": "The registry's publication time, as an ISO 8601 string.",
+                    "type": "string"
+                  },
+                  "tags": {
+                    "description": "The dist-tags pointing at this version, such as `latest`.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "prerelease": {
+                    "description": "Whether the version carries a semver prerelease suffix.",
+                    "type": "boolean"
+                  },
+                  "deprecated": {
+                    "description": "The registry's deprecation message, when the version is deprecated.",
+                    "type": "string"
+                  },
+                  "bundle": {
+                    "description": "Whether the version declares a `dsh.bundle`; a version that does not cannot replace a bundle.",
+                    "type": "boolean"
+                  },
+                  "incompatible": {
+                    "description": "Present when the version's `engines.dsh` or DSH peers reject the running DSH version without an exemption for the exact pair.",
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      },
+                      "runtimeVersion": {
+                        "type": "string"
+                      },
+                      "requirements": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "version",
+                      "runtimeVersion",
+                      "requirements"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "version",
+                  "tags",
+                  "prerelease",
+                  "bundle"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "omitted": {
+              "description": "Newer versions beyond `versionListLimit` that the list leaves out.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "status",
+            "installed",
+            "registry",
+            "attempts",
+            "versions",
+            "omitted"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "refused"
+            },
+            "problem": {
+              "description": "`not-updatable`: the package is not an installed profile dependency resolved from a registry.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "unknown"
+                },
+                {
+                  "type": "string",
+                  "const": "network"
+                },
+                {
+                  "type": "string",
+                  "const": "not-found"
+                },
+                {
+                  "type": "string",
+                  "const": "not-updatable"
+                }
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "attempts": {
+              "description": "The registries asked, in order; empty for `not-updatable`.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "registry": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "problem": {
+                    "description": "Why this registry gave no usable answer; absent for the registry that answered.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "unknown"
+                      },
+                      {
+                        "type": "string",
+                        "const": "network"
+                      },
+                      {
+                        "type": "string",
+                        "const": "not-found"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "description": "What pnpm or the registry said, verbatim.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "registry"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "problem",
+            "reason",
+            "attempts"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "pluginManager/readBundleDetail:name": {
+      "type": "string"
+    },
+    "pluginManager/readBundleDetail:language": {
+      "type": "string"
+    },
+    "pluginManager/readBundleDetail:options": {
+      "anyOf": [
+        {},
+        {
+          "type": "object",
+          "properties": {
+            "npmFileSources": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "jsdelivr"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unpkg"
+                  },
+                  {
+                    "type": "string",
+                    "const": "npmmirror"
+                  }
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PluginManagerReadBundleDetailArgs": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {},
+            {
+              "type": "object",
+              "properties": {
+                "npmFileSources": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "jsdelivr"
+                      },
+                      {
+                        "type": "string",
+                        "const": "unpkg"
+                      },
+                      {
+                        "type": "string",
+                        "const": "npmmirror"
+                      }
+                    ]
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "language",
+        "name",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "BundleDetail": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "found"
+            },
+            "origin": {
+              "description": "`locale` for the file locale `meta.detail` names, `readme` for the package's README.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "locale"
+                },
+                {
+                  "type": "string",
+                  "const": "readme"
+                }
+              ]
+            },
+            "path": {
+              "description": "`/`-separated path of the document inside the package.",
+              "type": "string"
+            },
+            "markdown": {
+              "description": "Markdown text without a byte order mark or a leading YAML front matter block.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "origin",
+            "path",
+            "markdown"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "none"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PluginRegistries": {
+      "type": "object",
+      "properties": {
+        "registry": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "fallbackRegistries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resolved": {
+          "description": "The URL pnpm's own configuration names in the profile, read from pnpm; null when it could not be read.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "registry",
+        "fallbackRegistries",
+        "resolved"
+      ],
+      "additionalProperties": false
     },
     "pluginManager/removeBundle:name": {
       "type": "string"
@@ -765,6 +2097,1364 @@
         "id"
       ],
       "additionalProperties": false
+    },
+    "pluginManager/setVersionExemption:packageVersion": {
+      "type": "string"
+    },
+    "pluginManager/setVersionExemption:runtimeVersion": {
+      "type": "string"
+    },
+    "pluginManager/setVersionExemption:enabled": {
+      "type": "boolean"
+    },
+    "pluginManager/setVersionExemption:acceptRisk": {
+      "anyOf": [
+        {},
+        {
+          "type": "boolean",
+          "const": false
+        },
+        {
+          "type": "boolean",
+          "const": true
+        }
+      ]
+    },
+    "PluginManagerSetVersionExemptionArgs": {
+      "type": "object",
+      "properties": {
+        "packageVersion": {
+          "type": "string"
+        },
+        "runtimeVersion": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "acceptRisk": {
+          "anyOf": [
+            {},
+            {
+              "type": "boolean",
+              "const": false
+            },
+            {
+              "type": "boolean",
+              "const": true
+            }
+          ]
+        }
+      },
+      "required": [
+        "acceptRisk",
+        "enabled",
+        "packageVersion",
+        "runtimeVersion"
+      ],
+      "additionalProperties": false
+    },
+    "pluginManager/updateBundle:name": {
+      "type": "string"
+    },
+    "pluginManager/updateBundle:version": {
+      "type": "string"
+    },
+    "UpdateBundleOptions": {
+      "anyOf": [
+        {},
+        {
+          "type": "object",
+          "properties": {
+            "registry": {
+              "description": "The registry asked first, normally the one that answered `listVersions`; absent, as for `listVersions`.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "spec": {
+              "description": "The Git spec of the target version: required for a bundle listed with `update: 'git'`, where it must pin a full commit of the installed copy's repository directory, and refused for any other.",
+              "type": "string"
+            },
+            "requestId": {
+              "description": "Names the update's progress and the target installation's logs; `cancelInstall` stops only that installation.",
+              "type": "string"
+            },
+            "approvedBuilds": {
+              "description": "Pending build scripts to allow, as `InstallBundleOptions.approvedBuilds`. They are saved before the installed version is removed and stay saved when the update fails; a name no longer pending refuses the update before anything changes.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PluginManagerUpdateBundleArgs": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {},
+            {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "description": "The registry asked first, normally the one that answered `listVersions`; absent, as for `listVersions`.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "spec": {
+                  "description": "The Git spec of the target version: required for a bundle listed with `update: 'git'`, where it must pin a full commit of the installed copy's repository directory, and refused for any other.",
+                  "type": "string"
+                },
+                "requestId": {
+                  "description": "Names the update's progress and the target installation's logs; `cancelInstall` stops only that installation.",
+                  "type": "string"
+                },
+                "approvedBuilds": {
+                  "description": "Pending build scripts to allow, as `InstallBundleOptions.approvedBuilds`. They are saved before the installed version is removed and stay saved when the update fails; a name no longer pending refuses the update before anything changes.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "options",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "PluginUpdateResult": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "remove"
+            },
+            {
+              "type": "string",
+              "const": "check"
+            },
+            {
+              "type": "string",
+              "const": "install"
+            }
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "changed": {
+              "type": "boolean"
+            },
+            "application": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "failed"
+                },
+                {
+                  "type": "string",
+                  "const": "applied"
+                },
+                {
+                  "type": "string",
+                  "const": "cancelled"
+                },
+                {
+                  "type": "string",
+                  "const": "restart-required"
+                },
+                {
+                  "type": "string",
+                  "const": "overridden"
+                }
+              ],
+              "description": "`cancelled` is an installation the caller stopped, its files restored."
+            },
+            "restartReason": {
+              "description": "Present with `restart-required`: why the change takes effect only at the next start.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "no-hmr"
+                },
+                {
+                  "type": "string",
+                  "const": "package-moved"
+                },
+                {
+                  "type": "string",
+                  "const": "host-module"
+                },
+                {
+                  "type": "string",
+                  "const": "unmanaged-plugin"
+                },
+                {
+                  "type": "string",
+                  "const": "module-comparison"
+                }
+              ]
+            },
+            "stage": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "remove"
+                },
+                {
+                  "type": "string",
+                  "const": "install"
+                },
+                {
+                  "type": "string",
+                  "const": "enable"
+                }
+              ],
+              "description": "Last attempted step; successful installation can proceed to enablement."
+            },
+            "target": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "management-required"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unaddressable"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unknown-plugin"
+                    },
+                    {
+                      "type": "string",
+                      "const": "invalid-spec"
+                    },
+                    {
+                      "type": "string",
+                      "const": "already-installed"
+                    },
+                    {
+                      "type": "string",
+                      "const": "ambiguous-install"
+                    },
+                    {
+                      "type": "string",
+                      "const": "not-bundle"
+                    },
+                    {
+                      "type": "string",
+                      "const": "not-removable"
+                    },
+                    {
+                      "type": "string",
+                      "const": "stop-profile"
+                    },
+                    {
+                      "type": "string",
+                      "const": "bundle-in-use"
+                    },
+                    {
+                      "type": "string",
+                      "const": "stale-approval"
+                    },
+                    {
+                      "type": "string",
+                      "const": "incompatible-version"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unsupported-platform"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unexpected-package"
+                    },
+                    {
+                      "type": "string",
+                      "const": "operation-error"
+                    }
+                  ]
+                },
+                "diagnostic": {
+                  "type": "string"
+                },
+                "incompatible": {
+                  "description": "Present with `incompatible-version`: the packages the running DSH version rejects.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      },
+                      "runtimeVersion": {
+                        "type": "string"
+                      },
+                      "requirements": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "version",
+                      "runtimeVersion",
+                      "requirements"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "platforms": {
+                  "description": "Present with `unsupported-platform`: the Host platforms the bundle supports.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "code"
+              ],
+              "additionalProperties": false
+            },
+            "warnings": {
+              "description": "Pre-existing inactive entries the operation left as they were.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "packageResult": {
+              "type": "object",
+              "properties": {
+                "exitCode": {
+                  "type": "number",
+                  "description": "The status the run is read as having ended with; a run the manager terminated records the coerced status 1."
+                },
+                "output": {
+                  "type": "string"
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "logPath": {
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "Present when the run failed: what kind of failure its exit and output describe.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "unknown"
+                    },
+                    {
+                      "type": "string",
+                      "const": "timeout"
+                    },
+                    {
+                      "type": "string",
+                      "const": "network"
+                    },
+                    {
+                      "type": "string",
+                      "const": "not-found"
+                    },
+                    {
+                      "type": "string",
+                      "const": "integrity"
+                    },
+                    {
+                      "type": "string",
+                      "const": "pnpm-missing"
+                    },
+                    {
+                      "type": "string",
+                      "const": "no-matching-version"
+                    },
+                    {
+                      "type": "string",
+                      "const": "disk-full"
+                    },
+                    {
+                      "type": "string",
+                      "const": "permission"
+                    },
+                    {
+                      "type": "string",
+                      "const": "build-blocked"
+                    }
+                  ]
+                },
+                "timedOut": {
+                  "description": "The run outlived its bound: the manager terminated it after it printed nothing for its silence bound, or the GitHub connection check hit its deadline. Such a run reports no exit status of its own, so `exitCode` records the status its failure is read as rather than a status the process returned.",
+                  "type": "boolean"
+                },
+                "incompatible": {
+                  "description": "Present when a compatibility check refused the run: the packages the running DSH version rejects.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      },
+                      "runtimeVersion": {
+                        "type": "string"
+                      },
+                      "requirements": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "version",
+                      "runtimeVersion",
+                      "requirements"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "unmet": {
+                  "description": "Present when an `expected` check refused the run: `unexpected-package` when the run left the expected package missing or at another version, or added or changed another direct dependency; otherwise `not-bundle` when the expected package declares no bundle. The output names what the run installed.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "not-bundle"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unexpected-package"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "exitCode",
+                "output",
+                "truncated",
+                "logPath"
+              ],
+              "additionalProperties": false
+            },
+            "bundle": {
+              "description": "The bundle an installation added, once pnpm and the bundle check accepted it.",
+              "type": "string"
+            },
+            "version": {
+              "description": "The installed bundle's manifest version, when declared; pnpm's `minimumReleaseAge` can make it older than the newest release.",
+              "type": "string"
+            },
+            "pendingBuilds": {
+              "description": "Exact `allowBuilds` keys awaiting explicit script approval in the profile's pnpm settings, read after a failed run.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "approvedBuilds": {
+              "description": "Package script permissions saved before this installation attempt.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "registries": {
+              "description": "The registries the installation asked, in order; `packageResult` is the last one's run.",
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "failedAt": {
+              "description": "What the last failed run could not reach or get an answer from: the registry it asked, or the host a git or tarball spec is fetched from, which no registry stands in for; absent for a failure neither explains.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "registry"
+                },
+                {
+                  "type": "string",
+                  "const": "spec-host"
+                }
+              ]
+            }
+          },
+          "required": [
+            "changed",
+            "application",
+            "stage",
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "restore": {
+          "type": "object",
+          "properties": {
+            "changed": {
+              "type": "boolean"
+            },
+            "application": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "failed"
+                },
+                {
+                  "type": "string",
+                  "const": "applied"
+                },
+                {
+                  "type": "string",
+                  "const": "cancelled"
+                },
+                {
+                  "type": "string",
+                  "const": "restart-required"
+                },
+                {
+                  "type": "string",
+                  "const": "overridden"
+                }
+              ],
+              "description": "`cancelled` is an installation the caller stopped, its files restored."
+            },
+            "restartReason": {
+              "description": "Present with `restart-required`: why the change takes effect only at the next start.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "no-hmr"
+                },
+                {
+                  "type": "string",
+                  "const": "package-moved"
+                },
+                {
+                  "type": "string",
+                  "const": "host-module"
+                },
+                {
+                  "type": "string",
+                  "const": "unmanaged-plugin"
+                },
+                {
+                  "type": "string",
+                  "const": "module-comparison"
+                }
+              ]
+            },
+            "stage": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "remove"
+                },
+                {
+                  "type": "string",
+                  "const": "install"
+                },
+                {
+                  "type": "string",
+                  "const": "enable"
+                }
+              ],
+              "description": "Last attempted step; successful installation can proceed to enablement."
+            },
+            "target": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "management-required"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unaddressable"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unknown-plugin"
+                    },
+                    {
+                      "type": "string",
+                      "const": "invalid-spec"
+                    },
+                    {
+                      "type": "string",
+                      "const": "already-installed"
+                    },
+                    {
+                      "type": "string",
+                      "const": "ambiguous-install"
+                    },
+                    {
+                      "type": "string",
+                      "const": "not-bundle"
+                    },
+                    {
+                      "type": "string",
+                      "const": "not-removable"
+                    },
+                    {
+                      "type": "string",
+                      "const": "stop-profile"
+                    },
+                    {
+                      "type": "string",
+                      "const": "bundle-in-use"
+                    },
+                    {
+                      "type": "string",
+                      "const": "stale-approval"
+                    },
+                    {
+                      "type": "string",
+                      "const": "incompatible-version"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unsupported-platform"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unexpected-package"
+                    },
+                    {
+                      "type": "string",
+                      "const": "operation-error"
+                    }
+                  ]
+                },
+                "diagnostic": {
+                  "type": "string"
+                },
+                "incompatible": {
+                  "description": "Present with `incompatible-version`: the packages the running DSH version rejects.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      },
+                      "runtimeVersion": {
+                        "type": "string"
+                      },
+                      "requirements": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "version",
+                      "runtimeVersion",
+                      "requirements"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "platforms": {
+                  "description": "Present with `unsupported-platform`: the Host platforms the bundle supports.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "code"
+              ],
+              "additionalProperties": false
+            },
+            "warnings": {
+              "description": "Pre-existing inactive entries the operation left as they were.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "packageResult": {
+              "type": "object",
+              "properties": {
+                "exitCode": {
+                  "type": "number",
+                  "description": "The status the run is read as having ended with; a run the manager terminated records the coerced status 1."
+                },
+                "output": {
+                  "type": "string"
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "logPath": {
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "Present when the run failed: what kind of failure its exit and output describe.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "unknown"
+                    },
+                    {
+                      "type": "string",
+                      "const": "timeout"
+                    },
+                    {
+                      "type": "string",
+                      "const": "network"
+                    },
+                    {
+                      "type": "string",
+                      "const": "not-found"
+                    },
+                    {
+                      "type": "string",
+                      "const": "integrity"
+                    },
+                    {
+                      "type": "string",
+                      "const": "pnpm-missing"
+                    },
+                    {
+                      "type": "string",
+                      "const": "no-matching-version"
+                    },
+                    {
+                      "type": "string",
+                      "const": "disk-full"
+                    },
+                    {
+                      "type": "string",
+                      "const": "permission"
+                    },
+                    {
+                      "type": "string",
+                      "const": "build-blocked"
+                    }
+                  ]
+                },
+                "timedOut": {
+                  "description": "The run outlived its bound: the manager terminated it after it printed nothing for its silence bound, or the GitHub connection check hit its deadline. Such a run reports no exit status of its own, so `exitCode` records the status its failure is read as rather than a status the process returned.",
+                  "type": "boolean"
+                },
+                "incompatible": {
+                  "description": "Present when a compatibility check refused the run: the packages the running DSH version rejects.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      },
+                      "runtimeVersion": {
+                        "type": "string"
+                      },
+                      "requirements": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "version",
+                      "runtimeVersion",
+                      "requirements"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "unmet": {
+                  "description": "Present when an `expected` check refused the run: `unexpected-package` when the run left the expected package missing or at another version, or added or changed another direct dependency; otherwise `not-bundle` when the expected package declares no bundle. The output names what the run installed.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "not-bundle"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unexpected-package"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "exitCode",
+                "output",
+                "truncated",
+                "logPath"
+              ],
+              "additionalProperties": false
+            },
+            "bundle": {
+              "description": "The bundle an installation added, once pnpm and the bundle check accepted it.",
+              "type": "string"
+            },
+            "version": {
+              "description": "The installed bundle's manifest version, when declared; pnpm's `minimumReleaseAge` can make it older than the newest release.",
+              "type": "string"
+            },
+            "pendingBuilds": {
+              "description": "Exact `allowBuilds` keys awaiting explicit script approval in the profile's pnpm settings, read after a failed run.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "approvedBuilds": {
+              "description": "Package script permissions saved before this installation attempt.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "registries": {
+              "description": "The registries the installation asked, in order; `packageResult` is the last one's run.",
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "failedAt": {
+              "description": "What the last failed run could not reach or get an answer from: the registry it asked, or the host a git or tarball spec is fetched from, which no registry stands in for; absent for a failure neither explains.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "registry"
+                },
+                {
+                  "type": "string",
+                  "const": "spec-host"
+                }
+              ]
+            }
+          },
+          "required": [
+            "changed",
+            "application",
+            "stage",
+            "target"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "step",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "PluginManagerWaitForInstallArgs": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "requestId"
+      ],
+      "additionalProperties": false
+    },
+    "pluginManager/waitForInstall:result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "changed": {
+              "type": "boolean"
+            },
+            "application": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "failed"
+                },
+                {
+                  "type": "string",
+                  "const": "applied"
+                },
+                {
+                  "type": "string",
+                  "const": "cancelled"
+                },
+                {
+                  "type": "string",
+                  "const": "restart-required"
+                },
+                {
+                  "type": "string",
+                  "const": "overridden"
+                }
+              ],
+              "description": "`cancelled` is an installation the caller stopped, its files restored."
+            },
+            "restartReason": {
+              "description": "Present with `restart-required`: why the change takes effect only at the next start.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "no-hmr"
+                },
+                {
+                  "type": "string",
+                  "const": "package-moved"
+                },
+                {
+                  "type": "string",
+                  "const": "host-module"
+                },
+                {
+                  "type": "string",
+                  "const": "unmanaged-plugin"
+                },
+                {
+                  "type": "string",
+                  "const": "module-comparison"
+                }
+              ]
+            },
+            "stage": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "remove"
+                },
+                {
+                  "type": "string",
+                  "const": "install"
+                },
+                {
+                  "type": "string",
+                  "const": "enable"
+                }
+              ],
+              "description": "Last attempted step; successful installation can proceed to enablement."
+            },
+            "target": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "management-required"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unaddressable"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unknown-plugin"
+                    },
+                    {
+                      "type": "string",
+                      "const": "invalid-spec"
+                    },
+                    {
+                      "type": "string",
+                      "const": "already-installed"
+                    },
+                    {
+                      "type": "string",
+                      "const": "ambiguous-install"
+                    },
+                    {
+                      "type": "string",
+                      "const": "not-bundle"
+                    },
+                    {
+                      "type": "string",
+                      "const": "not-removable"
+                    },
+                    {
+                      "type": "string",
+                      "const": "stop-profile"
+                    },
+                    {
+                      "type": "string",
+                      "const": "bundle-in-use"
+                    },
+                    {
+                      "type": "string",
+                      "const": "stale-approval"
+                    },
+                    {
+                      "type": "string",
+                      "const": "incompatible-version"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unsupported-platform"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unexpected-package"
+                    },
+                    {
+                      "type": "string",
+                      "const": "operation-error"
+                    }
+                  ]
+                },
+                "diagnostic": {
+                  "type": "string"
+                },
+                "incompatible": {
+                  "description": "Present with `incompatible-version`: the packages the running DSH version rejects.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      },
+                      "runtimeVersion": {
+                        "type": "string"
+                      },
+                      "requirements": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "version",
+                      "runtimeVersion",
+                      "requirements"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "platforms": {
+                  "description": "Present with `unsupported-platform`: the Host platforms the bundle supports.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "code"
+              ],
+              "additionalProperties": false
+            },
+            "warnings": {
+              "description": "Pre-existing inactive entries the operation left as they were.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "packageResult": {
+              "type": "object",
+              "properties": {
+                "exitCode": {
+                  "type": "number",
+                  "description": "The status the run is read as having ended with; a run the manager terminated records the coerced status 1."
+                },
+                "output": {
+                  "type": "string"
+                },
+                "truncated": {
+                  "type": "boolean"
+                },
+                "logPath": {
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "Present when the run failed: what kind of failure its exit and output describe.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "unknown"
+                    },
+                    {
+                      "type": "string",
+                      "const": "timeout"
+                    },
+                    {
+                      "type": "string",
+                      "const": "network"
+                    },
+                    {
+                      "type": "string",
+                      "const": "not-found"
+                    },
+                    {
+                      "type": "string",
+                      "const": "integrity"
+                    },
+                    {
+                      "type": "string",
+                      "const": "pnpm-missing"
+                    },
+                    {
+                      "type": "string",
+                      "const": "no-matching-version"
+                    },
+                    {
+                      "type": "string",
+                      "const": "disk-full"
+                    },
+                    {
+                      "type": "string",
+                      "const": "permission"
+                    },
+                    {
+                      "type": "string",
+                      "const": "build-blocked"
+                    }
+                  ]
+                },
+                "timedOut": {
+                  "description": "The run outlived its bound: the manager terminated it after it printed nothing for its silence bound, or the GitHub connection check hit its deadline. Such a run reports no exit status of its own, so `exitCode` records the status its failure is read as rather than a status the process returned.",
+                  "type": "boolean"
+                },
+                "incompatible": {
+                  "description": "Present when a compatibility check refused the run: the packages the running DSH version rejects.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      },
+                      "runtimeVersion": {
+                        "type": "string"
+                      },
+                      "requirements": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "Only the requirements the running version does not satisfy, keyed `engines.dsh` or by DSH peer package name."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "version",
+                      "runtimeVersion",
+                      "requirements"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "unmet": {
+                  "description": "Present when an `expected` check refused the run: `unexpected-package` when the run left the expected package missing or at another version, or added or changed another direct dependency; otherwise `not-bundle` when the expected package declares no bundle. The output names what the run installed.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "not-bundle"
+                    },
+                    {
+                      "type": "string",
+                      "const": "unexpected-package"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "exitCode",
+                "output",
+                "truncated",
+                "logPath"
+              ],
+              "additionalProperties": false
+            },
+            "bundle": {
+              "description": "The bundle an installation added, once pnpm and the bundle check accepted it.",
+              "type": "string"
+            },
+            "version": {
+              "description": "The installed bundle's manifest version, when declared; pnpm's `minimumReleaseAge` can make it older than the newest release.",
+              "type": "string"
+            },
+            "pendingBuilds": {
+              "description": "Exact `allowBuilds` keys awaiting explicit script approval in the profile's pnpm settings, read after a failed run.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "approvedBuilds": {
+              "description": "Package script permissions saved before this installation attempt.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "registries": {
+              "description": "The registries the installation asked, in order; `packageResult` is the last one's run.",
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "failedAt": {
+              "description": "What the last failed run could not reach or get an answer from: the registry it asked, or the host a git or tarball spec is fetched from, which no registry stands in for; absent for a failure neither explains.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "registry"
+                },
+                {
+                  "type": "string",
+                  "const": "spec-host"
+                }
+              ]
+            }
+          },
+          "required": [
+            "changed",
+            "application",
+            "stage",
+            "target"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   }
 }

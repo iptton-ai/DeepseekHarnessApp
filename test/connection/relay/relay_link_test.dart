@@ -190,6 +190,66 @@ void main() {
     expect(gw.upgradeAttempts, attemptsBefore,
         reason: '健康链路 wake 不得触发重连(新 rsid = 掉线重连)');
   });
+
+  // ── 入站看门狗(半开死腿自愈;静默阈值/周期经构造注入缩短)──────────
+
+  test('看门狗:入站静默超阈 → 断腿重连(新 rsid)', () async {
+    final gw = FakeRelayGateway();
+    await gw.bind();
+    final link = await RelayLink.start(
+      gatewayBase: gw.base,
+      token: () => 'test-token',
+      watchdogSilence: const Duration(milliseconds: 300),
+      watchdogTick: const Duration(milliseconds: 80),
+    );
+    addTearDown(() => link.dispose());
+    addTearDown(gw.dispose);
+
+    var phase = waitForPhase(link.states, LinkPhase.tunnelUp);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    gw.admitHost();
+    await phase;
+    expect(gw.rsids, hasLength(1));
+
+    // 网关此后完全静默(不 ping 不推帧):TCP 层无任何报错,只有看门狗
+    // 能发现腿已半开 → 主动断腿退避重连。
+    await waitForPhase(link.states, LinkPhase.down);
+    phase = waitForPhase(link.states, LinkPhase.tunnelUp);
+    // 首轮退避 500ms;重连升级在网关侧计数/登记 rsid,不依赖宿主接入。
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    gw.admitHost();
+    await phase;
+    expect(gw.rsids.length, greaterThanOrEqualTo(2),
+        reason: '静默超阈必须换新 rsid 重连');
+  });
+
+  test('看门狗:网关 ping 持续刷新入站 → 健康腿不触发重连', () async {
+    final gw = FakeRelayGateway();
+    await gw.bind();
+    final link = await RelayLink.start(
+      gatewayBase: gw.base,
+      token: () => 'test-token',
+      watchdogSilence: const Duration(milliseconds: 300),
+      watchdogTick: const Duration(milliseconds: 80),
+    );
+    addTearDown(() => link.dispose());
+    addTearDown(gw.dispose);
+
+    final phase = waitForPhase(link.states, LinkPhase.tunnelUp);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    gw.admitHost();
+    await phase;
+
+    // 模拟真网关 20s 心跳(压缩到 100ms 一拍):lastInbound 持续刷新,
+    // 看门狗在整个窗口内不触发。
+    for (var i = 0; i < 10; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      gw.sendPing();
+    }
+    expect(gw.rsids, hasLength(1));
+    expect(gw.upgradeAttempts, 1,
+        reason: '入站持续刷新的健康腿不得被看门狗误杀');
+  });
 }
 
 List<int> utf8Bytes(String s) => s.codeUnits;

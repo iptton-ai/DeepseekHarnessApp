@@ -66,7 +66,7 @@ class ConnectionNl implements ConnectionL10n {
   @override
   String get presetStandardDescription =>
       'Een volwaardige codeeragent met bestandsbewerking, shell, bestands- en '
-          'webopvraging, vaardigheden, plan, doelen, subagents en workflows.';
+      'webopvraging, vaardigheden, plan, doelen, subagents en workflows.';
 
   @override
   String get presetCodeName => 'PTC-modus';
@@ -74,7 +74,7 @@ class ConnectionNl implements ConnectionL10n {
   @override
   String get presetCodeDescription =>
       'Alles uit de standaardmodus, met hulpmiddelen ontsloten via de Code Mode SDK, '
-          'zodat het model meerstapsacties in één TypeScript-programma samenvoegt.';
+      'zodat het model meerstapsacties in één TypeScript-programma samenvoegt.';
 
   @override
   String get presetMinimalName => 'Minimale modus';
@@ -82,7 +82,7 @@ class ConnectionNl implements ConnectionL10n {
   @override
   String get presetMinimalDescription =>
       'Een codeeragent met slechts twee hulpmiddelen: persistente bash en '
-          'str_replace_editor.';
+      'str_replace_editor.';
 
   @override
   String get presetCordisName => 'Creatormodus';
@@ -90,8 +90,8 @@ class ConnectionNl implements ConnectionL10n {
   @override
   String get presetCordisDescription =>
       'Voor het maken van aangepaste agentpresets: alles uit de standaardmodus plus '
-          'runtimeinspectie, plug-inexperimenten en begeleiding bij het schrijven '
-          'van presets.';
+      'runtimeinspectie, plug-inexperimenten en begeleiding bij het schrijven '
+      'van presets.';
 
   @override
   String get presetErrInvalid =>
@@ -130,12 +130,11 @@ class ConnectionNl implements ConnectionL10n {
   @override
   String get presetStaleMountHint =>
       'Het compositiebestand van deze modus is gewijzigd terwijl de host draaide '
-          '(meestal een dsh-upgrade zonder herstart); oude en nieuwe versie botsen en '
-          'opnieuw proberen helpt niet — herstart de dsh-host om te herstellen';
+      '(meestal een dsh-upgrade zonder herstart); oude en nieuwe versie botsen en '
+      'opnieuw proberen helpt niet — herstart de dsh-host om te herstellen';
 
   @override
-  String hostUnreachable(String reason) =>
-      'Kan de host niet bereiken: $reason';
+  String hostUnreachable(String reason) => 'Kan de host niet bereiken: $reason';
 
   @override
   String get dirListTimeout => 'Time-out bij het laden van de map';
@@ -159,8 +158,7 @@ class ConnectionNl implements ConnectionL10n {
       'Kan “$path” niet lezen: $base';
 
   @override
-  String get dirExistsFallback =>
-      'Er bestaat al een map met die naam';
+  String get dirExistsFallback => 'Er bestaat al een map met die naam';
 
   @override
   String get dirCreateFailedFallback => 'Map aanmaken mislukt';
@@ -176,8 +174,7 @@ class ConnectionNl implements ConnectionL10n {
   String subagentDiagnosticTitle(String reason) => 'Diagnose ($reason)';
 
   @override
-  String get subagentNotFound =>
-      'De subagent bestaat niet of is verlopen';
+  String get subagentNotFound => 'De subagent bestaat niet of is verlopen';
 
   @override
   String get subagentParentUnavailable =>
@@ -193,7 +190,7 @@ class ConnectionNl implements ConnectionL10n {
   @override
   String get subagentDeliveryUnavailable =>
       'Het bezorgen van subagentberichten is tijdelijk niet mogelijk; '
-          'probeer het zo dadelijk opnieuw';
+      'probeer het zo dadelijk opnieuw';
 
   @override
   String get subagentCatalogDiagnostic =>
@@ -203,8 +200,7 @@ class ConnectionNl implements ConnectionL10n {
   String opFailedTyped(String type) => 'Bewerking mislukt ($type)';
 
   @override
-  String requestTimeoutDetail(String detail) =>
-      'Time-out bij verzoek: $detail';
+  String requestTimeoutDetail(String detail) => 'Time-out bij verzoek: $detail';
 
   @override
   String opFailedDetail(String detail) => 'Bewerking mislukt: $detail';
@@ -214,12 +210,7 @@ class ConnectionNl implements ConnectionL10n {
       'Kan geen verbinding maken met $authority: $detail';
 
   @override
-  String connectionInterrupted(String detail) =>
-      'Verbinding onderbroken: $detail';
-
-  @override
-  String tlsHandshakeFailed(String detail) =>
-      'TLS-handshake mislukt: $detail';
+  String tlsHandshakeFailed(String detail) => 'TLS-handshake mislukt: $detail';
 
   @override
   String get gatewayResponseNotJson => 'Gateway-antwoord is geen JSON';
@@ -229,22 +220,7 @@ class ConnectionNl implements ConnectionL10n {
       'In het gateway-antwoord ontbreekt een token';
 
   @override
-  String get wrongPassword => 'Onjuist wachtwoord';
-
-  @override
-  String get passwordLoginDisabled =>
-      'Inloggen met wachtwoord is uitgeschakeld op deze gateway; gebruik koppelen';
-
-  @override
-  String get tooManyAttempts =>
-      'Te veel pogingen; probeer het later opnieuw';
-
-  @override
-  String gatewayHttpError(int status) => 'Gatewayfout (HTTP $status)';
-
-  @override
-  String get gatewayNotJsonObject =>
-      'Gateway-antwoord is geen JSON-object';
+  String get gatewayNotJsonObject => 'Gateway-antwoord is geen JSON-object';
 
   @override
   String get pairCodeConflictRetry =>
@@ -266,16 +242,14 @@ class ConnectionNl implements ConnectionL10n {
       'Time-out bij het uitvoeren van de opdracht';
 
   @override
-  String get ratingStale =>
-      'Uw beoordeling is verouderd; probeer het opnieuw';
+  String get ratingStale => 'Uw beoordeling is verouderd; probeer het opnieuw';
 
   @override
   String noteTooLarge(int maxBytes) =>
       'Notitie te lang (limiet is $maxBytes tekens)';
 
   @override
-  String get feedbackReadTimeout =>
-      'Time-out bij het lezen van feedback';
+  String get feedbackReadTimeout => 'Time-out bij het lezen van feedback';
 
   @override
   String get ratingSubmitTimeout =>

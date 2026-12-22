@@ -23,8 +23,7 @@ class ConnectionSv implements ConnectionL10n {
   String get cordisFailed => 'Misslyckades';
 
   @override
-  String get approvalNotPending =>
-      'Godkännandebegäran är inte längre väntande';
+  String get approvalNotPending => 'Godkännandebegäran är inte längre väntande';
 
   @override
   String get approvalAlreadyResolved =>
@@ -211,10 +210,6 @@ class ConnectionSv implements ConnectionL10n {
       'Kan inte ansluta till $authority: $detail';
 
   @override
-  String connectionInterrupted(String detail) =>
-      'Anslutningen avbröts: $detail';
-
-  @override
   String tlsHandshakeFailed(String detail) =>
       'TLS-handskakningen misslyckades: $detail';
 
@@ -223,19 +218,6 @@ class ConnectionSv implements ConnectionL10n {
 
   @override
   String get gatewayMissingToken => 'Gateway-svaret saknar token';
-
-  @override
-  String get wrongPassword => 'Felaktigt lösenord';
-
-  @override
-  String get passwordLoginDisabled =>
-      'Lösenordsinloggning är avstängd på gatewayen; använd parkoppling i stället';
-
-  @override
-  String get tooManyAttempts => 'För många försök; försök igen senare';
-
-  @override
-  String gatewayHttpError(int status) => 'Gateway-fel (HTTP $status)';
 
   @override
   String get gatewayNotJsonObject => 'Gateway-svaret är inte ett JSON-objekt';

@@ -20,8 +20,7 @@ class PairingZh implements PairingL10n {
   String get pasteInviteRecommended => '粘贴邀请配对(推荐)';
 
   @override
-  String get scanInviteHint =>
-      '扫 Mac「移动接入」窗口的二维码 —— 网关地址由二维码自带,不会用到下方手填的地址';
+  String get scanInviteHint => '扫 Mac「移动接入」窗口的二维码 —— 网关地址由二维码自带,不会用到下方手填的地址';
 
   @override
   String get pasteInviteHint =>
@@ -34,8 +33,7 @@ class PairingZh implements PairingL10n {
   String get gatewayLabel => '网关地址(手动配对用)';
 
   @override
-  String get gatewayHelper =>
-      '填网关地址 → 生成配对码 → 输入 Mac「移动接入」窗口;粘贴裸 10 位码也按此地址发起';
+  String get gatewayHelper => '填网关地址 → 生成配对码 → 输入 Mac「移动接入」窗口;粘贴裸 10 位码也按此地址发起';
 
   @override
   String deviceNameLabel(String name) => '本机名称 · $name';
@@ -58,22 +56,35 @@ class PairingZh implements PairingL10n {
   String get clipboardOrigin => '剪贴板';
 
   @override
+  String get directConnectTitle => '直连';
+
+  @override
+  String directConnectHint(String label) =>
+      '直连到 $label(同一局域网 / Tailscale,不经中转网关)';
+
+  @override
+  String get directConnectAction => '直连连接';
+
+  @override
+  String directConnectFailed(String detail) => '直连失败: $detail';
+
+  @override
   String get badAddressFormat => '地址格式不对,仅支持 http:// 或 https://';
 
   @override
-  String get enterPassword => '请输入密码';
-
-  @override
   String pairStartFailed(String detail) => '发起配对失败: $detail';
-
-  @override
-  String loginFailed(String detail) => '登录失败: $detail';
 
   @override
   String pollFailed(String message) => '轮询失败: $message';
 
   @override
   String get codeAlreadyUsed => '该配对码已被使用,请重新发起';
+
+  @override
+  String tokenExpiredNotice(String date) => '配对令牌已于 $date 过期,请重新扫码配对';
+
+  @override
+  String get tokenRejectedNotice => '配对已失效(令牌被网关拒绝),请重新扫码配对';
 
   @override
   String get codeExpired => '配对码已过期,请重新发起';
@@ -85,8 +96,7 @@ class PairingZh implements PairingL10n {
   String selfCode(String code) => '本机码 $code';
 
   @override
-  String get waitingNoInvite =>
-      '把这个码输入 Mac 的 dsh web「移动接入」页(或终端 pair.sh):';
+  String get waitingNoInvite => '把这个码输入 Mac 的 dsh web「移动接入」页(或终端 pair.sh):';
 
   @override
   String waitingWithInvite(String label, String authority) =>
@@ -105,16 +115,13 @@ class PairingZh implements PairingL10n {
   String get pickMatchingHostCode => '选择与 Mac 终端显示一致的主机码';
 
   @override
-  String anchoredHostCode(String formatted) =>
-      '你要连接的 Mac 应显示主机码 $formatted';
+  String anchoredHostCode(String formatted) => '你要连接的 Mac 应显示主机码 $formatted';
 
   @override
-  String inviteOfferHint(String label) =>
-      '来自 $label —— 绿色卡片即为扫码的那台 Mac';
+  String inviteOfferHint(String label) => '来自 $label —— 绿色卡片即为扫码的那台 Mac';
 
   @override
-  String get verifyMatchGuidance =>
-      '显示的码与你要连接的 Mac 屏幕一致 → 点击卡片右侧的 ✓ 图标确认';
+  String get verifyMatchGuidance => '显示的码与你要连接的 Mac 屏幕一致 → 点击卡片右侧的 ✓ 图标确认';
 
   @override
   String get verifyMismatchWarning =>
@@ -131,18 +138,6 @@ class PairingZh implements PairingL10n {
 
   @override
   String get confirming => '正在确认配对…';
-
-  @override
-  String get orPasswordLogin => '或 使用密码登录';
-
-  @override
-  String get passwordLabel => '密码';
-
-  @override
-  String get passwordHelper => '网关管理员设置的访问密码';
-
-  @override
-  String get passwordLoginFallback => '使用密码登录(兜底)';
 
   @override
   String get switchPairedHost => '切换到已配对的主机';
@@ -174,8 +169,7 @@ class PairingZh implements PairingL10n {
       '或用系统相机扫码后在落地页点「复制」,回到这里粘贴。';
 
   @override
-  String cameraUnavailable(String code) =>
-      '相机不可用($code)。\n可重试,或改用剪贴板粘贴邀请。';
+  String cameraUnavailable(String code) => '相机不可用($code)。\n可重试,或改用剪贴板粘贴邀请。';
 
   @override
   String get retryAction => '重试';

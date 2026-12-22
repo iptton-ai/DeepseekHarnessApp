@@ -56,8 +56,7 @@ class CordisNl implements CordisL10n {
   String sessionOwnerLine(String shortId) => 'Sessie $shortId';
 
   @override
-  String get emptyInventory =>
-      'Geen dynamische plug-ins op deze host';
+  String get emptyInventory => 'Geen dynamische plug-ins op deze host';
 
   @override
   String get runAction => 'Uitvoeren';
@@ -74,8 +73,8 @@ class CordisNl implements CordisL10n {
   @override
   String removePluginBody(String pluginId, int versionCount) =>
       'Verwijdert $pluginId en alle '
-          '${versionCount == 1 ? '1 versie' : '$versionCount versies'} ervan. '
-          'Dit kan niet ongedaan worden gemaakt.';
+      '${versionCount == 1 ? '1 versie' : '$versionCount versies'} ervan. '
+      'Dit kan niet ongedaan worden gemaakt.';
 
   @override
   String get removeAction => 'Verwijderen';
@@ -84,8 +83,7 @@ class CordisNl implements CordisL10n {
   String get cancelAction => 'Annuleren';
 
   @override
-  String approvalToast(String name) =>
-      'Plug-in “$name” vraagt om goedkeuring';
+  String approvalToast(String name) => 'Plug-in “$name” vraagt om goedkeuring';
 
   @override
   String get viewAction => 'Bekijken';
@@ -151,8 +149,7 @@ class CordisNl implements CordisL10n {
       'Sommige gebeurtenissen zijn niet geladen: $error';
 
   @override
-  String get noEventsYet =>
-      'Deze subagent heeft nog geen gebeurtenissen';
+  String get noEventsYet => 'Deze subagent heeft nog geen gebeurtenissen';
 
   @override
   String get viewRawEventsButton => 'Ruwe gebeurtenissen bekijken';
@@ -207,12 +204,10 @@ class CordisNl implements CordisL10n {
   String get menuTitleAll => 'Opdrachten, vaardigheden en plug-ins';
 
   @override
-  String get searchCommandsSkillsHint =>
-      'Opdrachten of vaardigheden zoeken';
+  String get searchCommandsSkillsHint => 'Opdrachten of vaardigheden zoeken';
 
   @override
-  String get searchAllHint =>
-      'Opdrachten, vaardigheden of plug-ins zoeken';
+  String get searchAllHint => 'Opdrachten, vaardigheden of plug-ins zoeken';
 
   @override
   String loadFailedMessage(String? detail) =>
@@ -228,8 +223,7 @@ class CordisNl implements CordisL10n {
   String get groupPluginsHeader => 'Plug-ins';
 
   @override
-  String get emptyNoCommands =>
-      'Geen opdrachten of vaardigheden beschikbaar';
+  String get emptyNoCommands => 'Geen opdrachten of vaardigheden beschikbaar';
 
   @override
   String get emptyNoMatches => 'Geen overeenkomsten';
@@ -242,8 +236,7 @@ class CordisNl implements CordisL10n {
       'Deze sessie biedt geen opdrachten (subagentsessie)';
 
   @override
-  String get degradedCatalogPrefix =>
-      'Commandocatalogus laden mislukt';
+  String get degradedCatalogPrefix => 'Commandocatalogus laden mislukt';
 
   @override
   String get approvalRespondFailed =>
@@ -268,12 +261,10 @@ class CordisNl implements CordisL10n {
   String get submitAction => 'Indienen';
 
   @override
-  String get customAnswerHint =>
-      'Eigen antwoord toevoegen (optioneel)';
+  String get customAnswerHint => 'Eigen antwoord toevoegen (optioneel)';
 
   @override
-  String queueDockTitle(int count) =>
-      'Berichten in wachtrij ($count)';
+  String queueDockTitle(int count) => 'Berichten in wachtrij ($count)';
 
   @override
   String get removeItemTooltip => 'Verwijderen';
@@ -291,6 +282,6 @@ class CordisNl implements CordisL10n {
   @override
   String get previewNonTextMessage => '(niet-tekstueel bericht)';
   @override
-  String get degradedSkills => 'Vaardighedencatalogus kon niet laden; alleen opdrachten';
-
+  String get degradedSkills =>
+      'Vaardighedencatalogus kon niet laden; alleen opdrachten';
 }

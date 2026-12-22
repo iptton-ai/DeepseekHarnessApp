@@ -145,7 +145,7 @@ class ChatEn implements ChatL10n {
   @override
   String get emptyConversationGuide =>
       'Pick a session, or create one from the sidebar.\n'
-          'Describe a goal, paste code, or use a / command.';
+      'Describe a goal, paste code, or use a / command.';
   @override
   String get hintPillCode => 'Code collaboration';
   @override
@@ -278,6 +278,41 @@ class ChatEn implements ChatL10n {
   @override
   String get viewFullThinkingLabel => 'View full thinking';
 
+  // ── process group card & turn control (transcript view) ──
+  @override
+  String get processKindThinking => 'Thinking';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) => count == 1 ? '1 step' : '$count steps';
+
+  @override
+  String turnCompletedTook(String duration) => 'Completed in $duration';
+
+  @override
+  String get turnCompletedLabel => 'Completed';
+
+  @override
+  String get turnStoppedLabel => 'Stopped';
+
+  @override
+  String get turnFailedLabel => 'Failed';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '${h}h',
+      if (seconds >= 60) '${m}m',
+      '${s}s',
+    ];
+    return parts.join(' ');
+  }
+
   // ── 工具卡 ──
   @override
   String toolErrorLine(Object error) => 'Error: $error';
@@ -375,9 +410,8 @@ class ChatEn implements ChatL10n {
   @override
   String retryAttemptSingle(int attempt) => '(attempt $attempt)';
   @override
-  String retryTitle(String attemptSuffix) => attemptSuffix.isEmpty
-      ? 'Retry'
-      : 'Retry $attemptSuffix';
+  String retryTitle(String attemptSuffix) =>
+      attemptSuffix.isEmpty ? 'Retry' : 'Retry $attemptSuffix';
 
   // ── 注入上下文行 ──
   @override
@@ -422,8 +456,7 @@ class ChatEn implements ChatL10n {
   @override
   String get ratingWithdrawFailed => 'Failed to withdraw rating';
   @override
-  String get rateBeforeNoteError =>
-      'Pick 👍/👎 before saving a note';
+  String get rateBeforeNoteError => 'Pick 👍/👎 before saving a note';
   @override
   String get helpfulTooltip => 'Helpful';
   @override
@@ -491,18 +524,15 @@ class ChatEn implements ChatL10n {
 
   // ── markdown 内嵌图 ──
   @override
-  String get markdownImageRetryPrompt =>
-      'Image failed to load; tap to retry';
+  String get markdownImageRetryPrompt => 'Image failed to load; tap to retry';
   @override
   String get imageAltPlaceholder => '[Image]';
 
   // ── 链接外开 ──
   @override
-  String get unsupportedLinkMessage =>
-      "This type of link can't be opened";
+  String get unsupportedLinkMessage => "This type of link can't be opened";
   @override
-  String get linkCopiedFallback =>
-      "Couldn't open the link; address copied";
+  String get linkCopiedFallback => "Couldn't open the link; address copied";
 
   // ── 图片拾取 ──
   @override
@@ -521,6 +551,58 @@ class ChatEn implements ChatL10n {
   String actionFailed(Object error) => 'Operation failed: $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Failed to load earlier messages: $error';
+  String loadOlderFailed(Object error) =>
+      'Failed to load earlier messages: $error';
 
+  // ── File viewer ──
+  @override
+  String fileLoadFailed(Object error) => 'Failed to load file: $error';
+  @override
+  String get fileEmptyLabel => 'Empty file';
+  @override
+  String get fileCopyTooltip => 'Copy all';
+  @override
+  String get fileCopiedToast => 'File content copied';
+  @override
+  String get fileReloadTooltip => 'Reload';
+  @override
+  String get fileLoadEarlier => 'Load earlier';
+  @override
+  String get fileLoadMore => 'Load more';
+  @override
+  String get fileEofLabel => 'End of file';
+
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Select messages';
+  @override
+  String selectedCount(int count) =>
+      count == 1 ? '1 selected' : '$count selected';
+  @override
+  String get copySelectedTooltip => 'Copy selected';
+  @override
+  String copySelectedDone(int count) =>
+      count == 1 ? 'Copied 1 message' : 'Copied $count messages';
+  @override
+  String get copySelectedEmpty => 'Nothing to copy';
+  @override
+  String get cancelSelectionTooltip => 'Exit selection';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'More actions';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Context $percent% used';
+  @override
+  String get contextDetailTitle => 'Context usage';
+  @override
+  String get contextSystemLabel => 'System prompt';
+  @override
+  String get contextToolsLabel => 'Tools';
+  @override
+  String get contextMessagesLabel => 'Messages';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

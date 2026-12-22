@@ -16,6 +16,8 @@ import 'package:singleman/ui/chat_view_model.dart';
 import 'package:singleman/ui/connect_config.dart';
 import 'package:singleman/ui/session_state_dot.dart'
     show SessionPixelChaseDot;
+import 'package:singleman/ui/workspace_browser.dart'
+    show sidebarViewMemoryOf;
 import 'package:singleman/wire/generated/wire_generated.dart';
 
 class _FakeWorkspaceStore implements WorkspaceStoreView {
@@ -240,11 +242,28 @@ void main() {
       reason: 'AppBar「新建会话」(命令入口已换 terminal 图标,无同款 add)',
     );
 
-    // 标题锚点与标题栏动作簇各只一份:修复前 AppBar 与 pane 标题行
-    // 各渲染一次 pane-title/timeline/terminal(两根标题栏叠放)。
+    // 标题锚点只一份:修复前 AppBar 与 pane 标题行各渲染一次 pane-title
+    // (两根标题栏叠放)。
     expect(find.byKey(const ValueKey('pane-title')), findsOneWidget);
+    // R6:右侧动作簇收进单个「更多」入口 —— 轨迹等动作不再平铺在 AppBar,
+    // 点击后才在弹层里出现(且全树只有一份)。
+    expect(
+      find.byKey(const ValueKey('session-actions-more')),
+      findsOneWidget,
+      reason: '标题栏只留「更多」一个动作入口',
+    );
+    expect(find.byIcon(Icons.timeline), findsNothing,
+        reason: '轨迹入口收进弹层,不再常驻平铺');
+    await tester.tap(find.byKey(const ValueKey('session-actions-more')));
+    // 注:本布局存在长驻动画,不能用 pumpAndSettle(会拖到超时,
+    // 与文件里其余窄屏用例的存量失败同源);显式 pump 到弹层内容出现即可。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byIcon(Icons.timeline), findsOneWidget,
-        reason: '「轨迹」动作仅 AppBar 一份');
+        reason: '弹层里保留轨迹行');
+    await tester.tapAt(const Offset(200, 40)); // 背板关闭弹层
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     // 命令与技能入口(用户诉求):标题栏移除,composer 工具行 terminal
     // 按钮是全 app 唯一入口。
     expect(
@@ -407,18 +426,19 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('s1'), findsOneWidget);
+    // 目录初始收起(用户诉求):组内行不直接可见。
+    expect(find.text('s1'), findsNothing);
     final groupHeader = find.descendant(
       of: find.byKey(const ValueKey('wide-sidebar-pane')),
       matching: find.text('可折叠工作区'),
     );
     await tester.tap(groupHeader);
     await tester.pump();
-    expect(find.text('s1'), findsNothing);
+    expect(find.text('s1'), findsOneWidget);
 
     await tester.tap(groupHeader);
     await tester.pump();
-    expect(find.text('s1'), findsOneWidget);
+    expect(find.text('s1'), findsNothing);
   });
 
   testWidgets('M6/M6.1:设置中心常驻入口 —— 窄屏抽屉内可见,连接子菜单可达',
@@ -599,6 +619,8 @@ void main() {
     ws.emit([
       _ws('w1', '名称工作区', ['p1', 'c1', 'raw-id-fallback']),
     ]);
+    // 行可见性验收:预设分组展开(目录默认收起)。
+    sidebarViewMemoryOf(ws).open.add('w1');
     final vm = ChatViewModel(store: sessions, connection: null);
 
     await tester.pumpWidget(
@@ -678,6 +700,8 @@ void main() {
     ws.emit([
       _ws('w1', '空白工作区', ['s1', 'b1', 'b2']),
     ]);
+    // 行可见性验收:预设分组展开(目录默认收起)。
+    sidebarViewMemoryOf(ws).open.add('w1');
     final vm = ChatViewModel(store: sessions, connection: null);
 
     await tester.pumpWidget(

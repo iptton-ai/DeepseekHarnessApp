@@ -18,6 +18,8 @@ void main() {
       initialBackoff: const Duration(milliseconds: 40),
       maxBackoff: const Duration(milliseconds: 200),
       probeTimeout: const Duration(milliseconds: 400),
+      // 零窗口 = 永不免探测:保证既有 wake 用例的活性探测照常触发。
+      activeTrafficWindow: Duration.zero,
     );
   });
 
@@ -105,6 +107,74 @@ void main() {
     );
   });
 
+  test(r'dsh 0.2.2-alpha.2: 投影帧一帧多键(changes[])→ 逐键下发,同 seq', () async {
+    controller.start();
+    await controller.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.ready)
+        .timeout(const Duration(seconds: 3));
+    final frames = <MuxFrame>[];
+    final errors = <Object>[];
+    final sub = controller.muxFrames.listen(frames.add);
+    final errSub = controller.protocolErrors.listen(errors.add);
+    addTearDown(sub.cancel);
+    addTearDown(errSub.cancel);
+    // 真实宿主:一个已提交事件同时改了标题与收件箱 → 一帧带两个键。
+    host.pushProjectionChanges(sessionId: 'session-multi', seq: 42, changes: <String, Object?>{
+      'title': '新标题',
+      'inbox': <String, dynamic>{
+        'next-turn': <Map<String, dynamic>>[],
+        'next-step': <Map<String, dynamic>>[],
+      },
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    final proj = frames
+        .whereType<MuxFrameSessionProjection>()
+        .where((f) => f.sessionId == 'session-multi')
+        .toList();
+    expect(proj.map((f) => f.key).toList(), <String>['title', 'inbox']);
+    expect(proj.every((f) => f.seq == 42), isTrue,
+        reason: 'seq 是该帧值反映到的日志水位,同帧各键共用');
+    expect(proj[0].value, '新标题');
+    // inbox 键照旧合成旧 queue 帧(整值收敛;空 inbox = 清场帧)。
+    expect(
+      frames.whereType<MuxFrameSessionQueue>().where((f) => f.sessionId == 'session-multi'),
+      hasLength(1),
+    );
+    expect(errors, isEmpty, reason: '多键帧是合法 wire,不得报畸形帧');
+  });
+
+  test('dsh 0.2.1-rc.3: follow 请求显式 activate:true(普通与 subagent 地址)', () async {
+    controller.start();
+    await controller.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.ready)
+        .timeout(const Duration(seconds: 3));
+    final ordinary = controller.openFollow('session-cold', maxMessages: 50);
+    final sub = controller.openFollowAddress(<String, dynamic>{
+      'kind': 'subagent',
+      'parentSessionId': 'session-cold',
+      'childSessionId': 'child-1',
+      'mode': 'continuable',
+    });
+    addTearDown(ordinary.cancel);
+    addTearDown(sub.cancel);
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    // 假主机镜像 strictObject:未知请求键会以流错误拒绝 —— 请求被接受
+    // 且被记录,即证明 activate 是合法请求面。
+    expect(host.followRequests, hasLength(2));
+    expect(host.followRequests[0], <String, dynamic>{
+      'address': <String, dynamic>{'kind': 'session', 'sessionId': 'session-cold'},
+      'activate': true,
+      'maxMessages': 50,
+    });
+    expect(host.followRequests[1]['activate'], true);
+    expect(host.followRequests[1]['address'], <String, dynamic>{
+      'kind': 'subagent',
+      'parentSessionId': 'session-cold',
+      'childSessionId': 'child-1',
+      'mode': 'continuable',
+    });
+  });
+
   test('unplug one socket: generation invalidates and rebuilds', () async {
     controller.start();
     final ready1 = await controller.snapshots
@@ -149,15 +219,37 @@ void main() {
     expect(ready.describe!.home, '/home/fake');
   });
 
-  test('handshake timeout counts as invalidation and retries', () async {
+  test(r'ready-wins: 探测腿挂起不再拖住握手($events ready 先到即就绪)', () async {
+    // P1c:探测(modelCatalog)与 WS+$events ready 并行竞速 —— 宿主忙/
+    // 探测慢时,ready 帧先到就宣告就绪,探测结果作废。
     host.hangDescribe = true;
     controller.start();
-    // describe 挂起 → 握手不成功 → 永远不 ready;停止挂起后应转 ready。
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    final connecting = controller.current;
-    expect(connecting, isNotNull);
-    expect(connecting!.phase == ConnectionPhase.connecting || connecting.phase == ConnectionPhase.down, isTrue);
+    final snap = await controller.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.ready)
+        .timeout(const Duration(seconds: 2));
+    expect(snap.describe!.home, '/home/fake');
+    expect(host.describeCalls, greaterThanOrEqualTo(1));
+
+    // 探测腿迟到失败不得拆掉已就绪的连接(同 cookie 已过 WS 鉴权)。
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(controller.current!.phase, ConnectionPhase.ready);
+    expect(controller.current!.generation, snap.generation);
     host.hangDescribe = false;
+  });
+
+  test(r'WS 腿握手超时($events ready 挂起)→ 失效重试,放行后恢复', () async {
+    host.hangEventsReady = true;
+    controller.start();
+    // ready 帧永不到达 → awaitReady 超时 → 失效退避;期间绝不 ready。
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final cur = controller.current;
+    expect(cur, isNotNull);
+    expect(
+      cur!.phase == ConnectionPhase.connecting || cur.phase == ConnectionPhase.down,
+      isTrue,
+      reason: 'ready 帧挂起时不得宣告就绪',
+    );
+    host.hangEventsReady = false;
     final ready = await controller.snapshots
         .firstWhere((s) => s.phase == ConnectionPhase.ready)
         .timeout(const Duration(seconds: 10));
@@ -240,7 +332,9 @@ void main() {
   });
 
   test('wake: connecting(在飞握手)→ no-op,不叠代际', () async {
-    host.hangDescribe = true;
+    // 挂 $events ready(而非探测腿):P1c 后探测挂起不再拖住握手,
+    // 只有 WS 腿挂起才能稳定停在 connecting。
+    host.hangEventsReady = true;
     controller.start();
     await controller.snapshots
         .firstWhere((s) => s.phase == ConnectionPhase.connecting)
@@ -252,5 +346,37 @@ void main() {
     expect(controller.current!.generation, gen,
         reason: 'connecting 态 wake 不得触发新代际(在飞握手自会出结果)');
     expect(controller.current!.phase, ConnectionPhase.connecting);
+    host.hangEventsReady = false;
+  });
+
+  test('wake: ready + 窗口内有入站帧 → 免活性探测(流式活跃不误拆)', () async {
+    // P1b:大免打扰窗 + 刚有控制帧到达 → wake 必须跳过探测(帧在流动
+    // = 链路活着;宿主忙时探测超时会误判死亡)。
+    final calm = ConnectionController(
+      baseUri: host.baseUri,
+      initialBackoff: const Duration(milliseconds: 40),
+      maxBackoff: const Duration(milliseconds: 200),
+      probeTimeout: const Duration(milliseconds: 400),
+      activeTrafficWindow: const Duration(seconds: 30),
+    );
+    addTearDown(() => calm.dispose());
+    calm.start();
+    final ready = await calm.snapshots
+        .firstWhere((s) => s.phase == ConnectionPhase.ready)
+        .timeout(const Duration(seconds: 3));
+    final callsBefore = host.describeCalls;
+
+    // 推一帧(session/control 广播)刷新 lastFrameAt,再 wake。
+    host.pushQueueFrame(sessionId: 'session-wake-skip', items: const []);
+    await calm.muxFrames
+        .firstWhere((f) => f is MuxFrameSessionQueue)
+        .timeout(const Duration(seconds: 2));
+    calm.wake();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    expect(host.describeCalls, callsBefore,
+        reason: '窗口内刚收到帧,wake 不得发探测 RPC');
+    expect(calm.current!.phase, ConnectionPhase.ready);
+    expect(calm.current!.generation, ready.generation);
   });
 }

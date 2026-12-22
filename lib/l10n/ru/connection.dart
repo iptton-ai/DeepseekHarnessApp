@@ -78,8 +78,8 @@ class ConnectionRu implements ConnectionL10n {
   @override
   String get presetStandardDescription =>
       'Агент для программирования с полным набором возможностей: '
-          'редактирование файлов, shell, поиск по файлам и в интернете, '
-          'Skills, план, цели, субагенты и рабочие процессы.';
+      'редактирование файлов, shell, поиск по файлам и в интернете, '
+      'Skills, план, цели, субагенты и рабочие процессы.';
 
   @override
   String get presetCodeName => 'PTC-режим';
@@ -87,8 +87,8 @@ class ConnectionRu implements ConnectionL10n {
   @override
   String get presetCodeDescription =>
       'Все возможности стандартного режима, а инструменты предоставляются '
-          'через Code Mode SDK, чтобы модель собирала многошаговые операции '
-          'в одной программе на TypeScript.';
+      'через Code Mode SDK, чтобы модель собирала многошаговые операции '
+      'в одной программе на TypeScript.';
 
   @override
   String get presetMinimalName => 'Минимальный режим';
@@ -96,7 +96,7 @@ class ConnectionRu implements ConnectionL10n {
   @override
   String get presetMinimalDescription =>
       'Агент для программирования всего с двумя инструментами: '
-          'постоянный bash и str_replace_editor.';
+      'постоянный bash и str_replace_editor.';
 
   @override
   String get presetCordisName => 'Режим создания';
@@ -104,8 +104,8 @@ class ConnectionRu implements ConnectionL10n {
   @override
   String get presetCordisDescription =>
       'Для создания собственных Agent preset: все возможности стандартного '
-          'режима плюс проверка состояния во время выполнения, эксперименты '
-          'с плагинами и руководство по написанию preset.';
+      'режима плюс проверка состояния во время выполнения, эксперименты '
+      'с плагинами и руководство по написанию preset.';
 
   // ── 工作模式切换业务错误码 ──
   @override
@@ -145,8 +145,8 @@ class ConnectionRu implements ConnectionL10n {
   @override
   String get presetStaleMountHint =>
       'Файл композиции этого режима менялся, пока хост работал (обычно после '
-          'обновления dsh без перезапуска); старая и новая версии конфликтуют, '
-          'и повтор не поможет — перезапустите хост с dsh, чтобы восстановить работу';
+      'обновления dsh без перезапуска); старая и новая версии конфликтуют, '
+      'и повтор не поможет — перезапустите хост с dsh, чтобы восстановить работу';
 
   // ── 目录浏览 ──
   @override
@@ -154,8 +154,7 @@ class ConnectionRu implements ConnectionL10n {
       'Не удаётся связаться с хостом: $reason';
 
   @override
-  String get dirListTimeout =>
-      'Истекло время ожидания при загрузке каталога';
+  String get dirListTimeout => 'Истекло время ожидания при загрузке каталога';
 
   @override
   String get dirListFailedFallback => 'Не удалось загрузить каталог';
@@ -230,31 +229,13 @@ class ConnectionRu implements ConnectionL10n {
       'Не удаётся подключиться к $authority: $detail';
 
   @override
-  String connectionInterrupted(String detail) =>
-      'Соединение прервано: $detail';
-
-  @override
-  String tlsHandshakeFailed(String detail) =>
-      'Ошибка рукопожатия TLS: $detail';
+  String tlsHandshakeFailed(String detail) => 'Ошибка рукопожатия TLS: $detail';
 
   @override
   String get gatewayResponseNotJson => 'Ответ шлюза — не JSON';
 
   @override
   String get gatewayMissingToken => 'В ответе шлюза нет токена';
-
-  @override
-  String get wrongPassword => 'Неверный пароль';
-
-  @override
-  String get passwordLoginDisabled =>
-      'На этом шлюзе выключен вход по паролю; используйте сопряжение';
-
-  @override
-  String get tooManyAttempts => 'Слишком много попыток; повторите позже';
-
-  @override
-  String gatewayHttpError(int status) => 'Ошибка шлюза (HTTP $status)';
 
   @override
   String get gatewayNotJsonObject => 'Ответ шлюза — не объект JSON';
@@ -285,11 +266,10 @@ class ConnectionRu implements ConnectionL10n {
   @override
   String noteTooLarge(int maxBytes) =>
       'Примечание слишком длинное (лимит — $maxBytes '
-          '${_p(maxBytes, 'символ', 'символа', 'символов')})';
+      '${_p(maxBytes, 'символ', 'символа', 'символов')})';
 
   @override
-  String get feedbackReadTimeout =>
-      'Истекло время ожидания при чтении отзыва';
+  String get feedbackReadTimeout => 'Истекло время ожидания при чтении отзыва';
 
   @override
   String get ratingSubmitTimeout =>
@@ -311,7 +291,7 @@ class ConnectionRu implements ConnectionL10n {
   @override
   String imageTooLarge(int bytes, int max) =>
       'Изображение слишком большое ($bytes > $max '
-          '${_p(bytes, 'байт', 'байта', 'байт')})';
+      '${_p(bytes, 'байт', 'байта', 'байт')})';
 
   @override
   String pixelsExceeded(int pixels, int max) =>
@@ -320,5 +300,5 @@ class ConnectionRu implements ConnectionL10n {
   @override
   String messageImageBytesExceeded(int total, int max) =>
       'Суммарный объём изображений сообщения превысил лимит ($total > $max '
-          '${_p(total, 'байт', 'байта', 'байт')})';
+      '${_p(total, 'байт', 'байта', 'байт')})';
 }

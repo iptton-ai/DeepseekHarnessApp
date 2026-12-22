@@ -1,0 +1,543 @@
+{
+  "module": "device-hub",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "DeviceList": {
+      "type": "object",
+      "properties": {
+        "hostId": {
+          "type": "string"
+        },
+        "currentDeviceId": {
+          "description": "Verified device of the calling Peer, or null while it has no identified binding.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "devices": {
+          "description": "Includes disconnected devices until logout is confirmed and their last login binding ends.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "description": "Display category, including categories supplied by plugins compiled separately from the directory reader.",
+                "type": "string"
+              },
+              "lastLoginAt": {
+                "description": "Latest known login time in Unix milliseconds. Omitted when no login time has been reported.",
+                "type": "number"
+              },
+              "states": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "const": "dsh/admission"
+                        },
+                        "status": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "pending"
+                            },
+                            {
+                              "type": "string",
+                              "const": "unknown"
+                            },
+                            {
+                              "type": "string",
+                              "const": "preparing"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "const": "dsh/gateway"
+                        },
+                        "status": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "live"
+                            },
+                            {
+                              "type": "string",
+                              "const": "disconnected"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "streamId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "status",
+                        "streamId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "attributes": {
+                "description": "Provider attributes keyed by their registered names. Omitted when the device has none.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "items": {}
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  ]
+                }
+              },
+              "id": {
+                "type": "string"
+              },
+              "model": {
+                "description": "Device model, such as iPhone 17 Pro. Omitted when unavailable.",
+                "type": "string"
+              },
+              "platform": {
+                "description": "Operating-system name for display. Omitted when unavailable.",
+                "type": "string"
+              },
+              "platformVersion": {
+                "description": "Version of the reported platform, when known.",
+                "type": "string"
+              },
+              "browser": {
+                "description": "Provider-reported browser and version, when known.",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "description": "Browser name, such as Chrome, Firefox, Opera or Safari.",
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "Browser version, when known.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "secure": {
+                "description": "Whether the Host observed TLS on this connection.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "states",
+              "id",
+              "secure"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pollIntervalMs": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hostId",
+        "currentDeviceId",
+        "devices",
+        "pollIntervalMs"
+      ],
+      "additionalProperties": false
+    },
+    "DevicePresence": {
+      "type": "object",
+      "properties": {
+        "hostId": {
+          "type": "string"
+        },
+        "recognition": {
+          "description": "Null when this Peer needs no client evidence.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "hostId",
+        "recognition"
+      ],
+      "additionalProperties": false
+    },
+    "BrowserDetailsReport": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "description": "Operating-system name as reported by the page, such as Chrome OS.",
+          "type": "string"
+        },
+        "platformVersion": {
+          "description": "Version of the reported platform, when the page can determine it.",
+          "type": "string"
+        },
+        "model": {
+          "description": "Device model reported for the same platform.",
+          "type": "string"
+        },
+        "browser": {
+          "description": "Browser in which the page is running.",
+          "type": "object",
+          "properties": {
+            "name": {
+              "description": "Browser name, such as Chrome, Firefox, Opera or Safari.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Browser version, when known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "desktopModeIPad": {
+          "description": "The collector identified an iPad from page features while its User-Agent appeared as macOS.",
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "DeviceHubReportBrowserDetailsArgs": {
+      "type": "object",
+      "properties": {
+        "details": {
+          "type": "object",
+          "properties": {
+            "platform": {
+              "description": "Operating-system name as reported by the page, such as Chrome OS.",
+              "type": "string"
+            },
+            "platformVersion": {
+              "description": "Version of the reported platform, when the page can determine it.",
+              "type": "string"
+            },
+            "model": {
+              "description": "Device model reported for the same platform.",
+              "type": "string"
+            },
+            "browser": {
+              "description": "Browser in which the page is running.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "description": "Browser name, such as Chrome, Firefox, Opera or Safari.",
+                  "type": "string"
+                },
+                "version": {
+                  "description": "Browser version, when known.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "desktopModeIPad": {
+              "description": "The collector identified an iPad from page features while its User-Agent appeared as macOS.",
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "details"
+      ],
+      "additionalProperties": false
+    },
+    "deviceHub/reportBrowserDetails:result": {},
+    "deviceHub/reportRecognition:source": {
+      "type": "string"
+    },
+    "JsonValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {}
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      ]
+    },
+    "DeviceHubReportRecognitionArgs": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {}
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          ]
+        }
+      },
+      "required": [
+        "evidence",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "deviceHub/reportRecognition:result": {},
+    "DeviceId": {
+      "type": "string"
+    },
+    "DeviceHubRequestLogoutArgs": {
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "deviceId"
+      ],
+      "additionalProperties": false
+    },
+    "DeviceLogoutResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "completed"
+                },
+                {
+                  "type": "string",
+                  "const": "failed"
+                }
+              ]
+            },
+            "deviceId": {
+              "type": "string"
+            },
+            "issuers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "issuer": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "A failed state leaves full revocation unconfirmed. Some credentials may already have been revoked.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "failed"
+                      },
+                      {
+                        "type": "string",
+                        "const": "revoked"
+                      },
+                      {
+                        "type": "string",
+                        "const": "partial"
+                      },
+                      {
+                        "type": "string",
+                        "const": "unsupported"
+                      }
+                    ]
+                  },
+                  "details": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "array",
+                        "items": {}
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "issuer",
+                  "state"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "status",
+            "deviceId",
+            "issuers"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "rejected"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "unsupported"
+                },
+                {
+                  "type": "string",
+                  "const": "not-found"
+                },
+                {
+                  "type": "string",
+                  "const": "in-progress"
+                },
+                {
+                  "type": "string",
+                  "const": "no-known-issuer"
+                }
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

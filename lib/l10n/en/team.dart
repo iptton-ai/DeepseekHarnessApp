@@ -5,7 +5,7 @@ class TeamEn implements TeamL10n {
   const TeamEn();
 
   @override
-  String get teamTitle => 'Agent Team';
+  String get teamTitle => 'Agent teamwork';
 
   @override
   String get refreshTooltip => 'Refresh team';
@@ -24,13 +24,13 @@ class TeamEn implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'Running',
-        'idle' => 'Idle',
-        'inactive' => 'Inactive',
-        'provisioning' => 'Provisioning',
-        'failed' => 'Failed',
-        _ => status,
-      };
+    'running' => 'Running',
+    'idle' => 'Idle',
+    'inactive' => 'Inactive',
+    'provisioning' => 'Provisioning',
+    'failed' => 'Failed',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Open teammate conversation';
@@ -58,11 +58,11 @@ class TeamEn implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Pending',
-        'in_progress' => 'In progress',
-        'completed' => 'Completed',
-        _ => 'Completed',
-      };
+    'pending' => 'Pending',
+    'in_progress' => 'In progress',
+    'completed' => 'Completed',
+    _ => 'Completed',
+  };
 
   @override
   String get newTaskAction => 'New task';
@@ -132,4 +132,45 @@ class TeamEn implements TeamL10n {
 
   @override
   String get rejectedFallback => 'Action rejected';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Enable agent teamwork';
+
+  @override
+  String get modeDescription =>
+      'Coordinate work and progress across agents with a shared task board for better results on complex tasks, with correspondingly higher token costs.';
+
+  @override
+  String get modeOn => 'On';
+
+  @override
+  String get modeOff => 'Off';
+
+  @override
+  String get disableTitle => 'Disable agent teamwork?';
+
+  @override
+  String get disableDescription =>
+      'Disabling agent teamwork during a conversation stops the use of shared task tools and team coordination instructions.';
+
+  @override
+  String get disableWarning =>
+      'Disabling it may affect cache reuse, increase subsequent token usage and costs, and affect collaboration on the current task.';
+
+  @override
+  String get disableConfirm => 'Disable';
+
+  @override
+  String get disabledHint =>
+      'Agent teamwork is off. When on, agents coordinate work and progress through a shared task board.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'Could not confirm the agent teamwork setting was saved. Try again: $message';
+
+  @override
+  String failureLine(String message) =>
+      'Invalid persisted task record: $message';
 }

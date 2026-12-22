@@ -5,7 +5,7 @@ class TeamDe implements TeamL10n {
   const TeamDe();
 
   @override
-  String get teamTitle => 'Agent-Team';
+  String get teamTitle => 'Zusammenarbeit von Agenten';
 
   @override
   String get refreshTooltip => 'Team aktualisieren';
@@ -24,13 +24,13 @@ class TeamDe implements TeamL10n {
 
   @override
   String memberStatus(String status) => switch (status) {
-        'running' => 'Läuft',
-        'idle' => 'Frei',
-        'inactive' => 'Inaktiv',
-        'provisioning' => 'Startet',
-        'failed' => 'Fehlgeschlagen',
-        _ => status,
-      };
+    'running' => 'Läuft',
+    'idle' => 'Frei',
+    'inactive' => 'Inaktiv',
+    'provisioning' => 'Startet',
+    'failed' => 'Fehlgeschlagen',
+    _ => status,
+  };
 
   @override
   String get openTranscriptTooltip => 'Teammate-Unterhaltung öffnen';
@@ -58,11 +58,11 @@ class TeamDe implements TeamL10n {
 
   @override
   String taskStatus(String status) => switch (status) {
-        'pending' => 'Offen',
-        'in_progress' => 'In Bearbeitung',
-        'completed' => 'Abgeschlossen',
-        _ => 'Abgeschlossen',
-      };
+    'pending' => 'Offen',
+    'in_progress' => 'In Bearbeitung',
+    'completed' => 'Abgeschlossen',
+    _ => 'Abgeschlossen',
+  };
 
   @override
   String get newTaskAction => 'Neue Aufgabe';
@@ -128,8 +128,50 @@ class TeamDe implements TeamL10n {
   String deleteTaskBody(String subject) => '„$subject" löschen?';
 
   @override
-  String get conflictToast => 'Aufgabe wurde anderweitig aktualisiert; neu geladen';
+  String get conflictToast =>
+      'Aufgabe wurde anderweitig aktualisiert; neu geladen';
 
   @override
   String get rejectedFallback => 'Aktion abgelehnt';
+
+  // ── 模式开关(dsh 0.3.0;web client-ui-agent-team 0.3.0 词条对齐)──
+
+  @override
+  String get modeLabel => 'Zusammenarbeit von Agenten aktivieren';
+
+  @override
+  String get modeDescription =>
+      'Koordiniert Arbeit und Fortschritt mehrerer Agenten über ein gemeinsames Aufgabenboard – bessere Ergebnisse bei komplexen Aufgaben, entsprechend höhere Token-Kosten.';
+
+  @override
+  String get modeOn => 'Ein';
+
+  @override
+  String get modeOff => 'Aus';
+
+  @override
+  String get disableTitle => 'Zusammenarbeit von Agenten deaktivieren?';
+
+  @override
+  String get disableDescription =>
+      'Wenn Sie die Agentenzusammenarbeit während einer Unterhaltung deaktivieren, werden gemeinsame Aufgabentools und Koordinationsanweisungen für das Team nicht mehr verwendet.';
+
+  @override
+  String get disableWarning =>
+      'Das Deaktivieren kann die Cache-Wiederverwendung beeinträchtigen, den späteren Tokenverbrauch und die Kosten erhöhen und die Zusammenarbeit an der aktuellen Aufgabe stören.';
+
+  @override
+  String get disableConfirm => 'Deaktivieren';
+
+  @override
+  String get disabledHint =>
+      'Die Agentenzusammenarbeit ist aus. Wenn aktiviert, koordinieren Agenten Arbeit und Fortschritt über ein gemeinsames Aufgabenboard.';
+
+  @override
+  String modeSaveFailed(String message) =>
+      'Die Einstellung für Agentenzusammenarbeit konnte nicht als gespeichert bestätigt werden. Erneut versuchen: $message';
+
+  @override
+  String failureLine(String message) =>
+      'Ungültiger persistenter Aufgabeneintrag: $message';
 }

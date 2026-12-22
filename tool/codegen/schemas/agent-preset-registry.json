@@ -1,118 +1,72 @@
 {
-  "module": "agent-presets",
-  "dshVersion": "0.1.6-alpha.2",
+  "module": "agent-preset-registry",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
-    "agentPresets/copy:from": {
+    "SessionId": {
       "type": "string"
     },
-    "agentPresets/copy:id": {
-      "type": "string"
+    "AgentPresetsComposedArgs": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentId"
+      ],
+      "additionalProperties": false
     },
-    "agentPresets/copy:name": {
+    "agentPresets/composed:result": {
       "anyOf": [
-        {},
+        {
+          "type": "null"
+        },
         {
           "type": "string"
         }
       ]
     },
-    "AgentPresetsCopyArgs": {
-      "type": "object",
-      "properties": {
-        "from": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "anyOf": [
-            {},
-            {
-              "type": "string"
-            }
-          ]
-        }
-      },
-      "required": [
-        "from",
-        "id",
-        "name"
-      ],
-      "additionalProperties": false
-    },
-    "agentPresets/copy:result": {},
-    "agentPresets/deletePreset:id": {
-      "type": "string"
-    },
-    "AgentPresetsDeletePresetArgs": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "additionalProperties": false
-    },
-    "agentPresets/deletePreset:result": {},
     "AgentPresetRoster": {
       "type": "object",
       "properties": {
         "presets": {
+          "description": "Every current declaration, including activation failures.",
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "id": {
+                "description": "Stable identifier; also the label's fallback.",
                 "type": "string"
               },
-              "trust": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "system"
-                  },
-                  {
-                    "type": "string",
-                    "const": "user"
-                  }
-                ]
-              },
               "isDefault": {
+                "description": "Whether a session naming no preset composes this one.",
                 "type": "boolean"
               },
               "name": {
+                "description": "Display name the preset published.",
                 "type": "string"
               },
               "description": {
+                "description": "One sentence on what this preset is for.",
                 "type": "string"
               },
               "broken": {
+                "description": "Why this preset cannot compose a session; absent when it can.",
                 "type": "string"
               }
             },
             "required": [
               "id",
-              "trust",
               "isDefault"
             ],
             "additionalProperties": false
           }
-        },
-        "authorable": {
-          "type": "boolean"
-        },
-        "modeSelectionEnabled": {
-          "type": "boolean"
         }
       },
       "required": [
-        "presets",
-        "authorable",
-        "modeSelectionEnabled"
+        "presets"
       ],
       "additionalProperties": false
     },
@@ -135,39 +89,27 @@
       "type": "object",
       "properties": {
         "agentPreset": {
+          "description": "The preset the composition belongs to.",
           "type": "string"
         },
-        "trust": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "system"
-            },
-            {
-              "type": "string",
-              "const": "user"
-            }
-          ]
-        },
         "content": {
+          "description": "The declared child plugin list as entry-list YAML, `!!js` expressions included.",
           "type": "string"
         },
         "name": {
+          "description": "Display name the preset published.",
           "type": "string"
         },
         "description": {
+          "description": "One sentence on what this preset is for.",
           "type": "string"
         }
       },
       "required": [
         "agentPreset",
-        "trust",
         "content"
       ],
       "additionalProperties": false
-    },
-    "SessionId": {
-      "type": "string"
     },
     "agentPresets/select:agentPreset": {
       "type": "string"

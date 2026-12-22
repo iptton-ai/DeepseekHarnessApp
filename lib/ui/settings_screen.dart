@@ -11,8 +11,8 @@
 //   入口本身不再隐藏 —— 手机也要能进设置发起配对):
 //   模型提供方(状态点+名称+自定义标签)→ 整卡推入二级页编辑
 //   (API 密钥只写输入、baseURL、模型列表、获取可用模型、删除提供方确认)
-//   + 通用:默认权限预设(schema 动态读,读不到隐藏该行;danger-full-access
-//   需显式风险确认,不可跳过)+ 打开配置文件
+//   + 通用:默认权限预设(schema 动态读,读不到整卡隐藏;danger-full-access
+//   需显式风险确认,不可跳过)
 // - 契约(docs/audit/conversation.md §1/2/3/6/7 + DSH-PROTOCOL §6):
 //   settings/credentials/llm.discoverModels 仅特权形态可用(LAN 403)
 // - revision 冲突(settings-conflict):snackBar「配置已在别处修改,已重新加载」
@@ -29,6 +29,8 @@ import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/ui/device_name_dialog.dart';
 import 'package:singleman/sessions/settings_store.dart';
 import 'package:singleman/sessions/theme_store.dart';
+import 'package:singleman/sessions/transcript_view.dart';
+import 'package:singleman/sessions/ui_prefs_store.dart';
 import 'package:singleman/ui/connect_config.dart';
 import 'package:singleman/ui/language_row.dart';
 import 'package:singleman/ui/theme_mode_row.dart';
@@ -83,7 +85,10 @@ class SettingsEntryButton extends StatelessWidget {
     return ListTile(
       // 触控区 ≥44dp(ListTile 默认 56)。
       leading: const Icon(Icons.settings_outlined, size: 20),
-      title: Text(tr.settings.settingsTitle, style: const TextStyle(fontSize: 14)),
+      title: Text(
+        tr.settings.settingsTitle,
+        style: const TextStyle(fontSize: 14),
+      ),
       trailing: const Icon(Icons.chevron_right, size: 18),
       onTap: () => showSettingsHub(
         context,
@@ -291,7 +296,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
               _SectionHeader(tr.settings.sectionSession),
-              _SettingsCard(children: [_modelTile(context)]),
+              _SettingsCard(
+                children: [
+                  _modelTile(context),
+                  // 消息多选:辅助内容(思考/工具)是否可选(设备级偏好,
+                  // 与 MessageSelectionController 共享同名全局单例)。
+                  const _SelectAuxiliaryTile(),
+                  // 工作步骤展示:过程(思考/工具)在会话流中的折叠密度
+                  //(设备级偏好;与 ChatNodeList 共享同一单例,切换即时生效)。
+                  const _TranscriptViewRow(),
+                ],
+              ),
               if (hasConnection) ...[
                 _SectionHeader(tr.settings.sectionConnection),
                 _SettingsCard(children: _connectionSection(context)),
@@ -332,12 +347,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       for (final p in snap.providers) _providerTile(context, p),
                   ],
                 ),
+                // 通用分区(「打开配置文件」行已移除,仅剩权限预设;
+                // schema 读不到时仅该行隐藏,分区标题保留)。
                 _SectionHeader(tr.settings.sectionGeneral),
                 _SettingsCard(
                   children: [
                     if (presetOptions != null)
                       _permissionPresetTile(context, presetOptions),
-                    _openDocumentTile(context),
                   ],
                 ),
               ] else ...[
@@ -623,7 +639,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: Theme.of(context).colorScheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(tr.settings.customBadge, style: const TextStyle(fontSize: 10)),
+              child: Text(
+                tr.settings.customBadge,
+                style: const TextStyle(fontSize: 10),
+              ),
             ),
           ],
         ],
@@ -693,30 +712,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListTile(
       leading: const Icon(Icons.lock_outline, size: 20),
       title: Text(tr.settings.defaultPermissionPreset),
-      subtitle: Text(current == null ? tr.settings.notSet : _titleCase(current)),
+      subtitle: Text(
+        current == null ? tr.settings.notSet : _titleCase(current),
+      ),
       trailing: const Icon(Icons.expand_more),
       enabled: writable,
       onTap: writable ? () => _pickPreset(context, options) : null,
-    );
-  }
-
-  Widget _openDocumentTile(BuildContext context) {
-    final available = widget.store.current.hasDocument;
-    return ListTile(
-      leading: const Icon(Icons.description_outlined, size: 20),
-      title: Text(tr.settings.openConfigFile),
-      subtitle: Text(
-        available
-            ? tr.settings.openConfigAvailableSubtitle
-            : tr.settings.openConfigMissingSubtitle,
-      ),
-      trailing: const Icon(Icons.chevron_right, size: 18),
-      enabled: available,
-      onTap: available
-          ? () => _runSafe(context, () async {
-              await widget.store.openDocument();
-            }, success: tr.settings.openConfigRequested)
-          : null,
     );
   }
 
@@ -1014,14 +1015,19 @@ class _ProviderEditPageState extends State<_ProviderEditPage> {
             const SizedBox(height: 8),
             _fullButton(
               onPressed: !writable || _savingBaseURL ? null : _saveBaseURL,
-              label: _savingBaseURL ? tr.settings.saving : tr.settings.saveBaseUrl,
+              label: _savingBaseURL
+                  ? tr.settings.saving
+                  : tr.settings.saveBaseUrl,
             ),
             const SizedBox(height: 20),
             _fieldLabel(context, tr.settings.modelsLabel),
             if (entry.models.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(tr.settings.noModels, style: const TextStyle(fontSize: 12)),
+                child: Text(
+                  tr.settings.noModels,
+                  style: const TextStyle(fontSize: 12),
+                ),
               )
             else
               for (final m in entry.models) _modelRow(m),
@@ -1092,7 +1098,9 @@ class _ProviderEditPageState extends State<_ProviderEditPage> {
             const Divider(height: 32),
             _fullButton(
               onPressed: !writable || _deleting ? null : _confirmDelete,
-              label: _deleting ? tr.settings.deleting : tr.settings.deleteProvider,
+              label: _deleting
+                  ? tr.settings.deleting
+                  : tr.settings.deleteProvider,
               icon: Icons.delete_outline,
               destructive: true,
             ),
@@ -1104,7 +1112,10 @@ class _ProviderEditPageState extends State<_ProviderEditPage> {
 
   Widget _statusRow(BuildContext context, ProviderEntry entry) {
     final (dot, label) = switch (entry.credentialStatus) {
-      CredentialStatus.configured => (Colors.green, tr.settings.providerKeyConfigured),
+      CredentialStatus.configured => (
+        Colors.green,
+        tr.settings.providerKeyConfigured,
+      ),
       CredentialStatus.missing => (Colors.red, tr.settings.credentialsMissing),
       CredentialStatus.none => (Colors.grey, tr.settings.credentialsNoRef),
     };
@@ -1197,6 +1208,146 @@ class _ProviderEditPageState extends State<_ProviderEditPage> {
 }
 
 // ---- 小组件与工具 ----
+
+/// 「多选包含思考与工具」开关(设备级偏好;消息多选控制器读同一单例,
+/// 打开后多选模式才能勾选思考过程/工具调用/命令卡/注入上下文)。
+class _SelectAuxiliaryTile extends StatefulWidget {
+  const _SelectAuxiliaryTile();
+
+  @override
+  State<_SelectAuxiliaryTile> createState() => _SelectAuxiliaryTileState();
+}
+
+class _SelectAuxiliaryTileState extends State<_SelectAuxiliaryTile> {
+  @override
+  void initState() {
+    super.initState();
+    uiPrefsStore.addListener(_onChanged);
+    // 幂等装载:设置页显示的必须是磁盘真值(冷启动已 load 过 = no-op)。
+    unawaited(uiPrefsStore.load());
+  }
+
+  @override
+  void dispose() {
+    uiPrefsStore.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      key: const ValueKey('select-auxiliary-switch'),
+      value: uiPrefsStore.selectAuxiliary,
+      secondary: const Icon(Icons.checklist_rtl, size: 20),
+      title: Text(tr.settings.selectAuxiliaryTitle),
+      subtitle: Text(
+        tr.settings.selectAuxiliarySubtitle,
+        style: const TextStyle(fontSize: 12),
+      ),
+      onChanged: (v) => unawaited(uiPrefsStore.setSelectAuxiliary(v)),
+    );
+  }
+}
+
+/// 「工作步骤展示」四选一行(设备级偏好,对齐 dsh web ui-chat.transcriptView):
+/// 简洁/标准/详细/完全展开。ChatNodeList 监听同一单例,选择即时生效。
+class _TranscriptViewRow extends StatefulWidget {
+  const _TranscriptViewRow();
+
+  @override
+  State<_TranscriptViewRow> createState() => _TranscriptViewRowState();
+}
+
+class _TranscriptViewRowState extends State<_TranscriptViewRow> {
+  @override
+  void initState() {
+    super.initState();
+    uiPrefsStore.addListener(_onChanged);
+    // 幂等装载:设置页显示的必须是磁盘真值(冷启动已 load 过 = no-op)。
+    unawaited(uiPrefsStore.load());
+  }
+
+  @override
+  void dispose() {
+    uiPrefsStore.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  static const _modes = TranscriptViewMode.values;
+
+  String _modeLabel(TranscriptViewMode mode) => switch (mode) {
+    TranscriptViewMode.compact => tr.settings.transcriptModeCompact,
+    TranscriptViewMode.standard => tr.settings.transcriptModeStandard,
+    TranscriptViewMode.detailed => tr.settings.transcriptModeDetailed,
+    TranscriptViewMode.verbose => tr.settings.transcriptModeVerbose,
+  };
+
+  void _pick() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final mode in _modes)
+              ListTile(
+                key: ValueKey('transcript-mode-${mode.name}'),
+                title: Text(_modeLabel(mode)),
+                minTileHeight: 48,
+                trailing: uiPrefsStore.transcriptView == mode
+                    ? const Icon(Icons.check, size: 20)
+                    : null,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(uiPrefsStore.setTranscriptView(mode));
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      key: const ValueKey('transcript-view-row'),
+      leading: const Icon(Icons.format_list_numbered, size: 20),
+      title: Text(
+        tr.settings.transcriptViewTitle,
+        style: const TextStyle(fontSize: 14),
+      ),
+      subtitle: Text(
+        tr.settings.transcriptViewSubtitle,
+        style: const TextStyle(fontSize: 12),
+      ),
+      // 当前档名挂在尾部(web PreferenceRow selectedLabel 同位)。
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _modeLabel(uiPrefsStore.transcriptView),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: 2),
+          const Icon(Icons.chevron_right, size: 18),
+        ],
+      ),
+      onTap: _pick,
+    );
+  }
+}
 
 class _SettingsLoadError extends StatelessWidget {
   const _SettingsLoadError({required this.message, required this.onRetry});
@@ -1405,7 +1556,9 @@ Future<bool> _runSafe(
     }
     return true;
   } on SettingsConflictError {
-    messenger.showSnackBar(SnackBar(content: Text(tr.settings.conflictReloaded)));
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr.settings.conflictReloaded)),
+    );
     return false;
   } on Object catch (e) {
     messenger.showSnackBar(

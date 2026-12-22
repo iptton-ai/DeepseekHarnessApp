@@ -98,8 +98,7 @@ class CordisPl implements CordisL10n {
   String get cancelAction => 'Anuluj';
 
   @override
-  String approvalToast(String name) =>
-      'Wtyczka „$name” prosi o zatwierdzenie';
+  String approvalToast(String name) => 'Wtyczka „$name” prosi o zatwierdzenie';
 
   @override
   String get viewAction => 'Pokaż';
@@ -112,7 +111,7 @@ class CordisPl implements CordisL10n {
   @override
   String subagentsRunning(int count, int running) =>
       '$count ${_p(count, 'podagent', 'podagenci', 'podagentów')}, '
-          'w tym uruchomione: $running';
+      'w tym uruchomione: $running';
 
   @override
   String get catalogTitle => 'Podagenci';
@@ -120,12 +119,12 @@ class CordisPl implements CordisL10n {
   @override
   String get parentUnavailableBanner =>
       'Sesja nadrzędna się zakończyła; podagenci są tylko do podglądu, '
-          'kontynuacja niemożliwa';
+      'kontynuacja niemożliwa';
 
   @override
   String get refreshFailedNote =>
       'Nie udało się odświeżyć katalogu — poniżej zawartość z ostatniego '
-          'udanego wczytania';
+      'udanego wczytania';
 
   @override
   String get loadingSubagentsRow => 'Wczytywanie podagentów…';
@@ -137,8 +136,7 @@ class CordisPl implements CordisL10n {
   String diagnosticLine(Object reason) => 'Diagnostyka ($reason)';
 
   @override
-  String get diagnosticUnavailableSubtitle =>
-      'Ten podagent jest niedostępny';
+  String get diagnosticUnavailableSubtitle => 'Ten podagent jest niedostępny';
 
   @override
   String get modeContinuable => 'Wznawialny';
@@ -206,7 +204,7 @@ class CordisPl implements CordisL10n {
   @override
   String get oneShotEndedNote =>
       'To zapis jednorazowego wykonania; został zakończony i nie można go '
-          'kontynuować';
+      'kontynuować';
 
   @override
   String get parentGoneNote =>
@@ -245,8 +243,7 @@ class CordisPl implements CordisL10n {
   String get groupPluginsHeader => 'Wtyczki';
 
   @override
-  String get emptyNoCommands =>
-      'Brak dostępnych poleceń ani umiejętności';
+  String get emptyNoCommands => 'Brak dostępnych poleceń ani umiejętności';
 
   @override
   String get emptyNoMatches => 'Brak dopasowań';
@@ -259,8 +256,7 @@ class CordisPl implements CordisL10n {
       'Ta sesja nie udostępnia poleceń (sesja podagenta)';
 
   @override
-  String get degradedCatalogPrefix =>
-      'Nie udało się wczytać katalogu poleceń';
+  String get degradedCatalogPrefix => 'Nie udało się wczytać katalogu poleceń';
 
   // ── 交互卡 ──
   @override
@@ -307,6 +303,6 @@ class CordisPl implements CordisL10n {
   @override
   String get previewNonTextMessage => '(wiadomość nietekstowa)';
   @override
-  String get degradedSkills => 'Nie udało się wczytać katalogu umiejętności; tylko polecenia';
-
+  String get degradedSkills =>
+      'Nie udało się wczytać katalogu umiejętności; tylko polecenia';
 }

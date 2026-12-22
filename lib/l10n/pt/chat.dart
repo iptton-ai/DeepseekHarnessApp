@@ -26,7 +26,8 @@ class ChatPt implements ChatL10n {
   String get questionLateProcessed =>
       'Esta pergunta já foi tratada (resposta tardia)';
   @override
-  String get answerRejectedFormat => 'Resposta rejeitada: formato de resposta inválido';
+  String get answerRejectedFormat =>
+      'Resposta rejeitada: formato de resposta inválido';
   @override
   String answerSendFailed(Object error) => 'Falha ao enviar a resposta: $error';
   @override
@@ -51,8 +52,7 @@ class ChatPt implements ChatL10n {
   @override
   String get collapseSidebarTooltip => 'Recolher barra lateral';
   @override
-  String get newSessionHereTooltip =>
-      'Nova sessão (área de trabalho atual)';
+  String get newSessionHereTooltip => 'Nova sessão (área de trabalho atual)';
   @override
   String get newWorkspaceTooltip => 'Nova área de trabalho';
   @override
@@ -153,7 +153,7 @@ class ChatPt implements ChatL10n {
   @override
   String get emptyConversationGuide =>
       'Escolha uma sessão ou crie uma nova na barra lateral.\n'
-          'Descreva um objetivo, cole código ou utilize um comando /.';
+      'Descreva um objetivo, cole código ou utilize um comando /.';
   @override
   String get hintPillCode => 'Colaboração em código';
   @override
@@ -211,7 +211,7 @@ class ChatPt implements ChatL10n {
   @override
   String get fullAccessWarningBody =>
       '«Acesso total» (danger-full-access) concede às ferramentas permissões '
-          'ilimitadas sobre o sistema de ficheiros e a execução de comandos.';
+      'ilimitadas sobre o sistema de ficheiros e a execução de comandos.';
   @override
   String get riskAcceptContinue => 'Compreendo o risco, continuar';
 
@@ -232,7 +232,7 @@ class ChatPt implements ChatL10n {
   @override
   String commandDirectoryNotReady(String name) =>
       'O catálogo de comandos ainda não está pronto; não é possível interpretar '
-          '/$name, tente novamente dentro de instantes';
+      '/$name, tente novamente dentro de instantes';
   @override
   String commandExecuteFailed(Object error) =>
       'Falha na execução do comando: $error';
@@ -273,8 +273,7 @@ class ChatPt implements ChatL10n {
   @override
   String get copyFullTextTooltip => 'Copiar todo o texto';
   @override
-  String get forkFromHereTooltip =>
-      'Bifurcar uma nova sessão a partir daqui';
+  String get forkFromHereTooltip => 'Bifurcar uma nova sessão a partir daqui';
 
   // ── think 折叠块 ──
   @override
@@ -290,6 +289,42 @@ class ChatPt implements ChatL10n {
   String get thinkFullTextTitle => 'Texto integral do raciocínio';
   @override
   String get viewFullThinkingLabel => 'Ver o raciocínio completo';
+
+  // ── cartão de grupo de processo e controle de turno (visualização de etapas) ──
+  @override
+  String get processKindThinking => 'Raciocínio';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) =>
+      count == 1 ? '1 passo' : '$count passos';
+
+  @override
+  String turnCompletedTook(String duration) => 'Concluído em $duration';
+
+  @override
+  String get turnCompletedLabel => 'Concluído';
+
+  @override
+  String get turnStoppedLabel => 'Parado';
+
+  @override
+  String get turnFailedLabel => 'Falhou';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '$h h',
+      if (seconds >= 60) '$m min',
+      '$s s',
+    ];
+    return parts.join(' ');
+  }
 
   // ── 工具卡 ──
   @override
@@ -380,9 +415,8 @@ class ChatPt implements ChatL10n {
   @override
   String get compactionGenericLabel => 'Compactação';
   @override
-  String compactionMessagesDetail(int count) => count == 1
-      ? 'Compactou 1 mensagem'
-      : 'Compactou $count mensagens';
+  String compactionMessagesDetail(int count) =>
+      count == 1 ? 'Compactou 1 mensagem' : 'Compactou $count mensagens';
 
   // ── 重试/错误内联细行 ──
   @override
@@ -437,8 +471,7 @@ class ChatPt implements ChatL10n {
   @override
   String get ratingWithdrawFailed => 'Falha ao retirar a avaliação';
   @override
-  String get rateBeforeNoteError =>
-      'Escolha 👍/👎 antes de guardar uma nota';
+  String get rateBeforeNoteError => 'Escolha 👍/👎 antes de guardar uma nota';
   @override
   String get helpfulTooltip => 'Útil';
   @override
@@ -503,8 +536,7 @@ class ChatPt implements ChatL10n {
   @override
   String get sessionDotUnread => 'Estado da sessão: mensagens não lidas';
   @override
-  String get sessionDotNeedsInput =>
-      'Estado da sessão: à espera de introdução';
+  String get sessionDotNeedsInput => 'Estado da sessão: à espera de introdução';
   @override
   String get sessionDotError => 'Estado da sessão: erro';
 
@@ -523,6 +555,24 @@ class ChatPt implements ChatL10n {
   String get linkCopiedFallback =>
       'Não foi possível abrir a ligação; endereço copiado';
 
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) => 'Falha ao carregar o ficheiro: $error';
+  @override
+  String get fileEmptyLabel => 'Ficheiro vazio';
+  @override
+  String get fileCopyTooltip => 'Copiar tudo';
+  @override
+  String get fileCopiedToast => 'Conteúdo do ficheiro copiado';
+  @override
+  String get fileReloadTooltip => 'Recarregar';
+  @override
+  String get fileLoadEarlier => 'Carregar anteriores';
+  @override
+  String get fileLoadMore => 'Carregar mais';
+  @override
+  String get fileEofLabel => 'Fim do ficheiro';
+
   // ── 图片拾取 ──
   @override
   String imagePickerOpenFailed(Object error) =>
@@ -540,6 +590,40 @@ class ChatPt implements ChatL10n {
   String actionFailed(Object error) => 'Falha na operação: $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Falha ao carregar mensagens anteriores: $error';
+  String loadOlderFailed(Object error) =>
+      'Falha ao carregar mensagens anteriores: $error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Selecionar mensagens';
+  @override
+  String selectedCount(int count) =>
+      count == 1 ? '1 selecionada' : '$count selecionadas';
+  @override
+  String get copySelectedTooltip => 'Copiar seleção';
+  @override
+  String copySelectedDone(int count) =>
+      count == 1 ? 'Copiou 1 mensagem' : 'Copiou $count mensagens';
+  @override
+  String get copySelectedEmpty => 'Não há conteúdo para copiar';
+  @override
+  String get cancelSelectionTooltip => 'Sair da seleção';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'Mais ações';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Contexto usado: $percent%';
+  @override
+  String get contextDetailTitle => 'Ocupação do contexto';
+  @override
+  String get contextSystemLabel => 'Prompt de sistema';
+  @override
+  String get contextToolsLabel => 'Ferramentas';
+  @override
+  String get contextMessagesLabel => 'Mensagens';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

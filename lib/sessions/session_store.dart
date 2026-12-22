@@ -17,6 +17,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:singleman/connection/alpha_wire.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/sessions/attachments.dart';
@@ -110,8 +112,7 @@ class SessionLog {
   }
 
   /// 已装载的最早 seq(loadOlder 的 beforeSeq 锚点)。
-  int? get earliestLoadedSeq =>
-      _events.isEmpty ? null : _events.first.seq;
+  int? get earliestLoadedSeq => _events.isEmpty ? null : _events.first.seq;
 
   /// 某 seq 是否已装载(缺口回填的衔接判定;与 earliest 无关 ——
   /// 日志可因缓存/翻页持有低于缺口的更早事件)。
@@ -201,6 +202,14 @@ class SessionStore implements SessionStoreView {
   // ── session/follow 流(每打开的日志一条;代际翻转重开)────────────────
   final Map<String, AlphaStreamHandle<AlphaFollowFrame>> _follows = {};
   final Map<String, StreamSubscription<AlphaFollowFrame>> _followSubs = {};
+
+  /// follow 流意外终止(快照已到后 end/error)的自愈重开:按会话退避。
+  /// 此前 onDone/onError 只处理「快照前终止」的等待者,快照后终止静默 ——
+  /// 流死了日志永远停更,mux 却活着(网关 ping 照常),上层毫无感知
+  /// (2026-12-16 手机端「消息不更新」实锤)。
+  final Map<String, int> _followReopenAttempts = {};
+  final Map<String, Timer> _followReopenTimers = {};
+  final Map<String, int?> _followMaxMessages = {};
   int _requestSeq = 0;
 
   /// 会话列表快照流。
@@ -221,7 +230,8 @@ class SessionStore implements SessionStoreView {
       List<SessionSummary>.unmodifiable(_projectedSummaries(_summaries));
 
   /// 取(或建)某会话的日志。
-  SessionLog logFor(String sessionId) => _logs.putIfAbsent(sessionId, () => SessionLog(sessionId));
+  SessionLog logFor(String sessionId) =>
+      _logs.putIfAbsent(sessionId, () => SessionLog(sessionId));
 
   void start() {
     if (_started) return;
@@ -232,9 +242,11 @@ class SessionStore implements SessionStoreView {
           snap.generation > _lastReadyGeneration) {
         _lastReadyGeneration = snap.generation;
         // 重连=全量重取(无 since);已积累的事件日志靠 seq 去重保留。
-        unawaited(refresh().catchError((Object e) {
-          // dispose 竞态下的连接取消不外泄(refresh 由下一次代际重试)。
-        }));
+        unawaited(
+          refresh().catchError((Object e) {
+            // dispose 竞态下的连接取消不外泄(refresh 由下一次代际重试)。
+          }),
+        );
         _reopenFollows();
       }
     });
@@ -269,6 +281,10 @@ class SessionStore implements SessionStoreView {
     }
     _followSubs.clear();
     _follows.clear();
+    for (final t in _followReopenTimers.values) {
+      t.cancel();
+    }
+    _followReopenTimers.clear();
     for (final log in _logs.values) {
       await log.dispose();
     }
@@ -280,20 +296,24 @@ class SessionStore implements SessionStoreView {
 
   /// 投影单键落地(高 seq 覆盖低 seq;低/等 seq 丢弃,重放帧零副作用)。
   /// 返回是否有键值更新(调用方据此决定是否重发摘要流)。
-  bool _applyProjectionValue(String sessionId, String key, dynamic value, int seq) {
+  bool _applyProjectionValue(
+    String sessionId,
+    String key,
+    dynamic value,
+    int seq,
+  ) {
     final seqs = _projectionSeqs.putIfAbsent(sessionId, () => <String, int>{});
     if ((seqs[key] ?? -1) >= seq) return false;
     seqs[key] = seq;
-    _projectionValues.putIfAbsent(sessionId, () => <String, dynamic>{})[key] = value;
+    _projectionValues.putIfAbsent(sessionId, () => <String, dynamic>{})[key] =
+        value;
     return true;
   }
 
   /// 把 overlay 合并进摘要列表(仅重建有新键值的行;无 overlay 原样返回)。
   List<SessionSummary> _projectedSummaries(List<SessionSummary> items) {
     if (_projectionValues.isEmpty) return items;
-    return [
-      for (final s in items) _mergeOne(s),
-    ];
+    return [for (final s in items) _mergeOne(s)];
   }
 
   SessionSummary _mergeOne(SessionSummary s) {
@@ -411,7 +431,8 @@ class SessionStore implements SessionStoreView {
           log.appendAll(events);
           if (pristine) {
             final cursor = entry['cursor'];
-            if (cursor is num && cursor.toInt() >= 0) log.cursor = cursor.toInt();
+            if (cursor is num && cursor.toInt() >= 0)
+              log.cursor = cursor.toInt();
             final hasOlder = entry['hasOlder'];
             if (hasOlder is bool) log.hasOlder = hasOlder;
             final watermark = entry['projectionWatermark'];
@@ -455,8 +476,9 @@ class SessionStore implements SessionStoreView {
             'sessionId': log.sessionId,
             'events': [
               // 只保尾巴:earliestLoadedSeq 锚点随截断前移,loadOlder 照常。
-              for (final e
-                  in log.events.skip(max(0, log.events.length - kCacheMaxEventsPerLog)))
+              for (final e in log.events.skip(
+                max(0, log.events.length - kCacheMaxEventsPerLog),
+              ))
                 e.toJson(),
             ],
             'cursor': log.cursor,
@@ -508,7 +530,12 @@ class SessionStore implements SessionStoreView {
         final block = s.projections;
         if (block == null) continue;
         for (final key in block.values.keys) {
-          _applyProjectionValue(s.sessionId, key, block.values[key], block.asOfSeq);
+          _applyProjectionValue(
+            s.sessionId,
+            key,
+            block.values[key],
+            block.asOfSeq,
+          );
         }
       }
       // 已消失会话的 overlay 行回收(防长期增长)。
@@ -543,16 +570,23 @@ class SessionStore implements SessionStoreView {
   /// 更早历史走 [loadOlder](轨迹页「加载更早」/未来聊天窗向上翻页)。
   /// full: true 保留取全量语义(无 lib 内调用方,冒烟/调试用)。
   @override
-  Future<void> loadHistory(String sessionId,
-      {int? maxMessages, bool full = false}) async {
+  Future<void> loadHistory(
+    String sessionId, {
+    int? maxMessages,
+    bool full = false,
+  }) async {
     maxMessages ??= 50;
     final log = logFor(sessionId);
     var hasMore = await _fetchPage(sessionId, log, maxMessages: maxMessages);
     while (full && hasMore) {
       final earliest = log.earliestLoadedSeq;
       if (earliest == null) break;
-      hasMore = await _fetchPage(sessionId, log,
-          maxMessages: maxMessages, beforeSeq: earliest);
+      hasMore = await _fetchPage(
+        sessionId,
+        log,
+        maxMessages: maxMessages,
+        beforeSeq: earliest,
+      );
     }
   }
 
@@ -562,8 +596,12 @@ class SessionStore implements SessionStoreView {
     final log = logFor(sessionId);
     final earliest = log.earliestLoadedSeq;
     if (!log.hasOlder || earliest == null) return;
-    await _fetchPage(sessionId, log,
-        maxMessages: maxMessages ?? 50, beforeSeq: earliest);
+    await _fetchPage(
+      sessionId,
+      log,
+      maxMessages: maxMessages ?? 50,
+      beforeSeq: earliest,
+    );
   }
 
   /// session.history 单次尝试的时限。历史装载走主机事件日志回放,大日志/
@@ -594,16 +632,24 @@ class SessionStore implements SessionStoreView {
   }) async {
     if (beforeSeq == null) {
       // follow 依赖活代际(远程经 WS);连接未就绪(桌面直连裸 ApiClient /
-      // 代际重建窗口)回落 HTTP 首页 —— page 携带 sentinel throughSeq。
+      // 代际重建窗口)回落 HTTP 首页 —— cursor 未知时 page 不带 throughSeq
+      // (0.3.0 起可选,宿主取日志尾;见 [_fetchHttpPage])。
       if (connection.current?.phase != ConnectionPhase.ready) {
-        final result =
-            await _fetchHttpPage(sessionId, log, maxMessages: maxMessages);
+        final result = await _fetchHttpPage(
+          sessionId,
+          log,
+          maxMessages: maxMessages,
+        );
         return result.hasMore;
       }
       return _fetchFirstPageViaFollow(sessionId, log, maxMessages: maxMessages);
     }
-    final result = await _fetchHttpPage(sessionId, log,
-        maxMessages: maxMessages, beforeSeq: beforeSeq);
+    final result = await _fetchHttpPage(
+      sessionId,
+      log,
+      maxMessages: maxMessages,
+      beforeSeq: beforeSeq,
+    );
     return result.hasMore;
   }
 
@@ -635,8 +681,12 @@ class SessionStore implements SessionStoreView {
       var anchor = windowHead;
       for (var page = 0; page < _kGapFillMaxPages; page++) {
         if (log.containsSeq(priorTail + 1)) return;
-        final result = await _fetchHttpPage(sessionId, log,
-            maxMessages: 50, beforeSeq: anchor);
+        final result = await _fetchHttpPage(
+          sessionId,
+          log,
+          maxMessages: 50,
+          beforeSeq: anchor,
+        );
         if (!result.hasMore) return;
         final next = result.windowHead;
         if (next == null || next >= anchor) return; // 无进展,防死循环
@@ -658,30 +708,34 @@ class SessionStore implements SessionStoreView {
     required int maxMessages,
     int? beforeSeq,
   }) async {
-      final payload = <String, dynamic>{
-        'sessionId': sessionId,
-        'throughSeq': log.cursor > 0 ? log.cursor : _kThroughSeqSentinel,
-        'maxMessages': maxMessages,
-        if (beforeSeq != null) 'beforeSeq': beforeSeq,
-      };
-      Object? lastError;
-      for (var attempt = 0; attempt < _kHistoryAttempts; attempt++) {
-        try {
-          final value = await api.call(
-            RpcMethods.sessionHistory,
-            payload,
-            parse: SessionHistoryValue.fromJson,
-            timeout: _kHistoryTimeout,
-          );
-          // 首页(beforeSeq 缺席)才做缺口检查:窗口头 vs 既有尾巴。
-          final priorTail = beforeSeq == null ? log.lastSeq : -1;
-          final entries = value.events;
-          final pageHead = entries.isEmpty
-              ? null
-              : entries.map((e) => e.event.seq).reduce(min);
-          if (log.appendAll([for (final entry in entries) entry.event]) > 0) {
-            _touchLogActivity();
-          }
+    final payload = <String, dynamic>{
+      'sessionId': sessionId,
+      // throughSeq = follow 快照回带的日志游标(切面锚点)。dsh 0.3.0-rc.2
+      // 起该字段可选:cursor 未知时**省略**(宿主取当前日志尾)—— 旧做法发
+      // 大哨兵 1<<40 只对测试假主机成立,真宿主校验 cut ≤ cursor 会拒
+      // (活体实锤:gateway/bad-request「history cut … exceeds …」)。
+      if (log.cursor > 0) 'throughSeq': log.cursor,
+      'maxMessages': maxMessages,
+      if (beforeSeq != null) 'beforeSeq': beforeSeq,
+    };
+    Object? lastError;
+    for (var attempt = 0; attempt < _kHistoryAttempts; attempt++) {
+      try {
+        final value = await api.call(
+          RpcMethods.sessionHistory,
+          payload,
+          parse: SessionHistoryValue.fromJson,
+          timeout: _kHistoryTimeout,
+        );
+        // 首页(beforeSeq 缺席)才做缺口检查:窗口头 vs 既有尾巴。
+        final priorTail = beforeSeq == null ? log.lastSeq : -1;
+        final entries = value.events;
+        final pageHead = entries.isEmpty
+            ? null
+            : entries.map((e) => e.event.seq).reduce(min);
+        if (log.appendAll([for (final entry in entries) entry.event]) > 0) {
+          _touchLogActivity();
+        }
         final block = value.projections;
         var overlayChanged = false;
         if (block != null) {
@@ -724,8 +778,12 @@ class SessionStore implements SessionStoreView {
         if (overlayChanged) _emitSummaries();
         log.hasOlder = value.hasMore && value.events.isNotEmpty;
         if (beforeSeq == null && pageHead != null) {
-          await _backfillAfterWindow(sessionId, log,
-              windowHead: pageHead, priorTail: priorTail);
+          await _backfillAfterWindow(
+            sessionId,
+            log,
+            windowHead: pageHead,
+            priorTail: priorTail,
+          );
         }
         return (hasMore: log.hasOlder, windowHead: pageHead);
       } on ApiTimeout catch (e) {
@@ -740,10 +798,6 @@ class SessionStore implements SessionStoreView {
     throw lastError!;
   }
 
-  /// 大哨兵:cursor 未知时把 page 的 throughSeq 当 +inf(服务端只做
-  /// seq <= cut 的包含比较)。
-  static const int _kThroughSeqSentinel = 1 << 40;
-
   /// 首页 = follow 快照。开流(或复用已开流)等第一帧 snapshot:
   /// 记录 cursor、追加记录、seed 投影;事件帧由常驻订阅持续合并。
   Future<bool> _fetchFirstPageViaFollow(
@@ -757,8 +811,11 @@ class SessionStore implements SessionStoreView {
         // 快照的 records 追加与缺口回填已收敛在 _openFollow 监听器
         // (单一追加路径);waiter 在回填完成后才放行,这里只消费
         // cursor/projections/hasMore。
-        final snapshot =
-            await _awaitFollowSnapshot(sessionId, log, maxMessages: maxMessages);
+        final snapshot = await _awaitFollowSnapshot(
+          sessionId,
+          log,
+          maxMessages: maxMessages,
+        );
         log.cursor = snapshot.cursor;
         final block = snapshot.projections;
         if (block != null) {
@@ -816,9 +873,11 @@ class SessionStore implements SessionStoreView {
   /// 带超时:流活着但宿主不回快照(半死连接/宿主挂起)时不能永久悬挂
   /// —— 超时折 ApiTimeout 进调用方重试循环,并摘除本等待者(否则下
   /// 一次装载会共享到这个永不完成的 completer,永远挂着)。
-  Future<AlphaFollowSnapshot> _awaitFollowSnapshot(String sessionId,
-      SessionLog log,
-      {int? maxMessages}) async {
+  Future<AlphaFollowSnapshot> _awaitFollowSnapshot(
+    String sessionId,
+    SessionLog log, {
+    int? maxMessages,
+  }) async {
     final pending = _snapshotWaiters[sessionId];
     if (pending != null) return pending.future;
     if (_follows.containsKey(sessionId)) {
@@ -831,7 +890,8 @@ class SessionStore implements SessionStoreView {
     try {
       return await completer.future.timeout(
         snapshotTimeout,
-        onTimeout: () => throw ApiTimeout('session/follow snapshot', snapshotTimeout),
+        onTimeout: () =>
+            throw ApiTimeout('session/follow snapshot', snapshotTimeout),
       );
     } finally {
       if (identical(_snapshotWaiters[sessionId], completer)) {
@@ -849,15 +909,20 @@ class SessionStore implements SessionStoreView {
   /// - 窗口头与既有尾巴有缺口时自动回填([_backfillAfterWindow]);
   /// - 装载等待者(_awaitFollowSnapshot)等回填完成才放行 ——
   ///   loadHistory 返回即已连续。
-  AlphaStreamHandle<AlphaFollowFrame> _openFollow(String sessionId,
-      {int? maxMessages}) {
+  AlphaStreamHandle<AlphaFollowFrame> _openFollow(
+    String sessionId, {
+    int? maxMessages,
+  }) {
     final handle = connection.openFollow(sessionId, maxMessages: maxMessages);
     _follows[sessionId] = handle;
+    _followMaxMessages[sessionId] = maxMessages;
+    _followReopenTimers.remove(sessionId)?.cancel();
     _followSubs[sessionId]?.cancel();
     _followSubs[sessionId] = handle.frames.listen(
       (frame) {
         if (_disposed) return;
         if (frame is AlphaFollowSnapshot) {
+          _followReopenAttempts.remove(sessionId);
           final waiter = _snapshotWaiters.remove(sessionId);
           final log = logFor(sessionId);
           log.cursor = frame.cursor;
@@ -868,8 +933,12 @@ class SessionStore implements SessionStoreView {
           if (log.appendAll(frame.records) > 0) {
             _touchLogActivity();
           }
-          final settled = _backfillAfterWindow(sessionId, log,
-              windowHead: windowHead, priorTail: priorTail);
+          final settled = _backfillAfterWindow(
+            sessionId,
+            log,
+            windowHead: windowHead,
+            priorTail: priorTail,
+          );
           if (waiter != null && !waiter.isCompleted) {
             settled.whenComplete(() {
               if (!waiter.isCompleted) waiter.complete(frame);
@@ -883,15 +952,50 @@ class SessionStore implements SessionStoreView {
         if (waiter != null && !waiter.isCompleted) {
           waiter.completeError(_followError(e));
         }
+        _onFollowGone(sessionId, handle, 'error: $e');
       },
       onDone: () {
         final waiter = _snapshotWaiters.remove(sessionId);
         if (waiter != null && !waiter.isCompleted) {
-          waiter.completeError(const CarrierError('follow ended before snapshot'));
+          waiter.completeError(
+            const CarrierError('follow ended before snapshot'),
+          );
         }
+        _onFollowGone(sessionId, handle, 'ended');
       },
     );
     return handle;
+  }
+
+  /// follow 流终止后的自愈:句柄仍是当前会话的在册句柄(= 非本方主动
+  /// 关闭/替换)才重开;主动关闭路径先摘句柄再 cancel,不会误触发。
+  /// 退避 1s·2ⁿ 封顶 30s,快照到达即清零;日志已卸载/已 dispose 不重开。
+  void _onFollowGone(
+    String sessionId,
+    AlphaStreamHandle<AlphaFollowFrame> handle,
+    String why,
+  ) {
+    if (_disposed) return;
+    if (!identical(_follows[sessionId], handle)) return;
+    if (!_logs.containsKey(sessionId)) return;
+    // 死句柄先下册:重开计时器与 loadHistory 都以「在册句柄」判占用,
+    // 留着死句柄会让两者都以为流还活着。
+    _follows.remove(sessionId);
+    final attempt = (_followReopenAttempts[sessionId] ?? 0) + 1;
+    _followReopenAttempts[sessionId] = attempt;
+    final delay = Duration(
+      milliseconds: min(1000 * (1 << (attempt - 1)), 30000),
+    );
+    debugPrint(
+      'follow: $sessionId $why → reopen in ${delay.inMilliseconds}ms (attempt $attempt)',
+    );
+    _followReopenTimers.remove(sessionId)?.cancel();
+    _followReopenTimers[sessionId] = Timer(delay, () {
+      _followReopenTimers.remove(sessionId);
+      if (_disposed || !_logs.containsKey(sessionId)) return;
+      if (_follows.containsKey(sessionId)) return;
+      _openFollow(sessionId, maxMessages: _followMaxMessages[sessionId]);
+    });
   }
 
   /// follow 流错误折叠:业务码(host 明确拒绝)→ RpcBusinessError,
@@ -903,8 +1007,13 @@ class SessionStore implements SessionStoreView {
           code != 'unavailable' &&
           code != 'bad-request-generic') {
         try {
-          return RpcBusinessError(RpcError.fromJson(
-              {'code': code, 'message': e.reason, 'details': <String, dynamic>{}}));
+          return RpcBusinessError(
+            RpcError.fromJson({
+              'code': code,
+              'message': e.reason,
+              'details': <String, dynamic>{},
+            }),
+          );
         } on Object {
           // 未知码:保持载波错误。
         }
@@ -914,8 +1023,10 @@ class SessionStore implements SessionStoreView {
   }
 
   Future<void> _closeFollow(String sessionId) async {
-    await _followSubs.remove(sessionId)?.cancel();
     final handle = _follows.remove(sessionId);
+    _followReopenTimers.remove(sessionId)?.cancel();
+    _followReopenAttempts.remove(sessionId);
+    await _followSubs.remove(sessionId)?.cancel();
     await handle?.cancel();
     _snapshotWaiters.remove(sessionId);
   }
@@ -923,15 +1034,21 @@ class SessionStore implements SessionStoreView {
   /// 代际翻转:已打开的日志全部重开 follow(快照 seq 去重合并,幂等)。
   void _reopenFollows() {
     for (final sessionId in _logs.keys.toList()) {
-      unawaited(_closeFollow(sessionId).then((_) {
-        if (!_disposed) _openFollow(sessionId);
-      }));
+      unawaited(
+        _closeFollow(sessionId).then((_) {
+          if (!_disposed) _openFollow(sessionId);
+        }),
+      );
     }
   }
 
   /// session.create:workspaceId 与 cwd 至多一个(服务端 refine,双侧都发必被拒)。
   /// 创建后立刻 refresh 列表并把新会话登记进日志表。
-  Future<SessionCreateValue> createSession({String? workspaceId, String? cwd, String? agentPreset}) async {
+  Future<SessionCreateValue> createSession({
+    String? workspaceId,
+    String? cwd,
+    String? agentPreset,
+  }) async {
     final payload = <String, dynamic>{};
     if (workspaceId != null) payload['workspaceId'] = workspaceId;
     if (cwd != null) payload['cwd'] = cwd;
@@ -945,12 +1062,14 @@ class SessionStore implements SessionStoreView {
     // 合成 upsert 登记(web create 后 recordMutation 同构):refresh 已并
     // 发合并,若共享的在飞拉取快照早于本次创建,响应里没有新会话 ——
     // 基线落地后重放此记录保证新行可见。
-    _recordMutation(() => _mergeAddedFields(
-          sessionId: value.sessionId,
-          blank: true,
-          cwd: cwd,
-          agentPreset: value.agentPreset,
-        ));
+    _recordMutation(
+      () => _mergeAddedFields(
+        sessionId: value.sessionId,
+        blank: true,
+        cwd: cwd,
+        agentPreset: value.agentPreset,
+      ),
+    );
     // 后台一致性拉取(新行可见性兜底):失败静默,代际 ready 会重试。
     unawaited(refresh().catchError((Object _) {}));
     return value;
@@ -958,10 +1077,10 @@ class SessionStore implements SessionStoreView {
 
   /// session.models:目录 + 当前选择 + routable(prompt 前不可路由 → model-unavailable)。
   Future<SessionModelsValue> sessionModels(String sessionId) => api.call(
-        RpcMethods.sessionModels,
-        <String, dynamic>{'sessionId': sessionId},
-        parse: SessionModelsValue.fromJson,
-      );
+    RpcMethods.sessionModels,
+    <String, dynamic>{'sessionId': sessionId},
+    parse: SessionModelsValue.fromJson,
+  );
 
   /// session.selectModel:选择可与目录成员无关(服务端语义)。
   Future<SessionSelectModelValue> selectModel(
@@ -969,24 +1088,19 @@ class SessionStore implements SessionStoreView {
     required String provider,
     required String model,
     String? reasoningEffort,
-  }) =>
-      api.call(
-        RpcMethods.sessionSelectModel,
-        <String, dynamic>{
-          'sessionId': sessionId,
-          'provider': provider,
-          'model': model,
-          if (reasoningEffort != null) 'reasoningEffort': reasoningEffort,
-        },
-        parse: SessionSelectModelValue.fromJson,
-      );
+  }) => api.call(RpcMethods.sessionSelectModel, <String, dynamic>{
+    'sessionId': sessionId,
+    'provider': provider,
+    'model': model,
+    if (reasoningEffort != null) 'reasoningEffort': reasoningEffort,
+  }, parse: SessionSelectModelValue.fromJson);
 
   /// session.search:侧栏搜索(query ≤500 字符,分页 hasMore)。
   Future<SessionSearchValue> sessionSearch(String query) => api.call(
-        RpcMethods.sessionSearch,
-        <String, dynamic>{'query': query},
-        parse: SessionSearchValue.fromJson,
-      );
+    RpcMethods.sessionSearch,
+    <String, dynamic>{'query': query},
+    parse: SessionSearchValue.fromJson,
+  );
 
   /// 窄视图适配:返回子会话 id(VM 直接切换到子会话,对齐 web open(childId))。
   @override
@@ -996,28 +1110,28 @@ class SessionStore implements SessionStoreView {
   /// session.fork:atSeq 锚点须映射到已闭合 turn(turn 未闭合 → fork-unavailable)。
   /// fork 后 refresh(新会话入列)。
   Future<SessionForkValue> forkSession(String sessionId, {int? atSeq}) async {
-    final value = await api.call(
-      RpcMethods.sessionFork,
-      <String, dynamic>{
-        'sessionId': sessionId,
-        if (atSeq != null) 'atSeq': atSeq,
-      },
-      parse: SessionForkValue.fromJson,
-    );
+    final value = await api.call(RpcMethods.sessionFork, <String, dynamic>{
+      'sessionId': sessionId,
+      if (atSeq != null) 'atSeq': atSeq,
+    }, parse: SessionForkValue.fromJson);
     logFor(value.sessionId);
-    _recordMutation(() => _mergeAddedFields(sessionId: value.sessionId, blank: true));
+    _recordMutation(
+      () => _mergeAddedFields(sessionId: value.sessionId, blank: true),
+    );
     unawaited(refresh().catchError((Object _) {}));
     return value;
   }
 
   /// session.rename:响应回带的规范化 title+seq 先落本地格,
   /// 推送 session/projection 帧高 seq 覆盖(乱序安全,见 DSH-PROTOCOL §5)。
-  Future<SessionRenameValue> renameSession(String sessionId, String title) async {
-    final value = await api.call(
-      RpcMethods.sessionRename,
-      <String, dynamic>{'sessionId': sessionId, 'title': title},
-      parse: SessionRenameValue.fromJson,
-    );
+  Future<SessionRenameValue> renameSession(
+    String sessionId,
+    String title,
+  ) async {
+    final value = await api.call(RpcMethods.sessionRename, <String, dynamic>{
+      'sessionId': sessionId,
+      'title': title,
+    }, parse: SessionRenameValue.fromJson);
     // 显式用户动作 → 登记日志(懒注册的例外:受用户操作次数约束,不受帧流量约束);
     // 登记后服务端投影回声帧才能落地。title 投影值是**纯字符串**
     // (rc.6 wire:SessionProjectionMap['title']: string | null),非嵌套 map。
@@ -1031,8 +1145,11 @@ class SessionStore implements SessionStoreView {
   }
 
   /// 会话导出:GET /api/session.export 流式 ZIP(非 RPC 面)到本地文件。
-  Future<void> exportSessionZip(String sessionId, String filePath,
-      {bool includeDescendants = true}) async {
+  Future<void> exportSessionZip(
+    String sessionId,
+    String filePath, {
+    bool includeDescendants = true,
+  }) async {
     final sink = File(filePath).openWrite();
     try {
       await api.download(
@@ -1088,8 +1205,12 @@ class SessionStore implements SessionStoreView {
   }
 
   /// 发送纯文本 prompt(mode:queue)。
-  Future<SessionPromptValue> promptText(String sessionId, String text,
-      {String mode = 'queue', String? clientTimeZone}) async {
+  Future<SessionPromptValue> promptText(
+    String sessionId,
+    String text, {
+    String mode = 'queue',
+    String? clientTimeZone,
+  }) async {
     final request = <String, dynamic>{
       'sessionId': sessionId,
       'mode': mode,
@@ -1107,7 +1228,8 @@ class SessionStore implements SessionStoreView {
   }
 
   /// SessionRequestId:进程内唯一即可(web 用 crypto uuid;host 只回显)。
-  String _mintRequestId() => 'app-${DateTime.now().microsecondsSinceEpoch}-${_requestSeq += 1}';
+  String _mintRequestId() =>
+      'app-${DateTime.now().microsecondsSinceEpoch}-${_requestSeq += 1}';
 
   void _onMuxFrame(MuxFrame frame) {
     // 懒注册:只向「已打开」的日志投递(UI 经 logFor/loadHistory 打开后才存在)。
@@ -1127,8 +1249,11 @@ class SessionStore implements SessionStoreView {
         }
       }
     } else if (frame is MuxFrameSessionProjection) {
-      _logs[frame.sessionId]
-          ?.applyProjection(frame.key, frame.value, frame.seq);
+      _logs[frame.sessionId]?.applyProjection(
+        frame.key,
+        frame.value,
+        frame.seq,
+      );
       // overlay 无条件落地(不限已打开会话 —— web 语义:标题投影对整个
       // 列表生效,侧栏未打开的会话也要随 fallback→LLM 摘要演进刷新)。
       if (_applyProjectionValue(

@@ -13,27 +13,23 @@ import 'package:singleman/wire/generated/wire_generated.dart';
 const String _png1x1 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
-/// 假 fetcher:可编程失败;统计调用次数与请求的 attachmentId。
+/// 假 fetcher:可编程失败;统计调用次数、请求的 attachmentId 与完整引用
+/// (0.2.1-rc.3 起 wire 要求整引用,widget 必须把消息块里的 ref 原样交出)。
 class _FakeFetcher implements AttachmentFetchView {
   _FakeFetcher({this.failAll = false});
   bool failAll;
   int calls = 0;
   final List<String> requested = <String>[];
+  final List<ImageAttachmentRef> requestedRefs = <ImageAttachmentRef>[];
 
   @override
-  Future<FetchedAttachment> fetch(String sessionId, String attachmentId) async {
+  Future<FetchedAttachment> fetch(String sessionId, ImageAttachmentRef attachment) async {
     calls += 1;
-    requested.add(attachmentId);
+    requested.add(attachment.attachmentId);
+    requestedRefs.add(attachment);
     if (failAll) throw Exception('fetch failed');
     return FetchedAttachment(
-      ref: ImageAttachmentRef(
-        attachmentId: attachmentId,
-        mediaType: 'image/png',
-        bytes: 67,
-        width: 1,
-        height: 1,
-        name: null,
-      ),
+      ref: attachment,
       bytes: base64Decode(_png1x1),
     );
   }
@@ -180,5 +176,28 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('message-tile-0')));
     await tester.pumpAndSettle();
     expect(fetcher.requested, <String>['a1', 'a2', 'a1']);
+  });
+
+  testWidgets('0.2.1-rc.3 wire:图片组件把消息块里的完整引用原样交给 fetcher', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final fetcher = _FakeFetcher();
+    // 宿主按 id/格式/字节数/宽高核对存储对象:只传 attachmentId 已不够,
+    // 组件必须交出整引用(含尺寸与格式)。
+    final ref = ImageAttachmentRef(
+      attachmentId: 'full-1',
+      mediaType: 'image/webp',
+      bytes: 321,
+      width: 123,
+      height: 456,
+      name: 'block.webp',
+    );
+    await tester.pumpWidget(_wrap(MessageImages(
+        sessionId: 's9', refs: <ImageAttachmentRef>[ref], fetcher: fetcher)));
+    await tester.pumpAndSettle();
+    expect(fetcher.requestedRefs, hasLength(1));
+    expect(fetcher.requestedRefs.single.toJson(), ref.toJson());
+    expect(fetcher.requestedRefs.single.width, 123);
+    expect(fetcher.requestedRefs.single.mediaType, 'image/webp');
   });
 }

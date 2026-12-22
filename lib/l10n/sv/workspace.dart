@@ -49,9 +49,8 @@ class WorkspaceSv implements WorkspaceL10n {
   String get deleteAction => 'Ta bort';
 
   @override
-  String subagentsRunningTooltip(int count) => count == 1
-      ? '1 underagent kör'
-      : '$count underagenter kör';
+  String subagentsRunningTooltip(int count) =>
+      count == 1 ? '1 underagent kör' : '$count underagenter kör';
 
   @override
   String get collapse => 'Fäll ihop';
@@ -76,8 +75,7 @@ class WorkspaceSv implements WorkspaceL10n {
   String get cancelAction => 'Avbryt';
 
   @override
-  String deleteWorkspaceTitle(String name) =>
-      'Ta bort arbetsytan ”$name”?';
+  String deleteWorkspaceTitle(String name) => 'Ta bort arbetsytan ”$name”?';
 
   @override
   String get deleteWorkspaceBody =>
@@ -114,5 +112,4 @@ class WorkspaceSv implements WorkspaceL10n {
   String get noJobs => 'Inga bakgrundsjobb';
   @override
   String get loadFailedSessions => 'Sessionslistan är inte tillgänglig just nu';
-
 }

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.0.2+3
 
 environment:
   sdk: ^3.9.2
@@ -54,6 +54,11 @@ dependencies:
   # path_provider 同款策略);其余平台走 pub.dev 原版。
   image_picker: ^1.2.1
   flutter_webrtc: ^1.6.0
+
+  # 网络可达性变化 → 立即唤醒连接(P2:网络恢复即连,不等退避/看门狗)。
+  # 纯平台通道插件;OHOS 无实现 → 运行时 MissingPluginException 被
+  # ConnectivityWake 捕获降级(恢复检测由 relay 入站看门狗兜底)。
+  connectivity_plus: ^6.1.0
 
 dev_dependencies:
   flutter_test:

@@ -27,7 +27,8 @@ class ConnectionEs implements ConnectionL10n {
       'Esa solicitud de aprobación ya no está pendiente';
 
   @override
-  String get approvalAlreadyResolved => 'Esa solicitud de aprobación ya se atendió';
+  String get approvalAlreadyResolved =>
+      'Esa solicitud de aprobación ya se atendió';
 
   @override
   String get pluginMissingFromInventory =>
@@ -64,8 +65,8 @@ class ConnectionEs implements ConnectionL10n {
   @override
   String get presetStandardDescription =>
       'Un agente de programación con todas las funciones: edición de archivos, shell, '
-          'recuperación de archivos y web, habilidades, planificación, objetivos, '
-          'subagentes y flujos de trabajo.';
+      'recuperación de archivos y web, habilidades, planificación, objetivos, '
+      'subagentes y flujos de trabajo.';
 
   @override
   String get presetCodeName => 'Modo PTC';
@@ -73,8 +74,8 @@ class ConnectionEs implements ConnectionL10n {
   @override
   String get presetCodeDescription =>
       'Todo lo del modo estándar, con las herramientas expuestas mediante el SDK de '
-          'Code Mode para que el modelo componga operaciones de varios pasos en un '
-          'único programa TypeScript.';
+      'Code Mode para que el modelo componga operaciones de varios pasos en un '
+      'único programa TypeScript.';
 
   @override
   String get presetMinimalName => 'Modo minimalista';
@@ -82,7 +83,7 @@ class ConnectionEs implements ConnectionL10n {
   @override
   String get presetMinimalDescription =>
       'Un agente de programación con solo dos herramientas: bash persistente y '
-          'str_replace_editor.';
+      'str_replace_editor.';
 
   @override
   String get presetCordisName => 'Modo de creación';
@@ -90,8 +91,8 @@ class ConnectionEs implements ConnectionL10n {
   @override
   String get presetCordisDescription =>
       'Para crear preajustes de agente personalizados: todo lo del modo estándar, más '
-          'inspección del tiempo de ejecución, experimentación con plugins y guía para '
-          'crear preajustes.';
+      'inspección del tiempo de ejecución, experimentación con plugins y guía para '
+      'crear preajustes.';
 
   @override
   String get presetErrInvalid =>
@@ -114,7 +115,8 @@ class ConnectionEs implements ConnectionL10n {
       'Este modo no admite esta operación (agent-preset-read-only)';
 
   @override
-  String get presetErrBusy => 'La sesión está ocupada; inténtalo enseguida (agent-busy)';
+  String get presetErrBusy =>
+      'La sesión está ocupada; inténtalo enseguida (agent-busy)';
 
   @override
   String get presetErrSessionNotFound =>
@@ -129,15 +131,17 @@ class ConnectionEs implements ConnectionL10n {
   @override
   String get presetStaleMountHint =>
       'El archivo de composición de este modo cambió mientras el equipo estaba en '
-          'ejecución (suele ocurrir tras actualizar dsh sin reiniciar); las versiones '
-          'antigua y nueva entran en conflicto y reintentar no sirve: reinicia el equipo '
-          'dsh para recuperarlo';
+      'ejecución (suele ocurrir tras actualizar dsh sin reiniciar); las versiones '
+      'antigua y nueva entran en conflicto y reintentar no sirve: reinicia el equipo '
+      'dsh para recuperarlo';
 
   @override
-  String hostUnreachable(String reason) => 'No se puede conectar con el equipo: $reason';
+  String hostUnreachable(String reason) =>
+      'No se puede conectar con el equipo: $reason';
 
   @override
-  String get dirListTimeout => 'Tiempo de espera agotado al cargar el directorio';
+  String get dirListTimeout =>
+      'Tiempo de espera agotado al cargar el directorio';
 
   @override
   String get dirListFailedFallback => 'Error al cargar el directorio';
@@ -190,12 +194,12 @@ class ConnectionEs implements ConnectionL10n {
   @override
   String get subagentDeliveryUnavailable =>
       'La entrega de mensajes del subagente no está disponible temporalmente; '
-          'inténtalo enseguida';
+      'inténtalo enseguida';
 
   @override
   String get subagentCatalogDiagnostic =>
       'El catálogo de subagentes tiene problemas de diagnóstico; algunas filas '
-          'no están disponibles';
+      'no están disponibles';
 
   @override
   String opFailedTyped(String type) => 'Error en la operación ($type)';
@@ -212,10 +216,8 @@ class ConnectionEs implements ConnectionL10n {
       'No se puede conectar con $authority: $detail';
 
   @override
-  String connectionInterrupted(String detail) => 'Conexión interrumpida: $detail';
-
-  @override
-  String tlsHandshakeFailed(String detail) => 'Error de negociación TLS: $detail';
+  String tlsHandshakeFailed(String detail) =>
+      'Error de negociación TLS: $detail';
 
   @override
   String get gatewayResponseNotJson => 'La respuesta del gateway no es JSON';
@@ -224,20 +226,8 @@ class ConnectionEs implements ConnectionL10n {
   String get gatewayMissingToken => 'La respuesta del gateway no incluye token';
 
   @override
-  String get wrongPassword => 'Contraseña incorrecta';
-
-  @override
-  String get passwordLoginDisabled =>
-      'Este gateway tiene desactivado el inicio de sesión con contraseña; usa el emparejamiento';
-
-  @override
-  String get tooManyAttempts => 'Demasiados intentos; inténtalo más tarde';
-
-  @override
-  String gatewayHttpError(int status) => 'Error del gateway (HTTP $status)';
-
-  @override
-  String get gatewayNotJsonObject => 'La respuesta del gateway no es un objeto JSON';
+  String get gatewayNotJsonObject =>
+      'La respuesta del gateway no es un objeto JSON';
 
   @override
   String get pairCodeConflictRetry =>

@@ -56,8 +56,7 @@ class CordisDe implements CordisL10n {
   String sessionOwnerLine(String shortId) => 'Sitzung $shortId';
 
   @override
-  String get emptyInventory =>
-      'Keine dynamischen Plugins auf diesem Host';
+  String get emptyInventory => 'Keine dynamischen Plugins auf diesem Host';
 
   @override
   String get runAction => 'Ausführen';
@@ -89,15 +88,13 @@ class CordisDe implements CordisL10n {
   String get viewAction => 'Ansehen';
 
   @override
-  String subagentsTotal(int count) => count == 1
-      ? '1 Subagent'
-      : '$count Subagenten';
+  String subagentsTotal(int count) =>
+      count == 1 ? '1 Subagent' : '$count Subagenten';
 
   @override
-  String subagentsRunning(int count, int running) =>
-      count == 1
-          ? '1 Subagent, $running läuft'
-          : '$count Subagenten, $running laufen';
+  String subagentsRunning(int count, int running) => count == 1
+      ? '1 Subagent, $running läuft'
+      : '$count Subagenten, $running laufen';
 
   @override
   String get catalogTitle => 'Subagenten';
@@ -105,7 +102,7 @@ class CordisDe implements CordisL10n {
   @override
   String get parentUnavailableBanner =>
       'Übergeordnete Sitzung ist beendet; Subagenten sind schreibgeschützt '
-          'und lassen sich nicht fortführen';
+      'und lassen sich nicht fortführen';
 
   @override
   String get refreshFailedNote =>
@@ -143,8 +140,7 @@ class CordisDe implements CordisL10n {
   String get sentToast => 'Gesendet';
 
   @override
-  String get interruptRequestedToast =>
-      'Unterbrechung angefordert';
+  String get interruptRequestedToast => 'Unterbrechung angefordert';
 
   @override
   String get loadOlderButton => 'Ältere laden';
@@ -154,8 +150,7 @@ class CordisDe implements CordisL10n {
       'Einige Ereignisse wurden nicht geladen: $error';
 
   @override
-  String get noEventsYet =>
-      'Dieser Subagent hat noch keine Ereignisse';
+  String get noEventsYet => 'Dieser Subagent hat noch keine Ereignisse';
 
   @override
   String get viewRawEventsButton => 'Rohereignisse ansehen';
@@ -192,12 +187,12 @@ class CordisDe implements CordisL10n {
   @override
   String get oneShotEndedNote =>
       'Aufzeichnung einer einmaligen Ausführung. Sie ist beendet und lässt '
-          'sich nicht fortführen';
+      'sich nicht fortführen';
 
   @override
   String get parentGoneNote =>
       'Übergeordnete Sitzung nicht verfügbar; dieser Subagent lässt sich '
-          'nicht fortführen';
+      'nicht fortführen';
 
   @override
   String get continueInputHint => 'Folgenachricht…';
@@ -212,12 +207,10 @@ class CordisDe implements CordisL10n {
   String get menuTitleAll => 'Befehle, Skills & Plugins';
 
   @override
-  String get searchCommandsSkillsHint =>
-      'Befehle oder Skills suchen';
+  String get searchCommandsSkillsHint => 'Befehle oder Skills suchen';
 
   @override
-  String get searchAllHint =>
-      'Befehle, Skills oder Plugins suchen';
+  String get searchAllHint => 'Befehle, Skills oder Plugins suchen';
 
   @override
   String loadFailedMessage(String? detail) =>
@@ -233,8 +226,7 @@ class CordisDe implements CordisL10n {
   String get groupPluginsHeader => 'Plugins';
 
   @override
-  String get emptyNoCommands =>
-      'Keine Befehle oder Skills verfügbar';
+  String get emptyNoCommands => 'Keine Befehle oder Skills verfügbar';
 
   @override
   String get emptyNoMatches => 'Keine Treffer';
@@ -273,12 +265,10 @@ class CordisDe implements CordisL10n {
   String get submitAction => 'Senden';
 
   @override
-  String get customAnswerHint =>
-      'Eigene Antwort ergänzen (optional)';
+  String get customAnswerHint => 'Eigene Antwort ergänzen (optional)';
 
   @override
-  String queueDockTitle(int count) =>
-      'Wartende Nachrichten ($count)';
+  String queueDockTitle(int count) => 'Wartende Nachrichten ($count)';
 
   @override
   String get removeItemTooltip => 'Entfernen';
@@ -296,6 +286,6 @@ class CordisDe implements CordisL10n {
   @override
   String get previewNonTextMessage => '(Nicht-Text-Nachricht)';
   @override
-  String get degradedSkills => 'Fähigkeitskatalog konnte nicht geladen werden; nur Befehle';
-
+  String get degradedSkills =>
+      'Fähigkeitskatalog konnte nicht geladen werden; nur Befehle';
 }

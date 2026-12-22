@@ -73,7 +73,7 @@ class CordisEs implements CordisL10n {
   @override
   String removePluginBody(String pluginId, int versionCount) =>
       'Elimina $pluginId y sus ${versionCount == 1 ? '1 versión' : '$versionCount versiones'}. '
-          'Esta acción no se puede deshacer.';
+      'Esta acción no se puede deshacer.';
 
   @override
   String get removeAction => 'Eliminar';
@@ -94,7 +94,7 @@ class CordisEs implements CordisL10n {
   @override
   String subagentsRunning(int count, int running) =>
       '${count == 1 ? '$count subagente' : '$count subagentes'}, '
-          '$running en ejecución';
+      '$running en ejecución';
 
   @override
   String get catalogTitle => 'Subagentes';
@@ -117,7 +117,8 @@ class CordisEs implements CordisL10n {
   String diagnosticLine(Object reason) => 'Diagnóstico ($reason)';
 
   @override
-  String get diagnosticUnavailableSubtitle => 'Este subagente no está disponible';
+  String get diagnosticUnavailableSubtitle =>
+      'Este subagente no está disponible';
 
   @override
   String get modeContinuable => 'Continuable';
@@ -281,6 +282,6 @@ class CordisEs implements CordisL10n {
   @override
   String get previewNonTextMessage => '(mensaje no textual)';
   @override
-  String get degradedSkills => 'No se pudo cargar el catálogo de habilidades; solo comandos';
-
+  String get degradedSkills =>
+      'No se pudo cargar el catálogo de habilidades; solo comandos';
 }

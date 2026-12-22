@@ -17,8 +17,7 @@ class ChatUk implements ChatL10n {
 
   // ── 审批/问答应答 ──
   @override
-  String get approvalChannelUnavailable =>
-      'Канал схвалення наразі недоступний';
+  String get approvalChannelUnavailable => 'Канал схвалення наразі недоступний';
   @override
   String get approvalLateProcessed =>
       'Цей запит на схвалення вже оброблено (відповідь надійшла із запізненням)';
@@ -95,7 +94,7 @@ class ChatUk implements ChatL10n {
   @override
   String get connectionDownNotice =>
       "З'єднання перервано. Чернетку збережено; після відновлення зв'язку "
-          'надішліть ще раз';
+      'надішліть ще раз';
   @override
   String get connectionConnectingNotice =>
       "З'єднання з хостом; чернетку можна редагувати далі";
@@ -123,8 +122,7 @@ class ChatUk implements ChatL10n {
   @override
   String get historyLoadFailedPrefix => 'Не вдалося завантажити історію:';
   @override
-  String forkFailed(Object error) =>
-      'Не вдалося створити відгалуження: $error';
+  String forkFailed(Object error) => 'Не вдалося створити відгалуження: $error';
 
   // ── 会话行菜单与重命名对话框 ──
   @override
@@ -165,7 +163,7 @@ class ChatUk implements ChatL10n {
   @override
   String get emptyConversationGuide =>
       'Виберіть сесію або створіть її в бічній панелі.\n'
-          'Опишіть ціль, вставте код або введіть команду, що починається з «/».';
+      'Опишіть ціль, вставте код або введіть команду, що починається з «/».';
   @override
   String get hintPillCode => 'Робота над кодом';
   @override
@@ -210,8 +208,7 @@ class ChatUk implements ChatL10n {
   String workModeSwitchFailed(Object error) =>
       'Не вдалося перемкнитися: $error';
   @override
-  String accessSwitchFailed(Object error) =>
-      'Не вдалося перемкнитися: $error';
+  String accessSwitchFailed(Object error) => 'Не вдалося перемкнитися: $error';
   @override
   String get accessModeSheetTitle => 'Режим доступу';
   @override
@@ -225,7 +222,7 @@ class ChatUk implements ChatL10n {
   @override
   String get fullAccessWarningBody =>
       '«Повний доступ» (danger-full-access) надає інструментам необмежений '
-          'доступ до файлової системи та виконання команд.';
+      'доступ до файлової системи та виконання команд.';
   @override
   String get riskAcceptContinue => 'Я розумію ризик, продовжити';
 
@@ -246,7 +243,7 @@ class ChatUk implements ChatL10n {
   @override
   String commandDirectoryNotReady(String name) =>
       'Каталог команд ще не готовий; поки не вдається розібрати /$name, '
-          'спробуйте пізніше';
+      'спробуйте пізніше';
   @override
   String commandExecuteFailed(Object error) =>
       'Не вдалося виконати команду: $error';
@@ -255,8 +252,7 @@ class ChatUk implements ChatL10n {
   @override
   String get composerPlaceholder => 'Введіть повідомлення';
   @override
-  String sendFailedFallback(Object error) =>
-      'Не вдалося надіслати: $error';
+  String sendFailedFallback(Object error) => 'Не вдалося надіслати: $error';
   @override
   String get commandsTooltip => 'Команди';
   @override
@@ -305,6 +301,42 @@ class ChatUk implements ChatL10n {
   @override
   String get viewFullThinkingLabel => 'Переглянути роздуми повністю';
 
+  // ── картка групи процесу та керування ходом (показ кроків роботи) ──
+  @override
+  String get processKindThinking => 'Аналіз';
+
+  @override
+  String get processSummarySeparator => ', ';
+
+  @override
+  String processStepsCount(int count) =>
+      '$count ${_p(count, 'крок', 'кроки', 'кроків')}';
+
+  @override
+  String turnCompletedTook(String duration) => 'Завершено за $duration';
+
+  @override
+  String get turnCompletedLabel => 'Завершено';
+
+  @override
+  String get turnStoppedLabel => 'Зупинено';
+
+  @override
+  String get turnFailedLabel => 'Не вдалося';
+
+  @override
+  String turnDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds ~/ 60) % 60;
+    final s = seconds % 60;
+    final parts = <String>[
+      if (h > 0) '$h год',
+      if (seconds >= 60) '$m хв',
+      '$s с',
+    ];
+    return parts.join(' ');
+  }
+
   // ── 工具卡 ──
   @override
   String toolErrorLine(Object error) => 'Помилка: $error';
@@ -335,7 +367,7 @@ class ChatUk implements ChatL10n {
   @override
   String displayTruncatedSuffix(int total) =>
       '…(обрізано, всього $total ${_p(total, 'символ', 'символи', 'символів')}'
-          ' — решта в повноекранному режимі)';
+      ' — решта в повноекранному режимі)';
   @override
   String get statusRunning => 'Виконується';
   @override
@@ -382,7 +414,7 @@ class ChatUk implements ChatL10n {
   @override
   String todoProgress(int total, int done) =>
       'План: $total ${_p(total, 'пункт', 'пункти', 'пунктів')} · '
-          'виконано $done';
+      'виконано $done';
 
   // ── 压缩检查点行 ──
   @override
@@ -406,9 +438,8 @@ class ChatUk implements ChatL10n {
   @override
   String retryAttemptSingle(int attempt) => '(спроба $attempt)';
   @override
-  String retryTitle(String attemptSuffix) => attemptSuffix.isEmpty
-      ? 'Повторити'
-      : 'Повторити $attemptSuffix';
+  String retryTitle(String attemptSuffix) =>
+      attemptSuffix.isEmpty ? 'Повторити' : 'Повторити $attemptSuffix';
 
   // ── 注入上下文行 ──
   @override
@@ -448,7 +479,7 @@ class ChatUk implements ChatL10n {
   @override
   String noteTooLarge(int limit) =>
       'Примітка занадто довга (ліміт — $limit '
-          '${_p(limit, 'символ', 'символи', 'символів')}, note-too-large)';
+      '${_p(limit, 'символ', 'символи', 'символів')}, note-too-large)';
   @override
   String get ratingFailed => 'Не вдалося оцінити';
   @override
@@ -540,6 +571,24 @@ class ChatUk implements ChatL10n {
   String get linkCopiedFallback =>
       'Не вдалося відкрити посилання; адресу скопійовано';
 
+  // ── 文件查看器 ──
+  @override
+  String fileLoadFailed(Object error) => 'Не вдалося завантажити файл: $error';
+  @override
+  String get fileEmptyLabel => 'Порожній файл';
+  @override
+  String get fileCopyTooltip => 'Копіювати все';
+  @override
+  String get fileCopiedToast => 'Вміст файлу скопійовано';
+  @override
+  String get fileReloadTooltip => 'Оновити';
+  @override
+  String get fileLoadEarlier => 'Завантажити попередні';
+  @override
+  String get fileLoadMore => 'Завантажити ще';
+  @override
+  String get fileEofLabel => 'Кінець файлу';
+
   // ── 图片拾取 ──
   @override
   String imagePickerOpenFailed(Object error) =>
@@ -558,6 +607,40 @@ class ChatUk implements ChatL10n {
   String actionFailed(Object error) => 'Не вдалося виконати операцію: $error';
 
   @override
-  String loadOlderFailed(Object error) => 'Не вдалося завантажити попередні повідомлення: $error';
+  String loadOlderFailed(Object error) =>
+      'Не вдалося завантажити попередні повідомлення: $error';
 
+  // ── 多选复制 ──
+  @override
+  String get selectMessagesTooltip => 'Вибрати повідомлення';
+  @override
+  String selectedCount(int count) =>
+      'Вибрано $count ${_p(count, 'повідомлення', 'повідомлення', 'повідомлень')}';
+  @override
+  String get copySelectedTooltip => 'Копіювати вибране';
+  @override
+  String copySelectedDone(int count) =>
+      'Скопійовано $count ${_p(count, 'повідомлення', 'повідомлення', 'повідомлень')}';
+  @override
+  String get copySelectedEmpty => 'Немає вмісту для копіювання';
+  @override
+  String get cancelSelectionTooltip => 'Вийти з вибору';
+
+  // ── 会话标题栏 ──
+  @override
+  String get sessionActionsTooltip => 'Інші дії';
+
+  // ── 上下文占用环 ──
+  @override
+  String contextUsedSemantics(int percent) => 'Контекст зайнято на $percent%';
+  @override
+  String get contextDetailTitle => 'Використання контексту';
+  @override
+  String get contextSystemLabel => 'Системна інструкція';
+  @override
+  String get contextToolsLabel => 'Інструменти';
+  @override
+  String get contextMessagesLabel => 'Повідомлення';
+  @override
+  String contextFigures(String used, String total) => '~$used / $total';
 }

@@ -1,7 +1,7 @@
 // tr — 界面文案注册表与全局取值入口(DshAPP 多语言)。
 //
 // 结构(零依赖手写注册表,设计对齐 dsh web packages/client/locale):
-// - 文案按 8 个命名空间分区(sections/*.dart 的抽象接口);
+// - 文案按 10 个命名空间分区(sections/*.dart 的抽象接口);
 // - 每语言每命名空间一个实现文件(l10n/<lang>/<ns>.dart),由对应语言的
 //   门面类(l10n/<lang>/strings.dart)组装成 [AppStrings];
 // - **编译期强制全语言完整**:某语言缺命名空间实现 → 门面编译失败;
@@ -43,10 +43,11 @@ import 'package:singleman/l10n/sections/cordis.dart';
 import 'package:singleman/l10n/sections/pairing.dart';
 import 'package:singleman/l10n/sections/settings.dart';
 import 'package:singleman/l10n/sections/team.dart';
+import 'package:singleman/l10n/sections/worktree.dart';
 import 'package:singleman/l10n/sections/trajectory.dart';
 import 'package:singleman/l10n/sections/workspace.dart';
 
-/// 全部界面文案的门面:9 个命名空间各一节。
+/// 全部界面文案的门面:10 个命名空间各一节。
 abstract class AppStrings {
   const AppStrings();
 
@@ -70,6 +71,9 @@ abstract class AppStrings {
 
   /// Agent Teams 域:团队面板(roster/任务板/teammate 导航)。
   TeamL10n get team;
+
+  /// Git 工作树域:检出状态(当前检出/已创建工作树)。
+  WorktreeL10n get worktree;
 
   /// 过程轨迹页与会话事件的人类可读文本。
   TrajectoryL10n get trajectory;

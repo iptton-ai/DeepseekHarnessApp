@@ -103,10 +103,16 @@ class ChatNodeAssistant extends ChatNode {
     this.runMs,
     this.ttftMs,
     this.tokensPerSecond,
+    this.turnEnd = false,
   });
   final String text;
   final List<ImageAttachmentRef>? images;
   final bool streaming;
+
+  /// 是否为本轮的最后一条定稿助手消息(R2:分叉按钮的轮末门控)。
+  /// extractNodes 依每个 turn/end 标记,**与耗时指标无关** —— 无 metrics
+  /// 的轮(缺 turn/start、无 usage)同样为 true,否则轮末分叉入口整段消失。
+  final bool turnEnd;
 
   /// 轮级耗时指标(web turn-tail → MessageIconActions「Ran for/TTFT/tok-s」
   /// 的等价物;挂在轮末最后一条定稿助手消息上,仅完成轮有值)。
@@ -147,6 +153,7 @@ class ChatNodeTool extends ChatNode {
     this.callTime,
     this.resultTime,
     this.producedPaths = const <String>[],
+    this.images = const <ImageAttachmentRef>[],
   });
   final String toolName;
   final String? callId;
@@ -169,6 +176,9 @@ class ChatNodeTool extends ChatNode {
   /// 本调用产出/修改的文件路径(web ui-deliverables 语义:call view 的
   /// locations,card=diff 或 generic+kind=edit;实时帧有 view 才非空)。
   final List<String> producedPaths;
+
+  /// 结果携带的图片(web ui-tool 内联渲染对应物;read_image 等结果图)。
+  final List<ImageAttachmentRef> images;
 }
 
 /// todo/write 计划快照(紧凑状态计数卡)。
@@ -252,6 +262,7 @@ class ChatNodeContextRow extends ChatNode {
     required super.type,
     required this.provenanceLabel,
     this.recall = false,
+    this.hasRecords = false,
     this.summary,
     this.text,
     super.time,
@@ -264,6 +275,10 @@ class ChatNodeContextRow extends ChatNode {
 
   /// 是否为跨会话召回(web role='recall':「上下文召回」而非「上下文注入」)。
   final bool recall;
+
+  /// 是否携带工具添加/移除记录(web:agent-instructions 且 changes 非空 ——
+  /// 这类上下文在所有展示模式下保持可见;普通注入行 web Chat 一律不显示)。
+  final bool hasRecords;
 
   /// 折叠行摘要(仅 notice form 携带 source.summary)。
   final String? summary;
@@ -317,7 +332,11 @@ class ChatNodeWorkflowRun extends ChatNode {
 }
 
 class WorkflowPhase {
-  const WorkflowPhase({required this.key, required this.phase, required this.members});
+  const WorkflowPhase({
+    required this.key,
+    required this.phase,
+    required this.members,
+  });
 
   /// web workflowPhaseKey:phase 为 null 时 'missing',否则 'value:len:phase'。
   final String key;
@@ -460,10 +479,7 @@ List<ChatNode> extractNodes(List<EventNodeInput> inputs) {
       final idx = _matchPending(pending, node.callId);
       if (idx >= 0) {
         final p = pending.removeAt(idx);
-        final merged = _mergeCallResult(
-          result[p.index] as ChatNodeTool,
-          node,
-        );
+        final merged = _mergeCallResult(result[p.index] as ChatNodeTool, node);
         result[p.index] = merged;
         // web producedPaths:只有成功结算的修改意图才计入产出。
         if (merged.status == ToolStatus.success &&
@@ -531,7 +547,46 @@ List<ChatNode> extractNodes(List<EventNodeInput> inputs) {
   if (folded.isNotEmpty || workflows.isNotEmpty) {
     result.sort((a, b) => a.seq.compareTo(b.seq));
   }
+  // R2 轮末标记:每个 turn/end 把「该轮窗口内最后一条非 streaming 助手
+  // 消息」标 turnEnd(分叉按钮的轮末门控)。放在折叠之后 —— 被中断轮次的
+  // 残留 chunk 块(非 streaming)也要算在内;且**不看指标有无**。
+  _markTurnEnds(result, sorted);
   return result;
+}
+
+/// R2:按 turn/end 顺序标记轮末助手消息。
+/// 轮窗口 = (上一个 turn/end 的 seq, 本轮 turn/end 的 seq);窗口内取
+/// seq 最大的非 streaming [ChatNodeAssistant]。窗口按 seq 切分使「本轮」
+/// 有确定含义:上一轮的消息不会被下一轮的 turn/end 重复标记。
+/// [result] 必为 seq 升序(extractNodes 的输出不变式)。
+void _markTurnEnds(List<ChatNode> result, List<EventNodeInput> sorted) {
+  var lowerBound = -1;
+  for (final input in sorted) {
+    final event = input.event;
+    if (event.type != 'turn/end') continue;
+    final endSeq = event.seq;
+    for (var i = result.length - 1; i >= 0; i--) {
+      final n = result[i];
+      if (n.seq >= endSeq) continue;
+      if (n.seq <= lowerBound) break; // 升序:更早的都在上一轮
+      if (n is ChatNodeAssistant && !n.streaming) {
+        result[i] = ChatNodeAssistant(
+          seq: n.seq,
+          type: n.type,
+          text: n.text,
+          images: n.images,
+          streaming: n.streaming,
+          time: n.time,
+          runMs: n.runMs,
+          ttftMs: n.ttftMs,
+          tokensPerSecond: n.tokensPerSecond,
+          turnEnd: true,
+        );
+        break;
+      }
+    }
+    lowerBound = endSeq;
+  }
 }
 
 enum _ToolKind { none, call, result }
@@ -558,7 +613,8 @@ class _TurnMetrics {
         _turnStart = _turnStart; // 结算在 attachTo;防御占位。
       case 'assistant/chunk':
         final chunk = event.data is Map ? (event.data as Map)['chunk'] : null;
-        final hasText = chunk is Map &&
+        final hasText =
+            chunk is Map &&
             ((chunk['type'] == 'text-delta' &&
                     chunk['text'] is String &&
                     (chunk['text'] as String).trim().isNotEmpty) ||
@@ -574,9 +630,7 @@ class _TurnMetrics {
                 .isNotEmpty) {
           _lastAssistantSeq = event.seq;
         }
-        final usage = event.data is Map
-            ? (event.data as Map)['usage']
-            : null;
+        final usage = event.data is Map ? (event.data as Map)['usage'] : null;
         if (usage is Map && usage['outputTokens'] is num) {
           _outputTokens += (usage['outputTokens'] as num).toInt();
         }
@@ -623,6 +677,9 @@ class _TurnMetrics {
           runMs: runMs,
           ttftMs: ttft,
           tokensPerSecond: tps,
+          // R2:轮末标记与指标彼此独立,重建时必须原样带走(否则
+          // turn/end 标记会被本函数的复制覆盖掉)。
+          turnEnd: n.turnEnd,
         );
         break;
       }
@@ -689,16 +746,21 @@ class _CommandSlot {
   ChatNodeCommand node;
 }
 
-String? _commandIdOf(dynamic data) =>
-    data is Map && data['commandId'] is String ? data['commandId'] as String? : null;
+String? _commandIdOf(dynamic data) => data is Map && data['commandId'] is String
+    ? data['commandId'] as String?
+    : null;
 
 ChatNodeCommand _commandNodeFrom(SessionEvent event) {
   final data = event.data;
   return ChatNodeCommand(
     seq: event.seq,
     type: event.type,
-    name: data is Map && data['name'] is String ? data['name'] as String? : null,
-    args: data is Map && data['args'] is String ? data['args'] as String? : null,
+    name: data is Map && data['name'] is String
+        ? data['name'] as String?
+        : null,
+    args: data is Map && data['args'] is String
+        ? data['args'] as String?
+        : null,
     time: event.time,
   );
 }
@@ -710,8 +772,12 @@ ChatNodeCommand _commandNodeUpdated(ChatNodeCommand node, SessionEvent done) {
     type: node.type,
     name: node.name,
     args: node.args,
-    outcomeKind: data is Map && data['kind'] is String ? data['kind'] as String? : null,
-    outcomeText: data is Map && data['text'] is String ? data['text'] as String? : null,
+    outcomeKind: data is Map && data['kind'] is String
+        ? data['kind'] as String?
+        : null,
+    outcomeText: data is Map && data['text'] is String
+        ? data['text'] as String?
+        : null,
     done: true,
     time: node.time,
   );
@@ -724,7 +790,9 @@ String? _workflowRunIdOf(String type, dynamic data) {
     case 'tool-workflow/run-end':
     case 'tool-workflow/agent-start':
     case 'tool-workflow/agent-end':
-      return data is Map && data['runId'] is String ? data['runId'] as String? : null;
+      return data is Map && data['runId'] is String
+          ? data['runId'] as String?
+          : null;
     default:
       return null;
   }
@@ -767,10 +835,12 @@ class _WorkflowState {
         }
       case 'tool-workflow/agent-start':
         if (data is Map) {
-          final label =
-              data['label'] is String ? data['label'] as String : tr.trajectory.workflowMemberFallback;
-          final childId =
-              data['childId'] is String ? data['childId'] as String : '';
+          final label = data['label'] is String
+              ? data['label'] as String
+              : tr.trajectory.workflowMemberFallback;
+          final childId = data['childId'] is String
+              ? data['childId'] as String
+              : '';
           members.add(
             _WorkflowMemberState(
               data['seq'] is int ? data['seq'] as int : members.length,
@@ -808,7 +878,9 @@ class _WorkflowState {
     };
     final phases = <WorkflowPhase>[];
     for (final m in members) {
-      final key = m.phase == null ? 'missing' : 'value:${m.phase!.length}:${m.phase}';
+      final key = m.phase == null
+          ? 'missing'
+          : 'value:${m.phase!.length}:${m.phase}';
       var group = phases.where((p) => p.key == key).firstOrNull;
       if (group == null) {
         group = WorkflowPhase(key: key, phase: m.phase, members: []);
@@ -851,10 +923,15 @@ class _WorkflowState {
 }
 
 /// 工具事件判定:优先信 view(主机渲染意图),其次按类型名猜测。
-/// code-dispatch 是 run_code 的内部派发子调用(父卡已汇总输出),不算工具卡。
+/// code-dispatch/ptc-dispatch 是 run_code/ptc 的内部派发子调用(父卡已
+/// 汇总输出),不算工具卡。ptc-dispatch 是 0.1.2 code→ptc 改名后的现役
+/// 事件名(dsh 0.2.1 known-event-types 实证);code-dispatch 保留兼容
+/// 旧宿主日志。
 _ToolKind _toolKind(SessionEvent event, ToolEventView? view) {
   if (event.type == 'tool/code-dispatch' ||
-      event.type == 'tool/code-dispatch-start') {
+      event.type == 'tool/code-dispatch-start' ||
+      event.type == 'tool/ptc-dispatch' ||
+      event.type == 'tool/ptc-dispatch-start') {
     return _ToolKind.none;
   }
   if (view is ToolEventViewCall) return _ToolKind.call;
@@ -900,20 +977,20 @@ void _settlePending(
 /// 运行卡 → 中断卡(闭合时无结果):状态与 resultSeq 取结算事件,
 /// 输出/错误不合成文本 —— 中断原因由紧随的轮次级提示节点交代。
 ChatNodeTool _interruptedCall(ChatNodeTool call, int seq) => ChatNodeTool(
-      seq: call.seq,
-      type: call.type,
-      toolName: call.toolName,
-      callId: call.callId,
-      input: call.input,
-      summary: call.summary,
-      status: ToolStatus.interrupted,
-      callSeq: call.callSeq ?? call.seq,
-      resultSeq: seq,
-      time: call.time,
-      callTime: call.callTime ?? call.time,
-      resultTime: call.resultTime,
-      producedPaths: call.producedPaths,
-    );
+  seq: call.seq,
+  type: call.type,
+  toolName: call.toolName,
+  callId: call.callId,
+  input: call.input,
+  summary: call.summary,
+  status: ToolStatus.interrupted,
+  callSeq: call.callSeq ?? call.seq,
+  resultSeq: seq,
+  time: call.time,
+  callTime: call.callTime ?? call.time,
+  resultTime: call.resultTime,
+  producedPaths: call.producedPaths,
+);
 
 /// 配对:先按 callId 精确匹配,否则取最近(最后加入)的未配对 call。
 int _matchPending(List<_PendingCall> pending, String? callId) {
@@ -931,12 +1008,19 @@ ChatNodeTool _buildToolCall(SessionEvent event, ToolEventView? view) {
       _pick(event.data, viewMap, ['toolName', 'name', 'tool', 'tool_name']) ??
       'tool';
   final callId = _pick(event.data, viewMap, ['callId', 'call_id', 'id']);
-  final rawInput = _pickValue(event.data, viewMap, ['input', 'args', 'arguments']);
+  final rawInput = _pickValue(event.data, viewMap, [
+    'input',
+    'args',
+    'arguments',
+  ]);
   // 线上 arguments 是 JSON 字符串:能解析就解码成结构(展示/摘要都更友好)。
   final input = _maybeDecodeJson(rawInput);
   final summary =
       _pickString(viewMap, ['summary', 'title', 'label']) ??
-      _preview(_summarySeed(name, input), 60);
+      _preview(
+        _summarySeed(name, input, callId: callId is String ? callId : null),
+        60,
+      );
   return ChatNodeTool(
     seq: event.seq,
     type: event.type,
@@ -957,8 +1041,8 @@ ChatNodeTool _buildToolCall(SessionEvent event, ToolEventView? view) {
 List<String> _producedPathsOfView(Map<String, dynamic>? viewMap) {
   if (viewMap == null) return const <String>[];
   final card = viewMap['card'];
-  final isMutation = card == 'diff' ||
-      (card == 'generic' && viewMap['kind'] == 'edit');
+  final isMutation =
+      card == 'diff' || (card == 'generic' && viewMap['kind'] == 'edit');
   if (!isMutation) return const <String>[];
   final locations = viewMap['locations'];
   if (locations is! List) return const <String>[];
@@ -978,19 +1062,19 @@ ChatNodeTool _buildToolResult(SessionEvent event, ToolEventView? view) {
       _pick(event.data, viewMap, ['toolName', 'name', 'tool', 'tool_name']) ??
       _resultToolName(event.data) ??
       'tool';
-  final callId = _pick(event.data, viewMap, ['callId', 'call_id', 'id']) ??
+  final callId =
+      _pick(event.data, viewMap, ['callId', 'call_id', 'id']) ??
       _resultCallId(event.data);
-  final output = _pickValue(event.data, viewMap, [
-    'output',
-    'result',
-    'value',
-    'data',
-  ]) ?? _resultText(event.data);
+  final output =
+      _pickValue(event.data, viewMap, ['output', 'result', 'value', 'data']) ??
+      _resultText(event.data);
+  final images = _toolImageRefs(event.data);
   final isError = _resultIsError(event.data);
   final code = _errorCodeOf(event.data, viewMap);
   // error 文本:message 优先;isError 的输出提升仅限非中断结果(中断卡
   // 不显示红错误框,输出文本原样留在输出区 —— 对齐 web stopped 语义)。
-  final error = _errorOf(event.data, viewMap) ??
+  final error =
+      _errorOf(event.data, viewMap) ??
       (isError &&
               !_isInterruptCode(code) &&
               output is String &&
@@ -1013,6 +1097,7 @@ ChatNodeTool _buildToolResult(SessionEvent event, ToolEventView? view) {
     resultSeq: event.seq,
     time: event.time,
     resultTime: event.time,
+    images: images,
   );
 }
 
@@ -1035,6 +1120,7 @@ ChatNodeTool _mergeCallResult(ChatNodeTool call, ChatNodeTool result) =>
       callTime: call.callTime ?? call.time,
       resultTime: result.resultTime,
       producedPaths: call.producedPaths,
+      images: result.images,
     );
 
 // ---------------------------------------------------------------------------
@@ -1081,15 +1167,15 @@ List<ChatNode> _foldChunks(List<EventNodeInput> sorted) {
         while (blocks.length <= index) {
           blocks.add(_FoldedBlock(''));
         }
-        blocks[index] = _FoldedBlock(
-          (chunk['blockType'] as String?) ?? 'text',
-        );
+        blocks[index] = _FoldedBlock((chunk['blockType'] as String?) ?? 'text');
       } else if (type == 'text-delta' || type == 'reasoning-delta') {
         while (blocks.length <= index) {
           blocks.add(_FoldedBlock(''));
         }
         if (blocks[index].kind.isEmpty) {
-          blocks[index] = _FoldedBlock(type == 'reasoning-delta' ? 'reasoning' : 'text');
+          blocks[index] = _FoldedBlock(
+            type == 'reasoning-delta' ? 'reasoning' : 'text',
+          );
         }
         final t = chunk['text'];
         if (t is String) blocks[index].text.write(t);
@@ -1250,7 +1336,9 @@ bool _resultIsError(dynamic data) {
   final content = message['content'];
   if (content is! List) return false;
   for (final block in content) {
-    if (block is Map && block['type'] == 'tool-result' && block['isError'] == true) {
+    if (block is Map &&
+        block['type'] == 'tool-result' &&
+        block['isError'] == true) {
       return true;
     }
   }
@@ -1261,7 +1349,8 @@ bool _resultIsError(dynamic data) {
 dynamic _maybeDecodeJson(dynamic v) {
   if (v is! String) return v;
   final s = v.trim();
-  if (s.isEmpty || (s.codeUnitAt(0) != 0x7B && s.codeUnitAt(0) != 0x5B)) return v;
+  if (s.isEmpty || (s.codeUnitAt(0) != 0x7B && s.codeUnitAt(0) != 0x5B))
+    return v;
   try {
     return const JsonDecoder().convert(s);
   } catch (_) {
@@ -1269,24 +1358,71 @@ dynamic _maybeDecodeJson(dynamic v) {
   }
 }
 
-/// 摘要种子:bash 类工具取 command、read 类取 path,其余**原样交给
-/// _preview 格式化**(Map/List 走缩进 JSON)—— 返回类型必须是 dynamic:
-/// 声明 String? 时 Map 兜底分支会发生运行时隐式下转崩溃
-/// (type '_Map<String, dynamic>' is not a subtype of 'String?')。
-dynamic _summarySeed(String name, dynamic input) {
-  if (input is Map) {
-    final n = name.toLowerCase();
-    final cmdKeys = const ['command', 'cmd', 'script'];
-    for (final k in cmdKeys) {
-      final v = input[k];
-      if (v is String && v.isNotEmpty) return v;
+/// 收起副标题(镜像 web ui-tool `toolRowModel` 的合成规则,2026-10 源码
+/// 核对):`类目词 · 参数摘要`。参数摘要优先级 = 变体专属键(read/search
+/// 的 path/url/queries 等)→ description → **任意首个非空字符串值**(web
+/// deriveSummary 的万能兜底)→ callId(空参 `{}` 的 web 行为);一级值取
+/// 首行截断。专有工具名直接替换类目词(web toolTitleKey 命中即整词标题,
+/// 不再带「· 原名」)。返回 dynamic:声明 String? 时 Map 兜底分支会运行时
+/// 隐式下转崩溃(type '_Map<String, dynamic>' is not a subtype of 'String?')。
+dynamic _summarySeed(String name, dynamic input, {String? callId}) {
+  // 1) 纯文本输入原样(旧语义)。
+  if (input is! Map) return input;
+
+  // 2) 命令类键最高优(bash/run_code 族线上主形态)。
+  for (final k in const ['command', 'cmd', 'script']) {
+    final v = input[k];
+    if (v is String && v.isNotEmpty) return v;
+  }
+
+  // 3) 类目专属键(web SUMMARY_KEYS 镜像;含 read 族与 search 族)。
+  for (final k in const [
+    'description',
+    'path',
+    'file_path',
+    'filePath',
+    'pattern',
+    'query',
+    'queries',
+    'url',
+    'uri',
+  ]) {
+    final v = input[k];
+    if (v is String && v.isNotEmpty) return v;
+    // web search 变体:queries 数组逐项取首行后逗号连接。
+    if (k == 'queries' && v is List) {
+      final parts = <String>[
+        for (final q in v)
+          if (q is String && q.trim().isNotEmpty) q.trim(),
+      ];
+      if (parts.isNotEmpty) return parts.take(3).join(', ');
     }
-    if (n.contains('read') || n.contains('glob') || n.contains('grep')) {
-      for (final k in const ['path', 'pattern', 'file_path', 'filePath']) {
-        final v = input[k];
-        if (v is String && v.isNotEmpty) return v;
+  }
+
+  // 4) 万能兜底(web deriveSummary):任意首个非空字符串值 —— pkg_manager
+  //    之类的未知工具参数再冷门也能给出一行可读文本,而不是 JSON 首行「{」。
+  for (final v in input.values) {
+    if (v is String && v.trim().isNotEmpty) return v;
+  }
+  // 数组内全是对象时的浅兜底:取第一项的首个字符串字段(如 questions[].id
+  // 之外还有 question 的场景已被上面 questions 键覆盖,这里只救极端形状)。
+  for (final v in input.values) {
+    if (v is List) {
+      for (final item in v) {
+        if (item is Map) {
+          for (final iv in item.values) {
+            if (iv is String && iv.trim().isNotEmpty) return iv;
+          }
+        }
       }
     }
+  }
+
+  // 5) 空参/全空:callId(web `argsRaw === '' ? block.callId`),再退
+  //    首个标量值的字符串化,最后原样交 _preview(Map 路径 = 缩进 JSON)。
+  if (callId != null && callId.isNotEmpty) return callId;
+  for (final v in input.values) {
+    if (v is num || v is bool) return v.toString();
   }
   return input;
 }
@@ -1306,36 +1442,65 @@ List<ImageAttachmentRef> _imageRefs(dynamic data) {
   ];
   final refs = <ImageAttachmentRef>[];
   for (final c in candidates) {
-    if (c is! Map) continue;
-    final isImage = c['type'] == 'image' || c['attachmentId'] is String;
-    if (!isImage) continue;
-    // 嵌套 attachment 对象优先;file 块(type:'file')的嵌套引用无图片
-    // 字段,下方校验自然跳过,不会误当图片。
-    final nested = c['attachment'];
-    final a = nested is Map ? nested : c;
-    final attachmentId = a['attachmentId'];
-    if (attachmentId is! String) continue;
-    final mediaType = a['mediaType'];
-    final bytes = a['bytes'];
-    final width = a['width'];
-    final height = a['height'];
-    if (mediaType is! String ||
-        bytes is! num ||
-        width is! num ||
-        height is! num) {
-      continue;
-    }
-    refs.add(
-      ImageAttachmentRef(
-        attachmentId: attachmentId,
-        mediaType: mediaType,
-        bytes: bytes.toInt(),
-        width: width.toInt(),
-        height: height.toInt(),
-        name: a['name'] is String ? a['name'] as String? : null,
-      ),
-    );
+    final r = _refFromImageBlock(c);
+    if (r != null) refs.add(r);
   }
+  return refs;
+}
+
+/// 单块解析:image 块(嵌套 attachment 优先)→ 引用;非图片/字段缺失 → null。
+ImageAttachmentRef? _refFromImageBlock(dynamic c) {
+  if (c is! Map) return null;
+  final isImage = c['type'] == 'image' || c['attachmentId'] is String;
+  if (!isImage) return null;
+  // 嵌套 attachment 对象优先;file 块(type:'file')的嵌套引用无图片
+  // 字段,下方校验自然跳过,不会误当图片。
+  final nested = c['attachment'];
+  final a = nested is Map ? nested : c;
+  final attachmentId = a['attachmentId'];
+  if (attachmentId is! String) return null;
+  final mediaType = a['mediaType'];
+  final bytes = a['bytes'];
+  final width = a['width'];
+  final height = a['height'];
+  if (mediaType is! String ||
+      bytes is! num ||
+      width is! num ||
+      height is! num) {
+    return null;
+  }
+  return ImageAttachmentRef(
+    attachmentId: attachmentId,
+    mediaType: mediaType,
+    bytes: bytes.toInt(),
+    width: width.toInt(),
+    height: height.toInt(),
+    name: a['name'] is String ? a['name'] as String? : null,
+  );
+}
+
+/// 工具结果里的图片引用(web ui-tool 内联渲染对应物):DFS 穿
+/// tool-result 块的 content[],收集 image 块 —— read_image 等产出图
+/// 的工具,结果在日志里是 {type:'tool-result',content:[text,image]}。
+List<ImageAttachmentRef> _toolImageRefs(dynamic data) {
+  final refs = <ImageAttachmentRef>[];
+  void visit(dynamic node, int depth) {
+    if (node is! Map || depth > 4) return;
+    final content = node['content'];
+    if (content is List) {
+      for (final c in content) {
+        if (c is Map && c['type'] == 'tool-result') {
+          visit(c, depth + 1);
+        } else {
+          final r = _refFromImageBlock(c);
+          if (r != null) refs.add(r);
+        }
+      }
+    }
+  }
+
+  // 活体形状:tool/result 的载荷在 data.message.content[] 下。
+  visit(data is Map && data['message'] is Map ? data['message'] : data, 0);
   return refs;
 }
 
@@ -1357,7 +1522,9 @@ List<ChatNode> _nodesFor(SessionEvent event, _NextStepInboxState inbox) {
     final text = extractText(data);
     final images = _imageRefs(data);
     if (text.isEmpty && images.isEmpty) return const [];
-    final messageId = data is Map && data['id'] is String ? data['id'] as String? : null;
+    final messageId = data is Map && data['id'] is String
+        ? data['id'] as String?
+        : null;
     return [
       ChatNodeUser(
         seq: event.seq,
@@ -1402,7 +1569,12 @@ List<ChatNode> _nodesFor(SessionEvent event, _NextStepInboxState inbox) {
     final text = extractText(data);
     if (text.isEmpty) return const [];
     return [
-      ChatNodeAssistant(seq: event.seq, type: type, text: text, time: event.time),
+      ChatNodeAssistant(
+        seq: event.seq,
+        type: type,
+        text: text,
+        time: event.time,
+      ),
     ];
   }
   if (type.startsWith('assistant/') &&
@@ -1481,7 +1653,12 @@ List<ChatNode> _nodesFor(SessionEvent event, _NextStepInboxState inbox) {
       // → 与 web unknown-surface 兜底一致。
       if (data is Map && data.isNotEmpty) {
         return [
-          ChatNodeUnknown(seq: event.seq, type: type, data: data, time: event.time),
+          ChatNodeUnknown(
+            seq: event.seq,
+            type: type,
+            data: data,
+            time: event.time,
+          ),
         ];
       }
     }
@@ -1507,10 +1684,11 @@ String? _retryReason(dynamic data) {
   return null;
 }
 
-/// turn/end → 提示节点(0.1.0-rc.6 权威形状:data.reason.kind ∈
-/// completed|aborted|blocked|error|max-tokens|interrupted)。
+/// turn/end → 提示节点(dsh-session TurnEndReasonMap 权威形状:
+/// completed|aborted|blocked|error|max-tokens|interrupted|forked|插件扩展)。
 /// completed/blocked 不占位(blocked 的等待感由审批交互卡表达,web 亦无
-/// 渲染);其余终态各一行,给中断/异常轮次一个明确交代。
+/// 渲染);**forked 不占位**(web turn-error.ts:fork 结尾无 failure 行 ——
+/// 它是分叉种子在切割点合成的闭合,宿主侧源会话从未中断);其余终态各一行。
 List<ChatNode> _turnEndNodes(SessionEvent event) {
   final reason = event.data is Map ? (event.data as Map)['reason'] : null;
   final kind = reason is Map ? reason['kind'] : null;
@@ -1543,6 +1721,9 @@ List<ChatNode> _turnEndNodes(SessionEvent event) {
         ),
       ];
     case 'interrupted':
+      // 崩快孤儿闭合:agent-loop resume / session-query 冷读为「最后一轮
+      // 没写完的日志」补写合成 turn/end(types.ts:「The loop never emits
+      // this marker live」)—— 它**只**表示宿主进程曾在轮中退出。
       return [
         ChatNodeNotice(
           seq: event.seq,
@@ -1552,6 +1733,10 @@ List<ChatNode> _turnEndNodes(SessionEvent event) {
           icon: 'warning',
         ),
       ];
+    case 'forked':
+      // 分叉种子闭合(buildForkSeed):子会话从源会话的开放轮中途 fork 时
+      // 合成 —— 宿主侧从未中断,web 同样不显示失败行,不占位。
+      return const [];
     default:
       return const []; // completed / blocked / 未知变体:不占位。
   }
@@ -1619,6 +1804,8 @@ bool _isInternalEvent(String type) =>
     type == 'feedback/record' ||
     type == 'tool/code-dispatch' ||
     type == 'tool/code-dispatch-start' ||
+    type == 'tool/ptc-dispatch' ||
+    type == 'tool/ptc-dispatch-start' ||
     type == 'hook/invoked' ||
     type == 'hook/result' ||
     type == 'web/deepseek-search-llm-request' ||
@@ -1649,6 +1836,7 @@ ChatNodeContextRow? _contextRowFor(SessionEvent event, Map source) {
     type: event.type,
     provenanceLabel: provenance.label,
     recall: provenance.recall,
+    hasRecords: provenance.records,
     summary: summary,
     text: text,
     time: event.time,
@@ -1656,9 +1844,16 @@ ChatNodeContextRow? _contextRowFor(SessionEvent event, Map source) {
 }
 
 class _ContextProvenance {
-  const _ContextProvenance({required this.recall, required this.label});
+  const _ContextProvenance({
+    required this.recall,
+    required this.label,
+    this.records = false,
+  });
   final bool recall;
   final String? label;
+
+  /// 携带工具添加/移除记录(agent-instructions 且 changes 非空)。
+  final bool records;
 }
 
 /// web contextProvenance 移植:角色(inject/recall)+ 生产者可读名。
@@ -1697,6 +1892,8 @@ _ContextProvenance _contextProvenance(Map source) {
       return _ContextProvenance(
         recall: false,
         label: paths.isNotEmpty ? paths.join(', ') : kind,
+        // changes 非空 = 携带工具添加/移除记录(web 保持可见的形态)。
+        records: paths.isNotEmpty,
       );
     case 'plugin':
       final plugin = source['plugin'];
@@ -1757,7 +1954,8 @@ List<TodoItem> _todoItems(dynamic data) {
       items.add(TodoItem(title: e));
     } else if (e is Map) {
       // 线上形状:{content, status: pending|in_progress|completed}。
-      final title = _firstString(e, ['title', 'text', 'content', 'id']) ??
+      final title =
+          _firstString(e, ['title', 'text', 'content', 'id']) ??
           tr.trajectory.untitledTodo;
       final status = _firstString(e, ['status', 'state']);
       final done =
@@ -1820,9 +2018,7 @@ bool _isInterruptCode(String? code) =>
 /// 不参与判定。
 ToolStatus _statusOf(String? code, String? error) {
   if (code != null) {
-    return _isInterruptCode(code)
-        ? ToolStatus.interrupted
-        : ToolStatus.failed;
+    return _isInterruptCode(code) ? ToolStatus.interrupted : ToolStatus.failed;
   }
   return error != null ? ToolStatus.failed : ToolStatus.success;
 }

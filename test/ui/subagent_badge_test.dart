@@ -57,6 +57,8 @@ Future<void> _pump(
   Stream<Map<String, int>>? counts,
   Map<String, int> initialCounts = const {},
 }) async {
+  // 本文件验收行内徽标:预设分组展开(目录默认收起,不展开则无行可渲染)。
+  sidebarViewMemoryOf(store).open.add('w1');
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: WorkspaceBrowser(

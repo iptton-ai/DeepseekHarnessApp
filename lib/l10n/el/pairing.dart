@@ -18,12 +18,10 @@ class PairingEl implements PairingL10n {
       'Συνδεθείτε με έναν υπολογιστή που εκτελεί DSH — επιλέξτε όποια μέθοδο θέλετε';
 
   @override
-  String get scanPairRecommended =>
-      'Σάρωση QR (προτεινόμενο)';
+  String get scanPairRecommended => 'Σάρωση QR (προτεινόμενο)';
 
   @override
-  String get pasteInviteRecommended =>
-      'Επικόλληση πρόσκλησης (προτεινόμενο)';
+  String get pasteInviteRecommended => 'Επικόλληση πρόσκλησης (προτεινόμενο)';
 
   @override
   String get scanInviteHint =>
@@ -41,8 +39,7 @@ class PairingEl implements PairingL10n {
   String get orManualPairing => 'Ή χειροκίνητη σύζευξη';
 
   @override
-  String get gatewayLabel =>
-      'Διεύθυνση gateway (χειροκίνητη σύζευξη)';
+  String get gatewayLabel => 'Διεύθυνση gateway (χειροκίνητη σύζευξη)';
 
   @override
   String get gatewayHelper =>
@@ -51,8 +48,7 @@ class PairingEl implements PairingL10n {
       'γυμνός 10ψήφιος κωδικός επίσης χρησιμοποιεί αυτή τη διεύθυνση';
 
   @override
-  String deviceNameLabel(String name) =>
-      'Αυτή η συσκευή · $name';
+  String deviceNameLabel(String name) => 'Αυτή η συσκευή · $name';
 
   @override
   String get localDeviceName => 'Αυτή η συσκευή';
@@ -74,32 +70,43 @@ class PairingEl implements PairingL10n {
   String get clipboardOrigin => 'Περιεχόμενο προχείρου';
 
   @override
+  String get directConnectTitle => "Απευθείας";
+
+  @override
+  String directConnectHint(String label) =>
+      'Απευθείας σύνδεση με $label (ίδιο LAN / Tailscale, χωρίς πύλη αναμετάδοσης)';
+
+  @override
+  String get directConnectAction => "Άμεση σύνδεση";
+
+  @override
+  String directConnectFailed(String detail) =>
+      'Η άμεση σύνδεση απέτυχε: $detail';
+
+  @override
   String get badAddressFormat =>
       'Μη έγκυρη μορφή διεύθυνσης — υποστηρίζονται μόνο http:// ή https://';
 
   @override
-  String get enterPassword =>
-      'Πληκτρολογήστε τον κωδικό πρόσβασης';
+  String pairStartFailed(String detail) => 'Αποτυχία έναρξης σύζευξης: $detail';
 
   @override
-  String pairStartFailed(String detail) =>
-      'Αποτυχία έναρξης σύζευξης: $detail';
-
-  @override
-  String loginFailed(String detail) =>
-      'Η σύνδεση απέτυχε: $detail';
-
-  @override
-  String pollFailed(String message) =>
-      'Το polling απέτυχε: $message';
+  String pollFailed(String message) => 'Το polling απέτυχε: $message';
 
   @override
   String get codeAlreadyUsed =>
       'Αυτός ο κωδικός σύζευξης έχει ήδη χρησιμοποιηθεί. Ξεκινήστε ξανά';
 
   @override
-  String get codeExpired =>
-      'Ο κωδικός σύζευξης έληξε. Ξεκινήστε ξανά';
+  String tokenExpiredNotice(String date) =>
+      'Το διακριτικό σύζευξης έληξε στις $date. Συνζεύξτε ξανά σαρώνοντας τον κωδικό QR';
+
+  @override
+  String get tokenRejectedNotice =>
+      'Αυτή η σύζευξη δεν είναι πλέον έγκυρη (το gateway απέρριψε το διακριτικό). Συνζεύξτε ξανά';
+
+  @override
+  String get codeExpired => 'Ο κωδικός σύζευξης έληξε. Ξεκινήστε ξανά';
 
   @override
   String confirmFailed(String detail) =>
@@ -119,12 +126,10 @@ class PairingEl implements PairingL10n {
       'Mac θα αποδεχθεί αυτόματα:';
 
   @override
-  String get codeValidDuration =>
-      'Ισχύει για 10 λεπτά';
+  String get codeValidDuration => 'Ισχύει για 10 λεπτά';
 
   @override
-  String get waitingForHost =>
-      'Αναμονή για αποδοχή από τον υπολογιστή…';
+  String get waitingForHost => 'Αναμονή για αποδοχή από τον υπολογιστή…';
 
   @override
   String get cancelAction => 'Ακύρωση';
@@ -164,35 +169,16 @@ class PairingEl implements PairingL10n {
   String get defaultHostName => 'Mac';
 
   @override
-  String get confirming =>
-      'Γίνεται επιβεβαίωση σύζευξης…';
+  String get confirming => 'Γίνεται επιβεβαίωση σύζευξης…';
 
   @override
-  String get orPasswordLogin =>
-      'Ή σύνδεση με κωδικό πρόσβασης';
+  String get switchPairedHost => 'Αλλαγή σε συνδυασμένο υπολογιστή';
 
   @override
-  String get passwordLabel => 'Κωδικός πρόσβασης';
+  String get tapToSwitchHost => 'Πατήστε για αλλαγή σε αυτόν τον υπολογιστή';
 
   @override
-  String get passwordHelper =>
-      'Κωδικός πρόσβασης που έχει ορίσει ο διαχειριστής του gateway';
-
-  @override
-  String get passwordLoginFallback =>
-      'Σύνδεση με κωδικό πρόσβασης (εφεδρική οδός)';
-
-  @override
-  String get switchPairedHost =>
-      'Αλλαγή σε συνδυασμένο υπολογιστή';
-
-  @override
-  String get tapToSwitchHost =>
-      'Πατήστε για αλλαγή σε αυτόν τον υπολογιστή';
-
-  @override
-  String get generatePairingCode =>
-      'Δημιουργία κωδικού σύζευξης';
+  String get generatePairingCode => 'Δημιουργία κωδικού σύζευξης';
 
   @override
   String get qrScanTitle => 'Σάρωση για σύζευξη';
@@ -208,8 +194,7 @@ class PairingEl implements PairingL10n {
   String get torchOnTooltip => 'Ενεργοποίηση φακού';
 
   @override
-  String get pasteFromClipboard =>
-      'Επικόλληση από το πρόχειρο';
+  String get pasteFromClipboard => 'Επικόλληση από το πρόχειρο';
 
   @override
   String get cameraDeniedMessage =>
@@ -286,8 +271,7 @@ class PairingEl implements PairingL10n {
   ];
 
   @override
-  String get declinedDialogTitle =>
-      'Απόρριψη και έξοδος;';
+  String get declinedDialogTitle => 'Απόρριψη και έξοδος;';
 
   @override
   String get declinedDialogBody =>
@@ -302,19 +286,16 @@ class PairingEl implements PairingL10n {
   String get declineAndExit => 'Απόρριψη και έξοδος';
 
   @override
-  String fullPolicyLine(String url) =>
-      'Πλήρης πολιτική απορρήτου: $url';
+  String fullPolicyLine(String url) => 'Πλήρης πολιτική απορρήτου: $url';
 
   @override
   String get declineAction => 'Απόρριψη';
 
   @override
-  String get agreeAndContinue =>
-      'Αποδοχή και συνέχεια';
+  String get agreeAndContinue => 'Αποδοχή και συνέχεια';
 
   @override
-  String get welcomeTitle =>
-      'Καλώς ήρθατε στη DshAPP';
+  String get welcomeTitle => 'Καλώς ήρθατε στη DshAPP';
 
   @override
   String get welcomeSubtitle =>

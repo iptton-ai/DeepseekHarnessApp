@@ -34,7 +34,6 @@ class _FakeSettingsHost with AlphaMuxServer {
   int describeCalls = 0;
   int mutateCalls = 0;
   int discoverCalls = 0;
-  int openDocumentCalls = 0;
 
   /// 下一次 mutate 强制 settings-conflict(用后即焚)。
   bool rejectNextMutateWithConflict = false;
@@ -53,7 +52,7 @@ class _FakeSettingsHost with AlphaMuxServer {
   Future<void> _handle(HttpRequest req) async {
     final path = req.uri.path;
     if (await handleAlphaCommon(req)) return;
-    if (req.method == 'POST' && path == '/api/session/modelCatalog') {
+    if (req.method == 'POST' && path == '/api/models/catalog') {
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
       await handleProbe(req, rpcId: envelope['rpcId'] as String);
@@ -217,7 +216,6 @@ class _FakeSettingsHost with AlphaMuxServer {
       return;
     }
     if (req.method == 'POST' && path == '/api/settings/openSettingsDocument') {
-      openDocumentCalls += 1;
       final body = await utf8.decoder.bind(req).join();
       final envelope = jsonDecode(body) as Map<String, dynamic>;
       await _ok(req, envelope['rpcId'] as String, {'opened': true});
@@ -673,13 +671,5 @@ void main() {
     final piValue = host.namespaces['llm-pi-ai']!['value'] as Map<String, dynamic>;
     expect((piValue['providers'] as Map).containsKey('anthropic'), isFalse);
     expect(anthropic.credentialRef, isNull);
-  });
-
-  test('openDocument 信封(外壳「打开配置文件」)', () async {
-    controller.start();
-    await store.snapshots.first.timeout(const Duration(seconds: 3));
-    final value = await store.openDocument();
-    expect(value.opened, isTrue);
-    expect(host.openDocumentCalls, 1);
   });
 }

@@ -1,6 +1,6 @@
 {
   "module": "llm",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "llm/discoverModels:settingsNs": {
       "type": "string"
@@ -9,15 +9,19 @@
       "type": "object",
       "properties": {
         "provider": {
+          "description": "Route the draft is editing, when it edits an existing one. A route whose adapter already knows its models answers from that knowledge instead of asking the endpoint — the adapter's own registry is the better answer, and it costs no network call.",
           "type": "string"
         },
         "baseURL": {
+          "description": "Endpoint to interrogate. Optional because a route the adapter already describes needs none; a route it does not must supply one.",
           "type": "string"
         },
         "api": {
+          "description": "Wire protocol the endpoint speaks, when the draft names one.",
           "type": "string"
         },
         "apiKey": {
+          "description": "Credential for this interrogation alone; the harness never stores it.",
           "type": "string"
         }
       },
@@ -33,15 +37,19 @@
           "type": "object",
           "properties": {
             "provider": {
+              "description": "Route the draft is editing, when it edits an existing one. A route whose adapter already knows its models answers from that knowledge instead of asking the endpoint — the adapter's own registry is the better answer, and it costs no network call.",
               "type": "string"
             },
             "baseURL": {
+              "description": "Endpoint to interrogate. Optional because a route the adapter already describes needs none; a route it does not must supply one.",
               "type": "string"
             },
             "api": {
+              "description": "Wire protocol the endpoint speaks, when the draft names one.",
               "type": "string"
             },
             "apiKey": {
+              "description": "Credential for this interrogation alone; the harness never stores it.",
               "type": "string"
             }
           },
@@ -60,18 +68,23 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "Model id the endpoint accepts."
           },
           "name": {
+            "description": "Human-readable name when the endpoint supplies one.",
             "type": "string"
           },
           "contextWindow": {
+            "description": "Maximum combined request and response context, when disclosed.",
             "type": "number"
           },
           "maxTokens": {
+            "description": "Maximum output tokens, when disclosed.",
             "type": "number"
           },
           "inputModalities": {
+            "description": "Accepted input types when disclosed by the catalog or endpoint; absent means unknown.",
             "type": "array",
             "items": {
               "anyOf": [
@@ -99,24 +112,63 @@
         "type": "object",
         "properties": {
           "provider": {
-            "type": "string"
+            "type": "string",
+            "description": "Provider route key this entry activates when configured."
           },
           "displayName": {
-            "type": "string"
+            "type": "string",
+            "description": "Human-readable provider name for configuration surfaces."
           },
           "settingsNs": {
-            "type": "string"
+            "type": "string",
+            "description": "User-settings namespace whose section configures this provider."
           },
           "settingsPath": {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Path from that namespace's section root to this provider's profile object; empty when the whole section is the profile."
           },
           "declared": {
+            "description": "Whether the owning adapter knows this route only because configuration declared it — a gateway or self-hosted server it ships nothing about. Absent means the adapter draws no such distinction; false means it does and this route is one of its own. Only the adapter can answer: a stored profile is how a user-added route AND a corrected shipped one both look from outside.",
             "type": "boolean"
           },
+          "defaultBaseURL": {
+            "description": "Route endpoint the adapter uses when the profile sets no `baseURL`; the adapter may still send an individual model to that model's own endpoint. Absent when the route has no fixed endpoint.",
+            "type": "string"
+          },
+          "baseURLEnv": {
+            "description": "Environment variables used to construct a provider endpoint; absent when none are reported.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nativeAuth": {
+            "description": "Authentication the adapter performs when the profile names no credential reference; absent when it reports none.",
+            "type": "object",
+            "properties": {
+              "env": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Environment variables the route's authentication reads, in lookup order; empty when it reads none."
+              },
+              "oauth": {
+                "type": "boolean",
+                "description": "Whether a stored OAuth sign-in can authenticate the route."
+              }
+            },
+            "required": [
+              "env",
+              "oauth"
+            ],
+            "additionalProperties": false
+          },
           "error": {
+            "description": "Configuration diagnostic for repair; unaffected models may remain serviceable.",
             "type": "string"
           }
         },
@@ -135,10 +187,12 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "Provider route key used by {@link GenerateOptions.provider}."
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Human-readable provider name for selectors and diagnostics."
           }
         },
         "required": [

@@ -23,8 +23,7 @@ class ConnectionEn implements ConnectionL10n {
   String get cordisFailed => 'Failed';
 
   @override
-  String get approvalNotPending =>
-      'That approval request is no longer pending';
+  String get approvalNotPending => 'That approval request is no longer pending';
 
   @override
   String get approvalAlreadyResolved =>
@@ -35,8 +34,7 @@ class ConnectionEn implements ConnectionL10n {
       'Plugin is not in the inventory (it may have been deleted)';
 
   @override
-  String get pluginNoRunnableVersion =>
-      'This plugin has no runnable version';
+  String get pluginNoRunnableVersion => 'This plugin has no runnable version';
 
   @override
   String get malformedActionResponse => 'Unexpected response format';
@@ -208,10 +206,6 @@ class ConnectionEn implements ConnectionL10n {
       'Cannot connect to $authority: $detail';
 
   @override
-  String connectionInterrupted(String detail) =>
-      'Connection interrupted: $detail';
-
-  @override
   String tlsHandshakeFailed(String detail) => 'TLS handshake failed: $detail';
 
   @override
@@ -221,25 +215,10 @@ class ConnectionEn implements ConnectionL10n {
   String get gatewayMissingToken => 'Gateway response is missing a token';
 
   @override
-  String get wrongPassword => 'Incorrect password';
+  String get gatewayNotJsonObject => 'Gateway response is not a JSON object';
 
   @override
-  String get passwordLoginDisabled =>
-      'Password login is disabled on this gateway; use pairing instead';
-
-  @override
-  String get tooManyAttempts => 'Too many attempts; try again later';
-
-  @override
-  String gatewayHttpError(int status) => 'Gateway error (HTTP $status)';
-
-  @override
-  String get gatewayNotJsonObject =>
-      'Gateway response is not a JSON object';
-
-  @override
-  String get pairCodeConflictRetry =>
-      'Pairing code collision; please retry';
+  String get pairCodeConflictRetry => 'Pairing code collision; please retry';
 
   @override
   String unknownCommandName(String name) => 'Unknown command /$name';

@@ -1,6 +1,6 @@
 {
   "module": "commands",
-  "dshVersion": "0.1.6-alpha.2",
+  "dshVersion": "0.3.0-rc.2",
   "schemas": {
     "SessionId": {
       "type": "string"
@@ -37,12 +37,15 @@
                     "type": "string",
                     "const": "image/gif"
                   }
-                ]
+                ],
+                "description": "Declared media type, verified against the decoded bytes during admission."
               },
               "data": {
-                "type": "string"
+                "type": "string",
+                "description": "Canonical base64 encoding of the image bytes."
               },
               "name": {
+                "description": "Optional display name; it is never interpreted as a path.",
                 "type": "string"
               }
             },
@@ -111,12 +114,15 @@
                         "type": "string",
                         "const": "image/gif"
                       }
-                    ]
+                    ],
+                    "description": "Declared media type, verified against the decoded bytes during admission."
                   },
                   "data": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Canonical base64 encoding of the image bytes."
                   },
                   "name": {
+                    "description": "Optional display name; it is never interpreted as a path.",
                     "type": "string"
                   }
                 },
@@ -162,9 +168,11 @@
           "type": "object",
           "properties": {
             "commandId": {
+              "description": "Pairing id carried by this execution's lifecycle events.",
               "type": "string"
             },
             "result": {
+              "description": "The handler's normalized outcome.",
               "anyOf": [
                 {
                   "type": "object",
@@ -177,6 +185,7 @@
                       "type": "string"
                     },
                     "sourceEventSeq": {
+                      "description": "Earlier authoritative domain event that owns a richer presentation.",
                       "type": "number"
                     }
                   },
@@ -231,21 +240,27 @@
         "type": "object",
         "properties": {
           "definitionId": {
+            "description": "Stable plugin-owned identity; absent for definitions without identity-based client behavior.",
             "type": "string"
           },
           "name": {
+            "description": "Lowercase command name without the leading slash.",
             "type": "string"
           },
           "description": {
+            "description": "Human-readable summary used in discovery UI.",
             "type": "string"
           },
           "input": {
+            "description": "Optional free-form input hint advertised to capable clients.",
             "type": "object",
             "properties": {
               "hint": {
+                "description": "Placeholder shown before the user supplies free-form input.",
                 "type": "string"
               },
               "attachments": {
+                "description": "Whether composer attachments may accompany an invocation. Absent or false = the executor rejects an invocation carrying attachments and capable composers refuse the submission before dispatch. A declaring command's handler receives the admitted durable blocks and owns every further grammar decision, including rejecting sub-commands that cannot use them.",
                 "type": "boolean"
               }
             },

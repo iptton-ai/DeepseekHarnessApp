@@ -1,0 +1,2330 @@
+{
+  "module": "client-product-analytics",
+  "dshVersion": "0.3.0-rc.2",
+  "schemas": {
+    "productAnalytics/enabled:result": {
+      "type": "boolean"
+    },
+    "ProductEvent": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "desktop_app_launch"
+            },
+            "attributes": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "not": {}
+              }
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "auth_page_view"
+            },
+            "attributes": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "not": {}
+              }
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "auth_page_click"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "button_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "sign_in"
+                    },
+                    {
+                      "type": "string",
+                      "const": "api-key"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "button_name"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "api_key_save_click"
+            },
+            "attributes": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "not": {}
+              }
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "onboarding_page_view"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "page_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "onboarding_welcome"
+                    },
+                    {
+                      "type": "string",
+                      "const": "onboarding_recharge"
+                    },
+                    {
+                      "type": "string",
+                      "const": "onboarding_use_case"
+                    },
+                    {
+                      "type": "string",
+                      "const": "onboarding_process"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "page_name"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "onboarding_page_click"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "page_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "onboarding_welcome"
+                    },
+                    {
+                      "type": "string",
+                      "const": "onboarding_recharge"
+                    },
+                    {
+                      "type": "string",
+                      "const": "onboarding_use_case"
+                    },
+                    {
+                      "type": "string",
+                      "const": "onboarding_process"
+                    }
+                  ]
+                },
+                "button_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "next"
+                    },
+                    {
+                      "type": "string",
+                      "const": "back"
+                    },
+                    {
+                      "type": "string",
+                      "const": "skip"
+                    },
+                    {
+                      "type": "string",
+                      "const": "charge"
+                    },
+                    {
+                      "type": "string",
+                      "const": "later"
+                    },
+                    {
+                      "type": "string",
+                      "const": "continue"
+                    }
+                  ]
+                },
+                "selected_content": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "office"
+                    },
+                    {
+                      "type": "string",
+                      "const": "code"
+                    },
+                    {
+                      "type": "string",
+                      "const": "code_office"
+                    },
+                    {
+                      "type": "string",
+                      "const": "focus_result"
+                    },
+                    {
+                      "type": "string",
+                      "const": "key_detail"
+                    },
+                    {
+                      "type": "string",
+                      "const": "full_process"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "page_name",
+                "button_name"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "onboarding_popup_view"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "popup_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "skip_charge"
+                    },
+                    {
+                      "type": "string",
+                      "const": "skip_setting"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "popup_name"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "onboarding_popup_click"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "popup_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "skip_charge"
+                    },
+                    {
+                      "type": "string",
+                      "const": "skip_setting"
+                    }
+                  ]
+                },
+                "button_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "charge"
+                    },
+                    {
+                      "type": "string",
+                      "const": "know"
+                    },
+                    {
+                      "type": "string",
+                      "const": "enter"
+                    },
+                    {
+                      "type": "string",
+                      "const": "setting"
+                    },
+                    {
+                      "type": "string",
+                      "const": "close"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "popup_name",
+                "button_name"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "desktop_upgrade_click"
+            },
+            "attributes": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "not": {}
+              }
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "desktop_upgrade_download_result"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "is_success": {
+                  "type": "boolean"
+                },
+                "error_reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "is_success"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "desktop_upgrade_install_restart_click"
+            },
+            "attributes": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "not": {}
+              }
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "send_button_click"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                },
+                "model_name": {
+                  "type": "string"
+                },
+                "thinking_effort": {
+                  "type": "string"
+                },
+                "run_mode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "goal"
+                    },
+                    {
+                      "type": "string",
+                      "const": "plan"
+                    },
+                    {
+                      "type": "string",
+                      "const": "default"
+                    }
+                  ]
+                },
+                "msg_type": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "default"
+                    },
+                    {
+                      "type": "string",
+                      "const": "queue"
+                    },
+                    {
+                      "type": "string",
+                      "const": "steer"
+                    }
+                  ]
+                },
+                "is_new_session": {
+                  "type": "boolean",
+                  "description": "Whether the message is the first one of a blank Session."
+                },
+                "agent_preset": {
+                  "description": "Fixed category of the Session's Agent preset, when known.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "other"
+                    },
+                    {
+                      "type": "string",
+                      "const": "creator"
+                    },
+                    {
+                      "type": "string",
+                      "const": "chat"
+                    },
+                    {
+                      "type": "string",
+                      "const": "ptc"
+                    },
+                    {
+                      "type": "string",
+                      "const": "minimal"
+                    },
+                    {
+                      "type": "string",
+                      "const": "standard"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "run_mode",
+                "msg_type",
+                "is_new_session"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "model_switch"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                },
+                "switch_from": {
+                  "type": "string"
+                },
+                "switch_to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "switch_from",
+                "switch_to"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "thinking_level_switch"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                },
+                "switch_from": {
+                  "type": "string"
+                },
+                "switch_to": {
+                  "type": "string"
+                },
+                "model_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "switch_from",
+                "switch_to",
+                "model_name"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "context_compression"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                },
+                "trigger_type": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "auto"
+                    },
+                    {
+                      "type": "string",
+                      "const": "manual"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "session_id",
+                "trigger_type"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "branch_session_click"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                },
+                "parent_session_id": {
+                  "type": "string"
+                },
+                "parent_message_id": {
+                  "type": "string"
+                },
+                "click_position": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "footer"
+                    },
+                    {
+                      "type": "string",
+                      "const": "sidebar"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "session_id",
+                "parent_session_id",
+                "click_position"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "sidebar_menu_click"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "menu_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "new_session"
+                    },
+                    {
+                      "type": "string",
+                      "const": "plugin"
+                    },
+                    {
+                      "type": "string",
+                      "const": "cron"
+                    },
+                    {
+                      "type": "string",
+                      "const": "more"
+                    }
+                  ]
+                },
+                "position": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "sidebar"
+                    },
+                    {
+                      "type": "string",
+                      "const": "sidebar_more"
+                    },
+                    {
+                      "type": "string",
+                      "const": "titlebar"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "menu_name"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "more_menu_item_click"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "region": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "sidebar"
+                    },
+                    {
+                      "type": "string",
+                      "const": "conversation"
+                    },
+                    {
+                      "type": "string",
+                      "const": "rightbar"
+                    }
+                  ]
+                },
+                "action": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "browse_plugins"
+                    },
+                    {
+                      "type": "string",
+                      "const": "create_plugin"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "region",
+                "action"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "agent_preset_switch"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "switch_from": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "other"
+                    },
+                    {
+                      "type": "string",
+                      "const": "creator"
+                    },
+                    {
+                      "type": "string",
+                      "const": "chat"
+                    },
+                    {
+                      "type": "string",
+                      "const": "ptc"
+                    },
+                    {
+                      "type": "string",
+                      "const": "minimal"
+                    },
+                    {
+                      "type": "string",
+                      "const": "standard"
+                    }
+                  ]
+                },
+                "switch_to": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "creator"
+                    },
+                    {
+                      "type": "string",
+                      "const": "chat"
+                    },
+                    {
+                      "type": "string",
+                      "const": "ptc"
+                    },
+                    {
+                      "type": "string",
+                      "const": "minimal"
+                    },
+                    {
+                      "type": "string",
+                      "const": "standard"
+                    }
+                  ]
+                },
+                "code_work_view_enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "switch_from",
+                "switch_to",
+                "code_work_view_enabled"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "code_work_view_toggle"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "is_enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "is_enabled"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "plugin_toggle"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "plugin_name": {
+                  "type": "string"
+                },
+                "plugin_type": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "plugin"
+                    },
+                    {
+                      "type": "string",
+                      "const": "bundle"
+                    }
+                  ]
+                },
+                "is_enabled": {
+                  "type": "boolean"
+                },
+                "is_builtin": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "plugin_name",
+                "plugin_type",
+                "is_enabled",
+                "is_builtin"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "plugin_add_button_click"
+            },
+            "attributes": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "not": {}
+              }
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "plugin_install_click"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "input_value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "input_value"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "install_plugin_result"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "input_value": {
+                  "type": "string"
+                },
+                "is_success": {
+                  "type": "boolean"
+                },
+                "error_reason": {
+                  "type": "string"
+                },
+                "duration": {
+                  "type": "number"
+                },
+                "plugin_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "input_value",
+                "is_success",
+                "duration"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventName": {
+              "type": "string",
+              "const": "confirm_uninstall_plugin"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "plugin_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "plugin_name"
+              ],
+              "additionalProperties": false
+            },
+            "timestamp": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "eventName",
+            "attributes",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ProductAnalyticsReportArgs": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "desktop_app_launch"
+                },
+                "attributes": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "not": {}
+                  }
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "auth_page_view"
+                },
+                "attributes": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "not": {}
+                  }
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "auth_page_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "button_name": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "sign_in"
+                        },
+                        {
+                          "type": "string",
+                          "const": "api-key"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "button_name"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "api_key_save_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "not": {}
+                  }
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "onboarding_page_view"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "page_name": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "onboarding_welcome"
+                        },
+                        {
+                          "type": "string",
+                          "const": "onboarding_recharge"
+                        },
+                        {
+                          "type": "string",
+                          "const": "onboarding_use_case"
+                        },
+                        {
+                          "type": "string",
+                          "const": "onboarding_process"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "page_name"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "onboarding_page_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "page_name": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "onboarding_welcome"
+                        },
+                        {
+                          "type": "string",
+                          "const": "onboarding_recharge"
+                        },
+                        {
+                          "type": "string",
+                          "const": "onboarding_use_case"
+                        },
+                        {
+                          "type": "string",
+                          "const": "onboarding_process"
+                        }
+                      ]
+                    },
+                    "button_name": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "next"
+                        },
+                        {
+                          "type": "string",
+                          "const": "back"
+                        },
+                        {
+                          "type": "string",
+                          "const": "skip"
+                        },
+                        {
+                          "type": "string",
+                          "const": "charge"
+                        },
+                        {
+                          "type": "string",
+                          "const": "later"
+                        },
+                        {
+                          "type": "string",
+                          "const": "continue"
+                        }
+                      ]
+                    },
+                    "selected_content": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "office"
+                        },
+                        {
+                          "type": "string",
+                          "const": "code"
+                        },
+                        {
+                          "type": "string",
+                          "const": "code_office"
+                        },
+                        {
+                          "type": "string",
+                          "const": "focus_result"
+                        },
+                        {
+                          "type": "string",
+                          "const": "key_detail"
+                        },
+                        {
+                          "type": "string",
+                          "const": "full_process"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "page_name",
+                    "button_name"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "onboarding_popup_view"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "popup_name": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "skip_charge"
+                        },
+                        {
+                          "type": "string",
+                          "const": "skip_setting"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "popup_name"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "onboarding_popup_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "popup_name": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "skip_charge"
+                        },
+                        {
+                          "type": "string",
+                          "const": "skip_setting"
+                        }
+                      ]
+                    },
+                    "button_name": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "charge"
+                        },
+                        {
+                          "type": "string",
+                          "const": "know"
+                        },
+                        {
+                          "type": "string",
+                          "const": "enter"
+                        },
+                        {
+                          "type": "string",
+                          "const": "setting"
+                        },
+                        {
+                          "type": "string",
+                          "const": "close"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "popup_name",
+                    "button_name"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "desktop_upgrade_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "not": {}
+                  }
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "desktop_upgrade_download_result"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "is_success": {
+                      "type": "boolean"
+                    },
+                    "error_reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "is_success"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "desktop_upgrade_install_restart_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "not": {}
+                  }
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "send_button_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "model_name": {
+                      "type": "string"
+                    },
+                    "thinking_effort": {
+                      "type": "string"
+                    },
+                    "run_mode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "goal"
+                        },
+                        {
+                          "type": "string",
+                          "const": "plan"
+                        },
+                        {
+                          "type": "string",
+                          "const": "default"
+                        }
+                      ]
+                    },
+                    "msg_type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "default"
+                        },
+                        {
+                          "type": "string",
+                          "const": "queue"
+                        },
+                        {
+                          "type": "string",
+                          "const": "steer"
+                        }
+                      ]
+                    },
+                    "is_new_session": {
+                      "type": "boolean",
+                      "description": "Whether the message is the first one of a blank Session."
+                    },
+                    "agent_preset": {
+                      "description": "Fixed category of the Session's Agent preset, when known.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "other"
+                        },
+                        {
+                          "type": "string",
+                          "const": "creator"
+                        },
+                        {
+                          "type": "string",
+                          "const": "chat"
+                        },
+                        {
+                          "type": "string",
+                          "const": "ptc"
+                        },
+                        {
+                          "type": "string",
+                          "const": "minimal"
+                        },
+                        {
+                          "type": "string",
+                          "const": "standard"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "run_mode",
+                    "msg_type",
+                    "is_new_session"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "model_switch"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "switch_from": {
+                      "type": "string"
+                    },
+                    "switch_to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "switch_from",
+                    "switch_to"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "thinking_level_switch"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "switch_from": {
+                      "type": "string"
+                    },
+                    "switch_to": {
+                      "type": "string"
+                    },
+                    "model_name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "switch_from",
+                    "switch_to",
+                    "model_name"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "context_compression"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "trigger_type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "auto"
+                        },
+                        {
+                          "type": "string",
+                          "const": "manual"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "trigger_type"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "branch_session_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "parent_session_id": {
+                      "type": "string"
+                    },
+                    "parent_message_id": {
+                      "type": "string"
+                    },
+                    "click_position": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "footer"
+                        },
+                        {
+                          "type": "string",
+                          "const": "sidebar"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "parent_session_id",
+                    "click_position"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "sidebar_menu_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "menu_name": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "new_session"
+                        },
+                        {
+                          "type": "string",
+                          "const": "plugin"
+                        },
+                        {
+                          "type": "string",
+                          "const": "cron"
+                        },
+                        {
+                          "type": "string",
+                          "const": "more"
+                        }
+                      ]
+                    },
+                    "position": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "sidebar"
+                        },
+                        {
+                          "type": "string",
+                          "const": "sidebar_more"
+                        },
+                        {
+                          "type": "string",
+                          "const": "titlebar"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "menu_name"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "more_menu_item_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "region": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "sidebar"
+                        },
+                        {
+                          "type": "string",
+                          "const": "conversation"
+                        },
+                        {
+                          "type": "string",
+                          "const": "rightbar"
+                        }
+                      ]
+                    },
+                    "action": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "browse_plugins"
+                        },
+                        {
+                          "type": "string",
+                          "const": "create_plugin"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "region",
+                    "action"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "agent_preset_switch"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "switch_from": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "other"
+                        },
+                        {
+                          "type": "string",
+                          "const": "creator"
+                        },
+                        {
+                          "type": "string",
+                          "const": "chat"
+                        },
+                        {
+                          "type": "string",
+                          "const": "ptc"
+                        },
+                        {
+                          "type": "string",
+                          "const": "minimal"
+                        },
+                        {
+                          "type": "string",
+                          "const": "standard"
+                        }
+                      ]
+                    },
+                    "switch_to": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "creator"
+                        },
+                        {
+                          "type": "string",
+                          "const": "chat"
+                        },
+                        {
+                          "type": "string",
+                          "const": "ptc"
+                        },
+                        {
+                          "type": "string",
+                          "const": "minimal"
+                        },
+                        {
+                          "type": "string",
+                          "const": "standard"
+                        }
+                      ]
+                    },
+                    "code_work_view_enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "switch_from",
+                    "switch_to",
+                    "code_work_view_enabled"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "code_work_view_toggle"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "is_enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "is_enabled"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "plugin_toggle"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "plugin_name": {
+                      "type": "string"
+                    },
+                    "plugin_type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "plugin"
+                        },
+                        {
+                          "type": "string",
+                          "const": "bundle"
+                        }
+                      ]
+                    },
+                    "is_enabled": {
+                      "type": "boolean"
+                    },
+                    "is_builtin": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "plugin_name",
+                    "plugin_type",
+                    "is_enabled",
+                    "is_builtin"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "plugin_add_button_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "not": {}
+                  }
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "plugin_install_click"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "input_value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "input_value"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "install_plugin_result"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "input_value": {
+                      "type": "string"
+                    },
+                    "is_success": {
+                      "type": "boolean"
+                    },
+                    "error_reason": {
+                      "type": "string"
+                    },
+                    "duration": {
+                      "type": "number"
+                    },
+                    "plugin_name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "input_value",
+                    "is_success",
+                    "duration"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "eventName": {
+                  "type": "string",
+                  "const": "confirm_uninstall_plugin"
+                },
+                "attributes": {
+                  "type": "object",
+                  "properties": {
+                    "plugin_name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "plugin_name"
+                  ],
+                  "additionalProperties": false
+                },
+                "timestamp": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "eventName",
+                "attributes",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "additionalProperties": false
+    },
+    "productAnalytics/report:result": {},
+    "productAnalytics/watchPolicy:result": {
+      "type": "boolean"
+    }
+  }
+}

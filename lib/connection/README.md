@@ -45,7 +45,8 @@ ready(尤其代际翻转)时重取 session.list + history;M6 起 `failureReason 
 'unauthorized'` 表示鉴权被拒(配套 authBlocked)。
 
 ### M6 远程鉴权面(其余文件)
-- `remote_auth.dart` — RemoteAuthenticator/RemoteAuthClient(密码登录)、
+- `remote_auth.dart` — RemoteAuthClient(配对客户端;密码登录兜底已拆除 ——
+  CF 网关恒 403 的死 UI,2026-10-24 移除)、
   MutableTokenProvider(令牌原地刷新,HTTP/WS 共用)、planFromCredentials(启动决策)
 - `credentials.dart` — StoredCredentials/CredentialStore/MemoryCredentialStore
   (**不得 import Flutter** —— bin 冒烟经 remote_auth 传递引入本文件)

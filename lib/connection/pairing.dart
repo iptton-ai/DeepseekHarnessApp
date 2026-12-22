@@ -46,14 +46,14 @@ class PairOfferView {
   });
 
   factory PairOfferView.fromJson(Map<String, dynamic> json) => PairOfferView(
-        claimId: json['claim_id'] as String,
-        hostCode: json['host_code'] as String,
-        hostLabel: json['host_label'] as String? ?? '',
-        upstreamPort: json['upstream_port'] as int? ?? 0,
-        expiresAt: DateTime.fromMillisecondsSinceEpoch(
-          ((json['expires_at'] as int? ?? 0) * 1000),
-        ),
-      );
+    claimId: json['claim_id'] as String,
+    hostCode: json['host_code'] as String,
+    hostLabel: json['host_label'] as String? ?? '',
+    upstreamPort: json['upstream_port'] as int? ?? 0,
+    expiresAt: DateTime.fromMillisecondsSinceEpoch(
+      ((json['expires_at'] as int? ?? 0) * 1000),
+    ),
+  );
 
   final String claimId;
   final String hostCode;
@@ -61,8 +61,9 @@ class PairOfferView {
   final int upstreamPort;
   final DateTime expiresAt;
 
-  String get displayHostCode =>
-      hostCode.length == 6 ? '${hostCode.substring(0, 3)}-${hostCode.substring(3)}' : hostCode;
+  String get displayHostCode => hostCode.length == 6
+      ? '${hostCode.substring(0, 3)}-${hostCode.substring(3)}'
+      : hostCode;
 }
 
 enum PairPollStatus { waiting, offers, confirmed, expired }
@@ -116,9 +117,9 @@ const _kInviteAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 String _normalizeCode(String raw) =>
     raw.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
 
-bool _isValidInviteCode(String code) => code.length == 10 &&
-    code.runes
-        .every((r) => _kInviteAlphabet.contains(String.fromCharCode(r)));
+bool _isValidInviteCode(String code) =>
+    code.length == 10 &&
+    code.runes.every((r) => _kInviteAlphabet.contains(String.fromCharCode(r)));
 
 /// 解析剪贴板/手输的邀请内容:
 /// - `https://host/pair#c=XXXXX&h=YYYYYY&l=label`(落地页「复制」产物)
@@ -174,25 +175,80 @@ PairInvite? parsePairInvite(String input, {Uri? fallbackBase}) {
   return PairInvite(baseUri: base, code: code);
 }
 
+/// 直连邀请(dsh-mobile 直连桥面板生成;不经中转网关):
+/// `dshapp-direct://connect?u=<桥地址 urlencoded>&k=<桥钥匙 b64url>&l=<机器名>`
+///
+/// 钥匙即门禁 —— 持有二维码 = 持有钥匙(与扫码配对同一信任模型);
+/// 桥地址是宿主桌面/Tailnet/LAN 上的 http(s) URL。无法解析返回 null。
+class DirectInvite {
+  const DirectInvite({required this.base, required this.key, this.label = ''});
+
+  /// 直连桥地址(App 之后所有 HTTP/WS 的 base)。
+  final Uri base;
+
+  /// 桥钥匙(每个请求头 `x-dshapp-direct` 携带)。
+  final String key;
+
+  /// 来源机器名(仅展示)。
+  final String label;
+}
+
+DirectInvite? parseDirectInvite(String input) {
+  final text = input.trim();
+  if (text.isEmpty) return null;
+  final uri = Uri.tryParse(text);
+  if (uri == null) return null;
+  if (uri.scheme.toLowerCase() != 'dshapp-direct') return null;
+  if (uri.host.toLowerCase() != 'connect') return null;
+  final query = Uri.splitQueryString(uri.query);
+  final base = Uri.tryParse(query['u'] ?? '');
+  final scheme = base?.scheme.toLowerCase();
+  if (base == null ||
+      base.host.isEmpty ||
+      (scheme != 'http' && scheme != 'https')) {
+    return null;
+  }
+  final key = query['k'] ?? '';
+  // 与 PSK 同形:32 字节 b64url(43 字符)。钥匙过短 = 邀请损坏,拒绝。
+  if (RegExp(r'^[A-Za-z0-9_-]{43}$').firstMatch(key) == null) return null;
+  final rawLabel = query['l'] ?? '';
+  final safeLabel = rawLabel
+      .replaceAll(RegExp(r'[^\p{L}\p{N} _.\-]', unicode: true), '')
+      .trim();
+  return DirectInvite(
+    base: base,
+    key: key,
+    label: safeLabel.substring(0, safeLabel.length.clamp(0, 32)),
+  );
+}
+
 /// 配对客户端接口(UI 依赖;测试用假件替换)。
 abstract class RemotePairing {
   /// 生成并发起配对;409(码被占)自动换码重试。
   /// [code] 提供时使用扫码邀请的固定码(不换码 —— 邀请码锚定了 Mac 侧)。
-  Future<PairingSession> pairStart(Uri baseUri,
-      {String device = 'dshapp', String? code});
+  Future<PairingSession> pairStart(
+    Uri baseUri, {
+    String device = 'dshapp',
+    String? code,
+  });
 
   /// 轮询当前状态与 offers 列表。
   Future<PairPollResult> pairPoll(PairingSession session);
 
   /// 确认选中的 offer(人工比对主机码后调用)→ 设备令牌。
-  Future<RemoteLoginSuccess> pairConfirm(PairingSession session, PairOfferView offer);
+  Future<RemoteLoginSuccess> pairConfirm(
+    PairingSession session,
+    PairOfferView offer,
+  );
 }
 
 /// 生成 10 位亮码(与网关字符集一致)。
 String generatePairCode([Random? random]) {
   final r = random ?? Random.secure();
-  return List.generate(10, (_) => _kCodeAlphabet[r.nextInt(_kCodeAlphabet.length)])
-      .join();
+  return List.generate(
+    10,
+    (_) => _kCodeAlphabet[r.nextInt(_kCodeAlphabet.length)],
+  ).join();
 }
 
 /// 生成 43 位字母数字秘密(永不显示)。
@@ -202,7 +258,7 @@ String generatePairSecret([Random? random]) {
   return List.generate(43, (_) => chars[r.nextInt(chars.length)]).join();
 }
 
-/// RemoteAuthClient 的配对实现(与密码登录共用直连 HttpClient)。
+/// RemoteAuthClient 的配对实现(直连 HttpClient)。
 mixin PairingClientMixin implements RemotePairing {
   HttpClient get pairingHttpClient;
 
@@ -217,10 +273,10 @@ mixin PairingClientMixin implements RemotePairing {
       try {
         final d = jsonDecode(text);
         if (d is Map<String, dynamic>) err = d;
-      } on Object {/* 保留默认消息 */}
-      throw PairingFailure(
-        '${err?['error'] ?? 'HTTP ${res.statusCode}'}',
-      );
+      } on Object {
+        /* 保留默认消息 */
+      }
+      throw PairingFailure('${err?['error'] ?? 'HTTP ${res.statusCode}'}');
     }
     final decoded = jsonDecode(text);
     if (decoded is! Map<String, dynamic>) {
@@ -230,8 +286,11 @@ mixin PairingClientMixin implements RemotePairing {
   }
 
   @override
-  Future<PairingSession> pairStart(Uri baseUri,
-      {String device = 'dshapp', String? code}) async {
+  Future<PairingSession> pairStart(
+    Uri baseUri, {
+    String device = 'dshapp',
+    String? code,
+  }) async {
     Object? lastError;
     // 外部邀请码归一化(去分隔符大写,与网关规则一致);自生成码本就纯净。
     final normalized = code?.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
@@ -241,10 +300,11 @@ mixin PairingClientMixin implements RemotePairing {
       final effective = normalized ?? generatePairCode();
       final secret = generatePairSecret();
       try {
-        final resp = await _post(
-          baseUri.replace(path: '/pair/start'),
-          {'code': effective, 'secret': secret, 'device': device},
-        );
+        final resp = await _post(baseUri.replace(path: '/pair/start'), {
+          'code': effective,
+          'secret': secret,
+          'device': device,
+        });
         return PairingSession(
           baseUri: baseUri,
           pairingId: resp['pairing_id'] as String,
@@ -256,7 +316,8 @@ mixin PairingClientMixin implements RemotePairing {
         );
       } on SocketException catch (e) {
         throw PairingFailure(
-            tr.connection.unreachable(baseUri.authority, e.message));
+          tr.connection.unreachable(baseUri.authority, e.message),
+        );
       } on HandshakeException catch (e) {
         throw PairingFailure(tr.connection.tlsHandshakeFailed(e.message));
       } on FormatException {
@@ -276,10 +337,10 @@ mixin PairingClientMixin implements RemotePairing {
 
   @override
   Future<PairPollResult> pairPoll(PairingSession session) async {
-    final resp = await _post(
-      session.baseUri.replace(path: '/pair/poll'),
-      {'pairing_id': session.pairingId, 'secret': session.secret},
-    );
+    final resp = await _post(session.baseUri.replace(path: '/pair/poll'), {
+      'pairing_id': session.pairingId,
+      'secret': session.secret,
+    });
     final statusStr = resp['status'] as String? ?? 'waiting';
     final status = switch (statusStr) {
       'offers' => PairPollStatus.offers,
@@ -290,9 +351,9 @@ mixin PairingClientMixin implements RemotePairing {
     final offersRaw = resp['offers'];
     final offers = offersRaw is List
         ? offersRaw
-            .whereType<Map<String, dynamic>>()
-            .map(PairOfferView.fromJson)
-            .toList(growable: false)
+              .whereType<Map<String, dynamic>>()
+              .map(PairOfferView.fromJson)
+              .toList(growable: false)
         : const <PairOfferView>[];
     return PairPollResult(status: status, offers: offers);
   }
@@ -302,15 +363,12 @@ mixin PairingClientMixin implements RemotePairing {
     PairingSession session,
     PairOfferView offer,
   ) async {
-    final resp = await _post(
-      session.baseUri.replace(path: '/pair/confirm'),
-      {
-        'pairing_id': session.pairingId,
-        'secret': session.secret,
-        'claim_id': offer.claimId,
-        'host_code': offer.hostCode,
-      },
-    );
+    final resp = await _post(session.baseUri.replace(path: '/pair/confirm'), {
+      'pairing_id': session.pairingId,
+      'secret': session.secret,
+      'claim_id': offer.claimId,
+      'host_code': offer.hostCode,
+    });
     final token = resp['token'];
     if (token is! String || token.isEmpty) {
       throw PairingFailure(tr.connection.gatewayMissingToken);
