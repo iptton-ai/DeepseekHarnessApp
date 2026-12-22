@@ -120,6 +120,12 @@ abstract class ChatL10n {
   /// 复制插件安装命令按钮。
   String get copyCommandAction;
 
+  /// 会话导出成功提示:`已导出至 {path}`。
+  String exportSucceeded(String path);
+
+  /// 复制文件路径按钮。
+  String get copyPathAction;
+
   /// 正在连接主机、仍可编辑草稿的输入区提示。
   String get connectionConnectingNotice;
 

@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:singleman/connection/api_client.dart';
 import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/connection/connectivity_wake.dart';
@@ -24,6 +26,7 @@ import 'package:singleman/sessions/agent_preset_store.dart';
 import 'package:singleman/sessions/attachment_fetch.dart';
 import 'package:singleman/sessions/workspace_file_reader.dart';
 import 'package:singleman/sessions/attachments.dart';
+import 'package:singleman/sessions/client_timezone.dart';
 import 'package:singleman/sessions/command_store.dart';
 import 'package:singleman/sessions/cordis_store.dart';
 import 'package:singleman/sessions/directory_store.dart';
@@ -753,19 +756,51 @@ void boot({
             }
           },
           onExport: (sessionId) async {
-            final path = Directory.systemTemp.path + '/' + sessionId + '.zip';
+            String path;
+            try {
+              final home = Platform.environment['HOME'];
+              final downloads = home != null && home.isNotEmpty
+                  ? Directory('$home/Downloads')
+                  : null;
+              if (downloads != null && await downloads.exists()) {
+                path = '${downloads.path}/dsh-$sessionId.zip';
+              } else {
+                final docs = await getApplicationDocumentsDirectory();
+                path = '${docs.path}/dsh-$sessionId.zip';
+              }
+            } on Object {
+              path = '${Directory.systemTemp.path}/dsh-$sessionId.zip';
+            }
             Future<void> export() => store.exportSessionZip(sessionId, path);
             try {
               await export();
-              debugPrint('exported to ' + path);
+              debugPrint('exported to $path');
+              final ctx = navKey.currentContext;
+              if (ctx != null && ctx.mounted) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  SnackBar(
+                    content: Text(tr.chat.exportSucceeded(path)),
+                    action: SnackBarAction(
+                      label: tr.chat.copyPathAction,
+                      onPressed: () => unawaited(
+                        Clipboard.setData(ClipboardData(text: path)),
+                      ),
+                    ),
+                  ),
+                );
+              }
             } on Object catch (e) {
-              debugPrint('export failed: ' + e.toString());
+              debugPrint('export failed: $e');
               _notifyActionError(navKey, e, onRetry: export);
             }
           },
         ),
         sender: (sessionId, text) async {
-          await store.promptText(sessionId, text, clientTimeZone: 'UTC');
+          await store.promptText(
+            sessionId,
+            text,
+            clientTimeZone: detectClientTimeZone(),
+          );
         },
         steerSender: (sessionId, text, steer) async {
           // W2:插话 = mode 'steer'(DSH-PROTOCOL §9);静止会话会收 steer-unavailable。
@@ -773,7 +808,7 @@ void boot({
             sessionId,
             text,
             mode: steer ? 'steer' : 'queue',
-            clientTimeZone: 'UTC',
+            clientTimeZone: detectClientTimeZone(),
           );
         },
         // 带图发送(M4):session.prompt 图片块(base64 上行)+ 本地预拒;
@@ -784,7 +819,7 @@ void boot({
             text,
             images,
             mode: steer ? 'steer' : 'queue',
-            clientTimeZone: 'UTC',
+            clientTimeZone: detectClientTimeZone(),
           );
         },
         workspaces: workspaces,

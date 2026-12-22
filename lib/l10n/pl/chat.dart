@@ -663,4 +663,10 @@ class ChatPl implements ChatL10n {
 
   @override
   String get copyCommandAction => "Kopiuj komendę";
+
+  @override
+  String exportSucceeded(String path) => 'Wyeksportowano do $path';
+
+  @override
+  String get copyPathAction => 'Kopiuj ścieżkę';
 }

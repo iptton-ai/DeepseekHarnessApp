@@ -644,4 +644,10 @@ class ChatFr implements ChatL10n {
 
   @override
   String get copyCommandAction => "Copier la commande";
+
+  @override
+  String exportSucceeded(String path) => 'Exporté vers $path';
+
+  @override
+  String get copyPathAction => 'Copier le chemin';
 }

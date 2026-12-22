@@ -643,4 +643,10 @@ class ChatIt implements ChatL10n {
 
   @override
   String get copyCommandAction => "Copia comando";
+
+  @override
+  String exportSucceeded(String path) => 'Esportato in $path';
+
+  @override
+  String get copyPathAction => 'Copia percorso';
 }

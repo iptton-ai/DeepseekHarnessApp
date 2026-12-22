@@ -591,4 +591,10 @@ class ChatZh implements ChatL10n {
 
   @override
   String get copyCommandAction => "复制命令";
+
+  @override
+  String exportSucceeded(String path) => '已导出至 $path';
+
+  @override
+  String get copyPathAction => '复制路径';
 }

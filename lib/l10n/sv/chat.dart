@@ -637,4 +637,10 @@ class ChatSv implements ChatL10n {
 
   @override
   String get copyCommandAction => "Kopiera kommando";
+
+  @override
+  String exportSucceeded(String path) => 'Exporterad till $path';
+
+  @override
+  String get copyPathAction => 'Kopiera sökväg';
 }

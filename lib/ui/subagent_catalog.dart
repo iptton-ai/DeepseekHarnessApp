@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:singleman/l10n/tr.dart';
 import 'package:singleman/sessions/event_nodes.dart';
 import 'package:singleman/sessions/event_text.dart';
+import 'package:singleman/sessions/client_timezone.dart';
 import 'package:singleman/sessions/subagent_store.dart';
 import 'package:singleman/ui/node_widgets.dart';
 import 'package:singleman/ui/stream_rebuild_throttle.dart';
@@ -599,7 +600,7 @@ class _SubagentTranscriptPageState extends State<SubagentTranscriptPage> {
     try {
       await widget.store.promptChild(
           widget.parentSessionId, widget.child.id, text,
-          clientTimeZone: 'UTC');
+          clientTimeZone: detectClientTimeZone());
       _input.clear();
       // prompt 后 activity 应翻 running:host/session-status 帧行内翻转;
       // 这里再主动刷新一次目录兜底(帧丢失/竞态)。

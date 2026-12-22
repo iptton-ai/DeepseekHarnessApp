@@ -641,4 +641,10 @@ class ChatDe implements ChatL10n {
 
   @override
   String get copyCommandAction => "Befehl kopieren";
+
+  @override
+  String exportSucceeded(String path) => 'Exportiert nach $path';
+
+  @override
+  String get copyPathAction => 'Pfad kopieren';
 }

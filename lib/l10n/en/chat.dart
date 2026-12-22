@@ -620,4 +620,10 @@ class ChatEn implements ChatL10n {
 
   @override
   String get copyCommandAction => "Copy command";
+
+  @override
+  String exportSucceeded(String path) => 'Exported to $path';
+
+  @override
+  String get copyPathAction => 'Copy path';
 }

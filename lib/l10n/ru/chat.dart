@@ -658,4 +658,10 @@ class ChatRu implements ChatL10n {
 
   @override
   String get copyCommandAction => "Копировать команду";
+
+  @override
+  String exportSucceeded(String path) => 'Экспортировано в $path';
+
+  @override
+  String get copyPathAction => 'Копировать путь';
 }

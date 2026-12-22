@@ -658,4 +658,10 @@ class ChatUk implements ChatL10n {
 
   @override
   String get copyCommandAction => "Копіювати команду";
+
+  @override
+  String exportSucceeded(String path) => 'Експортовано до $path';
+
+  @override
+  String get copyPathAction => 'Копіювати шлях';
 }

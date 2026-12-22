@@ -648,4 +648,10 @@ class ChatEl implements ChatL10n {
 
   @override
   String get copyCommandAction => "Αντιγραφή εντολής";
+
+  @override
+  String exportSucceeded(String path) => 'Εξήχθη σε $path';
+
+  @override
+  String get copyPathAction => 'Αντιγραφή διαδρομής';
 }

@@ -639,4 +639,10 @@ class ChatNl implements ChatL10n {
 
   @override
   String get copyCommandAction => "Opdracht kopiëren";
+
+  @override
+  String exportSucceeded(String path) => 'Geëxporteerd naar $path';
+
+  @override
+  String get copyPathAction => 'Pad kopiëren';
 }

@@ -642,4 +642,10 @@ class ChatEs implements ChatL10n {
 
   @override
   String get copyCommandAction => "Copiar comando";
+
+  @override
+  String exportSucceeded(String path) => 'Exportado a $path';
+
+  @override
+  String get copyPathAction => 'Copiar ruta';
 }

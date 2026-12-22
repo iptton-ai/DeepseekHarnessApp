@@ -632,4 +632,10 @@ class ChatDa implements ChatL10n {
 
   @override
   String get copyCommandAction => "Kopiér kommando";
+
+  @override
+  String exportSucceeded(String path) => 'Eksporteret til $path';
+
+  @override
+  String get copyPathAction => 'Kopiér sti';
 }

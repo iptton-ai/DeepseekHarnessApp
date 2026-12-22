@@ -641,4 +641,10 @@ class ChatPt implements ChatL10n {
 
   @override
   String get copyCommandAction => "Copiar comando";
+
+  @override
+  String exportSucceeded(String path) => 'Exportado para $path';
+
+  @override
+  String get copyPathAction => 'Copiar caminho';
 }
