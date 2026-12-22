@@ -31,6 +31,15 @@
             "actions": [
               "action.system.home"
             ]
+          },
+          {
+            "actions": [
+              "ohos.want.action.viewData"
+            ],
+            "uris": [
+              { "scheme": "dshapp-direct" },
+              { "scheme": "dshapp" }
+            ]
           }
         ]
       }

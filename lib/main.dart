@@ -14,6 +14,7 @@ import 'package:singleman/connection/connection_controller.dart';
 import 'package:singleman/connection/connectivity_wake.dart';
 import 'package:singleman/connection/credentials.dart';
 import 'package:singleman/connection/credentials_path.dart';
+import 'package:singleman/connection/deep_link.dart';
 import 'package:singleman/connection/device_identity.dart';
 import 'package:singleman/connection/host_auth.dart';
 import 'package:singleman/connection/host_book.dart';
@@ -71,6 +72,10 @@ final DraftStore drafts = DraftStore();
 /// bind 重挂)。冷启动/回前台 stale-while-revalidate:水合只垫显示,
 /// 网络对账永远权威(store 侧守卫);文件按主机键隔离。
 final SnapshotCache snapshotCache = SnapshotCache();
+
+/// 系统 Deep Link 通道(顶层单例,跨代接收热启动链接)。
+final DeepLinkChannel deepLinks = DeepLinkChannel();
+StreamSubscription<String>? _deepLinkSub;
 
 /// App 生命周期宿主(全局唯一,main() 安装;此前全仓无任何生命周期
 /// 观察者 —— 回前台与普通断网走同一条「socket 死亡检测 + 指数退避」
@@ -659,6 +664,37 @@ void boot({
       ),
     );
   }
+
+  // 系统 Deep Link(dshapp-direct:// 直达入簿连接;dshapp:// 打开配对页)。
+  void handleDeepLink(String raw) {
+    final parsed = parseAppDeepLink(raw);
+    if (parsed == null) return;
+    if (parsed.kind == DeepLinkKind.direct && parsed.directInvite != null) {
+      final invite = parsed.directInvite!;
+      unawaited(
+        onLoginDone(
+          RemoteLoginSuccess(
+            baseUri: invite.base,
+            token: '',
+            hostLabel: invite.label,
+            directKey: invite.key,
+          ),
+        ),
+      );
+      return;
+    }
+    if (parsed.kind == DeepLinkKind.pairing) {
+      openPairing();
+    }
+  }
+
+  unawaited(_deepLinkSub?.cancel());
+  _deepLinkSub = deepLinks.links.listen(handleDeepLink);
+  unawaited(
+    deepLinks.start().then((initial) {
+      if (initial != null) handleDeepLink(initial);
+    }),
+  );
 
   // 多宿主网关下同网关可有多条(复合键 id),排除当前连接用活动条目 id
   // 而非裸网关地址。
